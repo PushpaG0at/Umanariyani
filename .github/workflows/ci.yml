@@ -95,6 +95,9 @@ jobs:
       - name: Step 8 - Admin Security & TOTP Enforcement Tests
         run: node scripts/test-admin-security.js
 
+      - name: Step 8b - KYC Readiness, Shipping & Order PII Protection Tests
+        run: npm run test:kyc
+
       - name: Step 9 - Start Background Express Server & Run Full API Test Suite
         run: |
           node server.js &
