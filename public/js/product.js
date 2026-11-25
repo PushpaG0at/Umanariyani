@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
   const productId = urlParams.get('id') || 'ayurvedic-hair-oil';
 
+  loadShippingConfig();
   loadProductDetails(productId);
   setupPincodeChecker();
   setupTabs();
@@ -41,6 +42,25 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 let currentProduct = null;
+let freeShippingThreshold = 999;
+let standardShippingFee = 100;
+
+async function loadShippingConfig() {
+  try {
+    const res = await fetch('/api/config');
+    const cfg = await res.json();
+    if (cfg && Number.isFinite(Number(cfg.freeShippingThreshold))) {
+      freeShippingThreshold = Number(cfg.freeShippingThreshold);
+    }
+    if (cfg && Number.isFinite(Number(cfg.shippingFee))) {
+      standardShippingFee = Number(cfg.shippingFee);
+    }
+    const resultMsg = document.getElementById('pincodeResultMsg');
+    if (resultMsg && !document.getElementById('pincodeInput')?.value) {
+      resultMsg.innerHTML = `<span class="delivery-free">Free Delivery Above ₹${freeShippingThreshold}</span> (₹${standardShippingFee} standard shipping below ₹${freeShippingThreshold}).`;
+    }
+  } catch (_) {}
+}
 
 async function loadProductDetails(productId) {
   try {
@@ -298,9 +318,17 @@ function setupPincodeChecker() {
     deliveryDate.setDate(deliveryDate.getDate() + daysToAdd);
     const dateStr = deliveryDate.toLocaleDateString('en-IN', { weekday: 'long', month: 'short', day: 'numeric' });
 
+    const qtySelect = document.getElementById('buyBoxQty');
+    const qty = qtySelect ? parseInt(qtySelect.value, 10) || 1 : 1;
+    const estSubtotal = currentProduct ? Number(currentProduct.price || 0) * qty : 0;
+    const isFree = estSubtotal >= freeShippingThreshold;
+    const deliveryLabel = isFree
+      ? `FREE Delivery`
+      : `Standard Delivery (₹${standardShippingFee}, FREE above ₹${freeShippingThreshold})`;
+
     resultMsg.innerHTML = `
       <span style="color: #007600; font-weight: 700;">✓ In Stock for PIN ${code}</span><br>
-      <span>FREE Delivery by <strong>${dateStr}</strong>. Order within 3 hrs.</span>
+      <span>${deliveryLabel} by <strong>${dateStr}</strong>. Order within 3 hrs.</span>
     `;
   });
 }

@@ -390,7 +390,7 @@
   <!-- Top Bar -->
   <div class="top-bar">
     <div class="container" style="display:flex; justify-content:space-between; align-items:center;">
-      <span>🌿 100% Herbal Formulations &bull; Free Delivery Above ₹499</span>
+      <span id="topShippingBanner">🌿 100% Herbal Formulations &bull; Free Delivery Above ₹999</span>
       <a href="https://wa.me/918641033514" target="_blank" style="color:#A3E4D7;">
         <i class="fa-brands fa-whatsapp"></i> WhatsApp Help: +91 8641033514
       </a>
@@ -456,8 +456,8 @@
               </h3>
               <span style="font-size:0.8rem; color:var(--text-muted);">Required for all checkout options & express dispatch</span>
             </div>
-            <span style="font-size:0.75rem; background:#E8F5E9; color:var(--green-primary); padding:5px 12px; border-radius:14px; font-weight:700; border:1px solid #C8E6C9;">
-              <i class="fa-solid fa-shield-halved"></i> Pan-India Free Delivery
+            <span id="deliveryRuleBadge" style="font-size:0.75rem; background:#E8F5E9; color:var(--green-primary); padding:5px 12px; border-radius:14px; font-weight:700; border:1px solid #C8E6C9;">
+              <i class="fa-solid fa-truck-fast"></i> Free Delivery Above ₹999 (₹100 Below)
             </span>
           </div>
 
@@ -611,8 +611,9 @@
 
         <div style="display:flex; justify-content:space-between; margin-bottom:14px; font-size:0.9rem;">
           <span style="color:var(--text-muted);">Delivery Charge:</span>
-          <span style="color:#007600; font-weight:700;">FREE</span>
+          <span id="summaryShipping" style="color:#007600; font-weight:700;">FREE</span>
         </div>
+        <div id="shippingThresholdHint" style="display:none; font-size:0.78rem; color:#92400E; background:#FFFBEB; border:1px solid #FDE68A; border-radius:6px; padding:6px 10px; margin:-6px 0 14px;"></div>
 
         <!-- Promo Code Input Box -->
         <div style="margin-bottom:16px;">

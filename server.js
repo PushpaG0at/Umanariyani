@@ -25,6 +25,7 @@ const { ORDER_STATES, canTransition, assertValidTransition } = require('./servic
 const { validatePromoCode, recordPromoUsage } = require('./services/promoService');
 const { reserveStockForItems, releaseReservedStock } = require('./services/stockService');
 const phonepeService = require('./services/phonepe');
+const { getShippingConfig, calculateShippingFee } = require('./services/shippingConfig');
 const { generateTotpSecret, generateTotpUri, computeTotpCode, verifyTotpToken } = require('./services/totpService');
 const {
   hashOtp,
@@ -499,11 +500,14 @@ app.use('/api/', globalApiLimiter);
 
 // Public configuration endpoint (serves Turnstile Site Key & safe checkout flags dynamically to client)
 app.get(['/api/config', '/api/checkout/config'], (req, res) => {
+  const shippingConfig = getShippingConfig();
   res.json({
     success: true,
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '1x00000000000000000000AA',
     env: process.env.NODE_ENV || 'development',
-    phonepeEnabled: phonepeService.isPhonePeEnabled()
+    phonepeEnabled: phonepeService.isPhonePeEnabled(),
+    freeShippingThreshold: shippingConfig.freeShippingThreshold,
+    shippingFee: shippingConfig.shippingFee
   });
 });
 
@@ -964,7 +968,7 @@ async function sendPasswordChangedNotification({ user, channel, identifier }) {
 /**
  * Sends a rich order confirmation email to the customer with full items, prices, and delivery address snapshot.
  */
-async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail, customerPhone, addressSnapshot, items, subtotal, discount, total, paymentMethod }) {
+async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail, customerPhone, addressSnapshot, items, subtotal, discount, shippingFee = 0, total, paymentMethod }) {
   try {
     const transporter = getMailTransporter();
     if (!transporter || !customerEmail) return false;
@@ -1032,9 +1036,9 @@ async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail
                 <span>Ayurvedic Discount:</span>
                 <span>-₹${discount}</span>
               </div>` : ''}
-              <div style="display: flex; justify-content: space-between; font-size: 13px; color: #007600; margin-bottom: 6px;">
+              <div style="display: flex; justify-content: space-between; font-size: 13px; color: ${Number(shippingFee) > 0 ? '#4A5568' : '#007600'}; margin-bottom: 6px;">
                 <span>Delivery:</span>
-                <span>FREE (Express Dispatched)</span>
+                <span>${Number(shippingFee) > 0 ? `₹${Number(shippingFee)}` : 'FREE (Express Dispatched)'}</span>
               </div>
               <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; color: #1B4332; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0;">
                 <span>Total Amount:</span>
@@ -3057,6 +3061,7 @@ async function transitionOrderPayment({
         items: typeof order.items === 'string' ? JSON.parse(order.items || '[]') : order.items,
         subtotal: order.subtotal,
         discount: order.discount,
+        shippingFee: Number(order.shippingFee || 0),
         total: order.total,
         paymentMethod: order.paymentMethod
       }).catch(e => console.warn('Order confirmation email background send error:', e.message));
@@ -3182,7 +3187,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       }
     }
 
-    const deliveryFee = 0; // Free delivery
+    const deliveryFee = calculateShippingFee(verifiedSubtotal);
     const calculatedTotal = Math.max(0, verifiedSubtotal - discountAmount + deliveryFee);
     const orderId = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
@@ -3225,6 +3230,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       items: verifiedItems,
       subtotal: verifiedSubtotal,
       discount: discountAmount,
+      shippingFee: deliveryFee,
       total: calculatedTotal,
       paymentMethod: paymentMethod || 'COD'
     }).catch(e => console.warn('Order confirmation email background send error:', e.message));
@@ -3235,6 +3241,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       orderId,
       subtotal: verifiedSubtotal,
       discount: discountAmount,
+      shippingFee: deliveryFee,
       total: calculatedTotal
     });
   } catch (err) {
@@ -3570,7 +3577,7 @@ const handleInitiatePayment = async (req, res) => {
       }
     }
 
-    const deliveryFee = 0;
+    const deliveryFee = calculateShippingFee(verifiedSubtotal);
     const finalPayable = Math.max(1, verifiedSubtotal - discountAmount + deliveryFee);
     const amountInPaise = Math.round(finalPayable * 100);
 
@@ -3588,7 +3595,7 @@ const handleInitiatePayment = async (req, res) => {
         shipping_address_json, city, state, pincode,
         items, subtotal, discount, tax, shippingFee, total, paymentMethod, promoCode,
         paymentStatus, orderStatus, stockReserved, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 'PhonePe', ?, 'Pending', 'Pending', TRUE, NOW(), NOW())
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'PhonePe', ?, 'Pending', 'Pending', TRUE, NOW(), NOW())
       ON DUPLICATE KEY UPDATE updated_at = NOW()
     `, [
       merchantTransactionId,
@@ -3604,6 +3611,7 @@ const handleInitiatePayment = async (req, res) => {
       JSON.stringify(verifiedItems),
       verifiedSubtotal,
       discountAmount,
+      deliveryFee,
       finalPayable,
       appliedPromo
     ]);
@@ -3640,6 +3648,7 @@ const handleInitiatePayment = async (req, res) => {
         checkoutUrl: phonepeResult.redirectUrl,
         redirectUrl: phonepeResult.redirectUrl,
         merchantTransactionId,
+        shippingFee: deliveryFee,
         amount: finalPayable,
         discount: discountAmount
       });
@@ -3901,7 +3910,8 @@ app.post('/api/payment/verify-qr', orderLimiter, async (req, res) => {
       }
     }
 
-    const finalTotal = Math.max(0, verifiedSubtotal - discountAmount);
+    const deliveryFee = calculateShippingFee(verifiedSubtotal);
+    const finalTotal = Math.max(0, verifiedSubtotal - discountAmount + deliveryFee);
 
     // 4b. Strict Delivery Address Validation
     const addressInput = req.body.deliveryAddress || {
@@ -3954,7 +3964,7 @@ app.post('/api/payment/verify-qr', orderLimiter, async (req, res) => {
         shipping_address_json, city, state, pincode,
         items, subtotal, discount, tax, shippingFee, total, paymentMethod, transactionId,
         promoCode, paymentStatus, orderStatus, stockReserved, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 'UPI_QR', ?, ?, 'Awaiting_Verification', 'Awaiting_Verification', TRUE, NOW(), NOW())
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'UPI_QR', ?, ?, 'Awaiting_Verification', 'Awaiting_Verification', TRUE, NOW(), NOW())
     `, [
       orderId,
       userId,
@@ -3969,6 +3979,7 @@ app.post('/api/payment/verify-qr', orderLimiter, async (req, res) => {
       JSON.stringify(verifiedItems),
       verifiedSubtotal,
       discountAmount,
+      deliveryFee,
       finalTotal,
       cleanTxId,
       appliedPromo
@@ -3987,6 +3998,7 @@ app.post('/api/payment/verify-qr', orderLimiter, async (req, res) => {
       items: verifiedItems,
       subtotal: verifiedSubtotal,
       discount: discountAmount,
+      shippingFee: deliveryFee,
       total: finalTotal,
       paymentMethod: 'UPI_QR'
     }).catch(e => console.warn('Order confirmation email background send error:', e.message));
@@ -4012,6 +4024,7 @@ app.post('/api/payment/verify-qr', orderLimiter, async (req, res) => {
       message: 'UTR registered successfully. Your order is pending verification by our Ayurvedic accounts team.',
       orderId,
       transactionId: cleanTxId,
+      shippingFee: deliveryFee,
       amount: finalTotal
     });
   } catch (err) {

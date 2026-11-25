@@ -10,6 +10,8 @@ const WHATSAPP_NO = "918641033514";
     let selectedAddressId = null;
     let isPincodeServiceable = true;
     let isPhonePeGatewayEnabled = false;
+    let freeShippingThreshold = 999;
+    let standardShippingFee = 100;
 
     // Delivery Address Validation & Field Management
     const addrFields = {
@@ -494,11 +496,12 @@ const WHATSAPP_NO = "918641033514";
 
     let currentPayableTotal = 0;
     let currentRawSubtotal = 0;
+    let currentShippingFee = 0;
     let appliedPromo = null;
 
     function updateTotals(mrp, payable) {
       currentRawSubtotal = payable;
-      let finalPayable = payable;
+      let afterDiscount = payable;
 
       if (appliedPromo) {
         if (payable < (appliedPromo.minCartSubtotal || 0)) {
@@ -515,7 +518,7 @@ const WHATSAPP_NO = "918641033514";
             discount = appliedPromo.discountValue;
           }
           discount = Math.min(discount, payable);
-          finalPayable = Math.max(0, payable - discount);
+          afterDiscount = Math.max(0, payable - discount);
 
           const couponRow = document.getElementById('summaryCouponRow');
           if (couponRow) couponRow.style.display = 'flex';
@@ -531,9 +534,37 @@ const WHATSAPP_NO = "918641033514";
         if (couponRow) couponRow.style.display = 'none';
       }
 
+      const shippingFee = payable > 0
+        ? (payable >= freeShippingThreshold ? 0 : standardShippingFee)
+        : 0;
+      currentShippingFee = shippingFee;
+      const finalPayable = afterDiscount + shippingFee;
+
       currentPayableTotal = finalPayable;
       document.getElementById('summaryMrp').textContent = `₹${mrp}`;
       document.getElementById('summaryDiscount').textContent = `-₹${mrp - payable}`;
+
+      const shipEl = document.getElementById('summaryShipping');
+      const hintEl = document.getElementById('shippingThresholdHint');
+      if (shipEl) {
+        if (shippingFee === 0) {
+          shipEl.textContent = 'FREE';
+          shipEl.style.color = '#007600';
+        } else {
+          shipEl.textContent = `₹${shippingFee}`;
+          shipEl.style.color = '#1B4332';
+        }
+      }
+      if (hintEl) {
+        if (payable > 0 && shippingFee > 0) {
+          const remaining = freeShippingThreshold - payable;
+          hintEl.style.display = 'block';
+          hintEl.innerHTML = `<i class="fa-solid fa-truck-fast"></i> Add <strong>₹${remaining}</strong> more for FREE Delivery (orders ≥ ₹${freeShippingThreshold}).`;
+        } else {
+          hintEl.style.display = 'none';
+        }
+      }
+
       document.getElementById('summaryTotal').textContent = `₹${finalPayable}`;
       const modalAmt = document.getElementById('qrModalPayableAmount');
       const stepAmt = document.getElementById('qrModalStepAmount');
@@ -850,7 +881,7 @@ const WHATSAPP_NO = "918641033514";
       if (appliedPromo) {
         text += `*Applied Coupon:* ${appliedPromo.code}%0A`;
       }
-      text += `%0A*Total Order Amount:* ₹${currentPayableTotal}%0A*Delivery:* FREE%0A%0A`;
+      text += `%0A*Subtotal:* ₹${currentRawSubtotal}%0A*Delivery:* ${currentShippingFee === 0 ? 'FREE' : '₹' + currentShippingFee}%0A*Total Order Amount:* ₹${currentPayableTotal}%0A%0A`;
       text += `*Delivery Destination:*%0A`;
       text += `*Name:* ${addr.fullName}%0A`;
       text += `*Phone:* +91 ${addr.phone}%0A`;
@@ -977,6 +1008,20 @@ const WHATSAPP_NO = "918641033514";
         const res = await fetch('/api/config');
         const cfg = await res.json();
         isPhonePeGatewayEnabled = Boolean(cfg && cfg.phonepeEnabled === true);
+        if (cfg && Number.isFinite(Number(cfg.freeShippingThreshold))) {
+          freeShippingThreshold = Number(cfg.freeShippingThreshold);
+        }
+        if (cfg && Number.isFinite(Number(cfg.shippingFee))) {
+          standardShippingFee = Number(cfg.shippingFee);
+        }
+        const topBanner = document.getElementById('topShippingBanner');
+        if (topBanner) {
+          topBanner.textContent = `🌿 100% Herbal Formulations • Free Delivery Above ₹${freeShippingThreshold}`;
+        }
+        const ruleBadge = document.getElementById('deliveryRuleBadge');
+        if (ruleBadge) {
+          ruleBadge.innerHTML = `<i class="fa-solid fa-truck-fast"></i> Free Delivery Above ₹${freeShippingThreshold} (₹${standardShippingFee} Below)`;
+        }
         if (btnPhonePe) {
           if (isPhonePeGatewayEnabled) {
             btnPhonePe.style.display = '';
@@ -986,6 +1031,7 @@ const WHATSAPP_NO = "918641033514";
             btnPhonePe.disabled = true;
           }
         }
+        loadCart();
       } catch (_) {
         isPhonePeGatewayEnabled = false;
         if (btnPhonePe) {
