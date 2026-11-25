@@ -9,6 +9,7 @@ const WHATSAPP_NO = "918641033514";
     let userSavedAddresses = [];
     let selectedAddressId = null;
     let isPincodeServiceable = true;
+    let isPhonePeGatewayEnabled = false;
 
     // Delivery Address Validation & Field Management
     const addrFields = {
@@ -730,7 +731,11 @@ const WHATSAPP_NO = "918641033514";
     });
 
     // PhonePe Hosted Standard Checkout Integration
-    document.getElementById('btnProceedPhonePeHosted').addEventListener('click', async () => {
+    document.getElementById('btnProceedPhonePeHosted')?.addEventListener('click', async () => {
+      if (!isPhonePeGatewayEnabled) {
+        alert('Online gateway payments are temporarily unavailable. Please use UPI QR or WhatsApp checkout.');
+        return;
+      }
       const cart = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
       if (cart.length === 0) {
         alert("Your herbal basket is empty. Please add items to proceed to payment.");
@@ -966,6 +971,31 @@ const WHATSAPP_NO = "918641033514";
       }
     }
 
+    async function loadCheckoutConfig() {
+      const btnPhonePe = document.getElementById('btnProceedPhonePeHosted');
+      try {
+        const res = await fetch('/api/config');
+        const cfg = await res.json();
+        isPhonePeGatewayEnabled = Boolean(cfg && cfg.phonepeEnabled === true);
+        if (btnPhonePe) {
+          if (isPhonePeGatewayEnabled) {
+            btnPhonePe.style.display = '';
+            btnPhonePe.disabled = false;
+          } else {
+            btnPhonePe.style.display = 'none';
+            btnPhonePe.disabled = true;
+          }
+        }
+      } catch (_) {
+        isPhonePeGatewayEnabled = false;
+        if (btnPhonePe) {
+          btnPhonePe.style.display = 'none';
+          btnPhonePe.disabled = true;
+        }
+      }
+    }
+
+    loadCheckoutConfig();
     checkBotVerificationStatus();
     checkUserState();
     loadCart();

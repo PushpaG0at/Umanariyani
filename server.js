@@ -497,12 +497,13 @@ const orderLimiter = rateLimit({
 
 app.use('/api/', globalApiLimiter);
 
-// Public configuration endpoint (serves Turnstile Site Key dynamically to client-side widgets)
-app.get('/api/config', (req, res) => {
+// Public configuration endpoint (serves Turnstile Site Key & safe checkout flags dynamically to client)
+app.get(['/api/config', '/api/checkout/config'], (req, res) => {
   res.json({
     success: true,
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '1x00000000000000000000AA',
-    env: process.env.NODE_ENV || 'development'
+    env: process.env.NODE_ENV || 'development',
+    phonepeEnabled: phonepeService.isPhonePeEnabled()
   });
 });
 
@@ -3462,6 +3463,14 @@ app.post('/api/addresses/:id/default', authenticateToken(true), async (req, res)
  * Enforces server-side price calculation, promo code verification, and atomic stock reservation.
  */
 const handleInitiatePayment = async (req, res) => {
+  if (!phonepeService.isPhonePeEnabled()) {
+    return res.status(503).json({
+      success: false,
+      code: 'PHONEPE_DISABLED',
+      message: 'Online gateway payments are temporarily unavailable. Please use UPI QR or WhatsApp checkout.'
+    });
+  }
+
   const connection = await db.pool.getConnection();
   try {
     const {
@@ -4662,6 +4671,7 @@ if (require.main === module) {
   server = app.listen(PORT, async () => {
     console.log(`🌿 Umanarayni Ayurvedic Server running at http://localhost:${PORT}`);
     console.log(`📞 WhatsApp Consultation: +918641033514`);
+    console.log(`💳 PhonePe Gateway: ${phonepeService.isPhonePeEnabled() ? 'ENABLED' : 'DISABLED'} (mode=${(process.env.PHONEPE_ENV || 'UAT').toUpperCase()})`);
     
     // Test MySQL connection pool on server boot
     await db.testConnection();

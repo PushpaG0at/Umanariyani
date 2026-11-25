@@ -23,6 +23,14 @@
 const axios = require('axios');
 const crypto = require('crypto');
 
+function isPhonePeEnabled() {
+  const raw = (process.env.PHONEPE_ENABLED || '').trim().toLowerCase();
+  if (raw === 'true' || raw === '1' || raw === 'yes') return true;
+  if (raw === 'false' || raw === '0' || raw === 'no') return false;
+  // Default to false in production until live credentials & KYC approval are configured
+  return process.env.NODE_ENV !== 'production';
+}
+
 function getPhonePeConfig() {
   const merchantId = (process.env.PHONEPE_MERCHANT_ID || 'PGTESTPAYUAT').trim();
   const saltKey = (process.env.PHONEPE_SALT_KEY || '099eb0cd-02cf-4e2a-8aca-3e6c6aff0399').trim();
@@ -229,6 +237,7 @@ async function checkPaymentStatus(merchantTransactionId, customMerchantId = null
 }
 
 module.exports = {
+  isPhonePeEnabled,
   getPhonePeConfig,
   initiatePaymentOrder,
   verifyS2SCallback,
