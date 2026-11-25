@@ -746,7 +746,12 @@ const WHATSAPP_NO = "918641033514";
           isCartBotVerified = true;
           await saveAddressIfRequested(addrCheck.address);
           localStorage.removeItem('umanarayani_cart');
-          window.location.href = `/success.html?orderId=${encodeURIComponent(data.orderId || cleanUtr)}&method=upi_qr`;
+          const confirmedId = data.orderId || cleanUtr;
+          if (data.orderResultToken && confirmedId) {
+            try { sessionStorage.setItem(`order_token_${confirmedId}`, data.orderResultToken); } catch (_) {}
+          }
+          const tokenQuery = data.orderResultToken ? `&t=${encodeURIComponent(data.orderResultToken)}` : '';
+          window.location.href = `/success.html?orderId=${encodeURIComponent(confirmedId)}${tokenQuery}&method=upi_qr`;
         } else {
           const errMsg = data?.message || "Could not verify payment reference. Please check your UTR number or contact WhatsApp helpline.";
           showQrAlert(errMsg);

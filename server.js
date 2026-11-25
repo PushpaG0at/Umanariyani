@@ -26,6 +26,7 @@ const { validatePromoCode, recordPromoUsage } = require('./services/promoService
 const { reserveStockForItems, releaseReservedStock } = require('./services/stockService');
 const phonepeService = require('./services/phonepe');
 const { getShippingConfig, calculateShippingFee } = require('./services/shippingConfig');
+const { signOrderResultToken, verifyOrderResultToken } = require('./services/orderTokenService');
 const { generateTotpSecret, generateTotpUri, computeTotpCode, verifyTotpToken } = require('./services/totpService');
 const {
   hashOtp,
@@ -352,7 +353,8 @@ const corsOptions = {
     'Accept',
     'Origin',
     'x-session-id',
-    'x-turnstile-token'
+    'x-turnstile-token',
+    'x-order-token'
   ],
   exposedHeaders: ['Content-Range', 'X-Content-Range'],
   maxAge: 86400
@@ -3102,7 +3104,7 @@ app.post('/api/promo/validate', async (req, res) => {
 });
 
 // 10a. Orders API (Production e-commerce order management with rate limiting, bot defense & stock reservation)
-app.post('/api/orders', orderLimiter, async (req, res) => {
+app.post('/api/orders', authenticateToken(false), orderLimiter, async (req, res) => {
   const connection = await db.pool.getConnection();
   try {
     const {
@@ -3190,6 +3192,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     const deliveryFee = calculateShippingFee(verifiedSubtotal);
     const calculatedTotal = Math.max(0, verifiedSubtotal - discountAmount + deliveryFee);
     const orderId = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const authenticatedUserId = (req.user && req.user.id) ? req.user.id : null;
 
     await connection.query(`
       INSERT INTO orders (
@@ -3200,7 +3203,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'Pending', 'Pending', TRUE, NOW(), NOW())
     `, [
       orderId,
-      userId || null,
+      authenticatedUserId,
       validatedAddress.sanitized.fullName,
       validatedAddress.sanitized.email,
       validatedAddress.sanitized.mobile,
@@ -3235,10 +3238,13 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       paymentMethod: paymentMethod || 'COD'
     }).catch(e => console.warn('Order confirmation email background send error:', e.message));
 
+    const orderResultToken = signOrderResultToken(orderId);
+
     res.status(201).json({
       success: true,
       message: 'Order created successfully with reserved stock',
       orderId,
+      orderResultToken,
       subtotal: verifiedSubtotal,
       discount: discountAmount,
       shippingFee: deliveryFee,
@@ -3253,19 +3259,48 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
   }
 });
 
-// 10b. Get orders (all or filtered by userId / email)
-app.get('/api/orders', async (req, res) => {
+function isAdminUser(user) {
+  if (!user) return false;
+  const adminEmails = getAdminEmails();
+  const userEmail = (user.email || '').trim().toLowerCase();
+  return Boolean(user.role === 'admin' || (userEmail && adminEmails.includes(userEmail)));
+}
+
+function isOrderOwner(order, user) {
+  if (!order || !user) return false;
+  if (order.userId && user.id && String(order.userId) === String(user.id)) {
+    return true;
+  }
+  const orderEmail = (order.customerEmail || '').trim().toLowerCase();
+  const userEmail = (user.email || '').trim().toLowerCase();
+  return Boolean(orderEmail && userEmail && orderEmail === userEmail);
+}
+
+// 10b. Get orders (authenticated owner sees own orders; admin can filter all)
+app.get('/api/orders', authenticateToken(true), async (req, res) => {
   try {
     const { userId, email } = req.query;
+    const isAdmin = isAdminUser(req.user);
     let query = 'SELECT * FROM orders WHERE 1=1';
     const params = [];
 
-    if (userId) {
-      query += ' AND userId = ?';
-      params.push(userId);
-    } else if (email) {
-      query += ' AND LOWER(customerEmail) = LOWER(?)';
-      params.push(email);
+    if (isAdmin) {
+      if (userId) {
+        query += ' AND userId = ?';
+        params.push(userId);
+      } else if (email) {
+        query += ' AND LOWER(customerEmail) = LOWER(?)';
+        params.push(email);
+      }
+    } else {
+      const reqEmail = (req.user.email || '').trim().toLowerCase();
+      if (reqEmail) {
+        query += ' AND (userId = ? OR LOWER(customerEmail) = ?)';
+        params.push(req.user.id || '', reqEmail);
+      } else {
+        query += ' AND userId = ?';
+        params.push(req.user.id || '');
+      }
     }
 
     query += ' ORDER BY created_at DESC LIMIT 50';
@@ -3293,14 +3328,49 @@ app.get('/api/orders', async (req, res) => {
   }
 });
 
-// 10c. Get single order by ID
-app.get('/api/orders/:id', async (req, res) => {
+// 10c. Get single order by ID (Protected: Owner JWT, Admin JWT, or valid HMAC orderResultToken)
+app.get('/api/orders/:id', authenticateToken(false), async (req, res) => {
   try {
-    const [rows] = await db.query('SELECT * FROM orders WHERE id = ?', [req.params.id]);
-    if (rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Order not found' });
+    const orderId = req.params.id;
+    const rawOrderToken = req.query.token || req.query.t || req.headers['x-order-token'] || '';
+    const hasSession = Boolean(req.user && req.user.id);
+    const hasToken = Boolean(rawOrderToken && String(rawOrderToken).trim());
+
+    if (!hasSession && !hasToken) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication or valid order access token required.'
+      });
     }
+
+    const tokenCheck = hasToken ? verifyOrderResultToken(String(rawOrderToken), orderId) : { valid: false };
+    if (!hasSession && !tokenCheck.valid) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: Invalid or expired order access token.'
+      });
+    }
+
+    const [rows] = await db.query('SELECT * FROM orders WHERE id = ?', [orderId]);
+    if (rows.length === 0) {
+      if (isAdminUser(req.user) || tokenCheck.valid) {
+        return res.status(404).json({ success: false, message: 'Order not found' });
+      }
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: You are not authorized to view this order.'
+      });
+    }
+
     const o = rows[0];
+    const authorized = isAdminUser(req.user) || isOrderOwner(o, req.user) || tokenCheck.valid;
+    if (!authorized) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: You do not have permission to view this order.'
+      });
+    }
+
     res.json({
       success: true,
       order: {
@@ -3648,6 +3718,7 @@ const handleInitiatePayment = async (req, res) => {
         checkoutUrl: phonepeResult.redirectUrl,
         redirectUrl: phonepeResult.redirectUrl,
         merchantTransactionId,
+        orderResultToken: signOrderResultToken(merchantTransactionId),
         shippingFee: deliveryFee,
         amount: finalPayable,
         discount: discountAmount
@@ -3744,7 +3815,8 @@ const handlePaymentStatus = async (req, res) => {
     // Check if order was already marked Paid via the server-to-server webhook
     const [existingOrders] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [merchantTransactionId]);
     if (existingOrders.length > 0 && existingOrders[0].paymentStatus === 'Paid') {
-      return res.redirect(`https://umanarayni.com/checkout/success?txnId=${encodeURIComponent(merchantTransactionId)}`);
+      const tokenParam = encodeURIComponent(signOrderResultToken(merchantTransactionId));
+      return res.redirect(`https://umanarayni.com/checkout/success?txnId=${encodeURIComponent(merchantTransactionId)}&t=${tokenParam}`);
     }
 
     // Fallback server-to-server status check with PhonePe
@@ -3764,7 +3836,8 @@ const handlePaymentStatus = async (req, res) => {
     });
 
     if (isSuccess) {
-      return res.redirect(`https://umanarayni.com/checkout/success?txnId=${encodeURIComponent(merchantTransactionId)}`);
+      const tokenParam = encodeURIComponent(signOrderResultToken(merchantTransactionId));
+      return res.redirect(`https://umanarayni.com/checkout/success?txnId=${encodeURIComponent(merchantTransactionId)}&t=${tokenParam}`);
     } else {
       return res.redirect(`https://umanarayni.com/checkout/failed?txnId=${encodeURIComponent(merchantTransactionId)}`);
     }
@@ -3775,10 +3848,10 @@ const handlePaymentStatus = async (req, res) => {
 };
 
 // Route Registrations for Payment Gateway
-app.post('/initiate-payment', orderLimiter, handleInitiatePayment);
-app.post('/api/payment/initiate-payment', orderLimiter, handleInitiatePayment);
-app.post('/api/initiate-payment', orderLimiter, handleInitiatePayment);
-app.post('/api/payment/create-order', orderLimiter, handleInitiatePayment);
+app.post('/initiate-payment', authenticateToken(false), orderLimiter, handleInitiatePayment);
+app.post('/api/payment/initiate-payment', authenticateToken(false), orderLimiter, handleInitiatePayment);
+app.post('/api/initiate-payment', authenticateToken(false), orderLimiter, handleInitiatePayment);
+app.post('/api/payment/create-order', authenticateToken(false), orderLimiter, handleInitiatePayment);
 
 app.get('/status/:txnId', handlePaymentStatus);
 app.post('/status/:txnId', handlePaymentStatus);
@@ -3810,7 +3883,7 @@ app.get('/checkout/failed', (req, res) => {
  * Validates UTR format (12-22 alphanumeric), rejects duplicates, reserves stock atomically,
  * and sets status to 'Awaiting_Verification'.
  */
-app.post('/api/payment/verify-qr', orderLimiter, async (req, res) => {
+app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async (req, res) => {
   const connection = await db.pool.getConnection();
   try {
     const {
@@ -3949,8 +4022,8 @@ app.post('/api/payment/verify-qr', orderLimiter, async (req, res) => {
 
     const orderId = `ORD-QR-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    let userId = null;
-    if (req.cookies && (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth)) {
+    let userId = (req.user && req.user.id) ? req.user.id : null;
+    if (!userId && req.cookies && (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth)) {
       try {
         const decoded = jwt.verify((req.cookies.umanarayni_auth || req.cookies.umanarayani_auth), SESSION_SECRET);
         userId = decoded.userId || decoded.id || null;
@@ -4014,7 +4087,6 @@ app.post('/api/payment/verify-qr', orderLimiter, async (req, res) => {
         console.warn('Could not auto-save address to user profile:', saveErr.message);
       }
     }
-    connection.release();
 
     console.log(`✅ [UPI QR UTR Registered] Order ${orderId} | UTR: ${cleanTxId} | Awaiting Admin Verification`);
 
@@ -4023,6 +4095,7 @@ app.post('/api/payment/verify-qr', orderLimiter, async (req, res) => {
       status: 'Awaiting_Verification',
       message: 'UTR registered successfully. Your order is pending verification by our Ayurvedic accounts team.',
       orderId,
+      orderResultToken: signOrderResultToken(orderId),
       transactionId: cleanTxId,
       shippingFee: deliveryFee,
       amount: finalTotal
