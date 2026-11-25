@@ -918,7 +918,7 @@ async function sendPasswordChangedNotification({ user, channel, identifier }) {
           from: `"Umanarayni Ayurveda Security" <${fromEmail}>`,
           to: targetEmail,
           subject: `Security Alert: Your Umanarayni Password Was Changed`,
-          text: `Namaste ${userName},\n\nYour Umanarayni Ayurvedic Sanctuary account password was successfully changed on ${nowFormatted} IST.\n\nAll existing active sessions have been automatically terminated.\n\nWAS NOT YOU?\nIf you did not make this change, please contact our Ayurvedic Care Helpline immediately at +91 8641033514 or email support@umanarayni.com so our security team can protect your account.\n\nPure Nature, Pure Care.\nUmanarayni Ayurveda`,
+          text: `Namaste ${userName},\n\nYour Umanarayni Ayurvedic Sanctuary account password was successfully changed on ${nowFormatted} IST.\n\nAll existing active sessions have been automatically terminated.\n\nWAS NOT YOU?\nIf you did not make this change, please contact our Ayurvedic Care Helpline immediately at +91 8641033514 or email Contact_67@umanarayni.com so our security team can protect your account.\n\nPure Nature, Pure Care.\nUmanarayni Ayurveda`,
           html: `
             <div style="font-family: 'Georgia', serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #FAFDF7; border: 1px solid #DCE7D6; border-radius: 16px;">
               <div style="text-align: center; margin-bottom: 24px;">
@@ -937,7 +937,7 @@ async function sendPasswordChangedNotification({ user, channel, identifier }) {
                   ⚠️ Wasn't you?
                 </strong>
                 <span style="color: #742A2A; font-size: 12.5px; line-height: 1.5; display: block;">
-                  If you did not initiate this password change, your account may be compromised. Please contact our Ayurvedic Care Helpline immediately at <strong>+91 8641033514</strong> or email <strong>support@umanarayni.com</strong> to secure your account.
+                  If you did not initiate this password change, your account may be compromised. Please contact our Ayurvedic Care Helpline immediately at <strong>+91 8641033514</strong> or email <strong>Contact_67@umanarayni.com</strong> to secure your account.
                 </span>
               </div>
               <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 20px 0;">
@@ -991,7 +991,7 @@ async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail
     `).join('');
 
     const mailOptions = {
-      from: `"UMANARAYNI AYURVEDA" <${process.env.SMTP_EMAIL || 'support@umanarayni.com'}>`,
+      from: `"UMANARAYNI AYURVEDA" <${process.env.SMTP_EMAIL || 'Contact_67@umanarayni.com'}>`,
       to: customerEmail,
       subject: `🌿 Order Confirmed [${orderId}] — UMANARAYNI AYURVEDA`,
       html: `
@@ -4438,11 +4438,11 @@ ${sanitizedMessage}
     const lower = sanitizedMessage.toLowerCase();
 
     if (lower.includes('hair') || lower.includes('fall') || lower.includes('oil') || lower.includes('dandruff') || lower.includes('scalp') || lower.includes('frizz')) {
-      fallbackReply += `🌿 **For Hair Care, Dry Scalp & Frizz Ritual:**\nWe strongly recommend our classical **UMANARAYNI AYURVEDIC HAIR OIL** (₹349, 200ml) infused with Brahmi, Bhringraj, Nagarmotha, and Amarbel. It calms aggravated Vata and Pitta dosha, deeply quenches dry scalp roots, seals moisture into rough cuticle layers, and eliminates frizz.\n\nPair it with **UMANARAYNI HERBAL SHAMPOO** (₹329) enriched with natural Reetha & Shikakai saponins that cleanse gently without stripping natural moisture.\n\n*Ideal Scalp Ritual:* Gently massage 5–10 ml of warm Hair Oil into your scalp for 10 minutes (champi) at night or 1 hour prior to washing. Rinse using Herbal Shampoo with lukewarm water twice a week.`;
+      fallbackReply += `🌿 **For Hair Care, Dry Scalp & Frizz Ritual:**\nWe strongly recommend our classical **UMANARAYNI AYURVEDIC HAIR OIL** (₹649, 200ml) infused with Brahmi, Bhringraj, Nagarmotha, and Amarbel. It calms aggravated Vata and Pitta dosha, deeply quenches dry scalp roots, seals moisture into rough cuticle layers, and tames frizz.\n\nPair it with **UMANARAYNI HERBAL SHAMPOO** (₹749, 500ml) enriched with natural Reetha & Shikakai saponins that cleanse gently without stripping natural moisture.\n\n*Ideal Scalp Ritual:* Gently massage 5–10 ml of warm Hair Oil into your scalp for 10 minutes (champi) at night or 1 hour prior to washing. Rinse using Herbal Shampoo with lukewarm water twice a week.`;
     } else if (lower.includes('face') || lower.includes('skin') || lower.includes('tan') || lower.includes('pimple') || lower.includes('glow')) {
-      fallbackReply += `🍊 **For Skin Glow, Tanning & Pimples:**\nOur **UMANARAYNI AYURVEDIC ORANGE FACE WASH** (₹279, 150ml) is formulated with natural citrus orange peel bioflavonoids, Neem, and Tulsi. It gently lifts away sun tanning, balances oily sebum, and eliminates acne-causing bacteria without tight dryness.`;
+      fallbackReply += `🍊 **For Skin Glow, Tanning & Pimples:**\nOur **UMANARAYNI AYURVEDIC ORANGE FACE WASH** (₹599, 250ml) is formulated with natural citrus orange peel bioflavonoids, Neem, and Tulsi. It gently lifts away sun tanning, balances oily sebum, and eliminates acne-causing bacteria without tight dryness.`;
     } else {
-      fallbackReply += `🌿 **Ayurvedic Care Guidance:**\nUmanarayni brings authentic classical botanical care (Pure Nature, Pure Care) free from parabens, sulphates, and mineral oils.\n\n• **Hair Oil:** ₹349 (Brahmi, Bhringraj, Amarbel)\n• **Herbal Shampoo:** ₹329 (Shikakai, Reetha, Amla)\n• **Orange Face Wash:** ₹279 (Orange peel, Neem, Tulsi)`;
+      fallbackReply += `🌿 **Ayurvedic Care Guidance:**\nUmanarayni brings authentic classical botanical care (Pure Nature, Pure Care) free from parabens, sulphates, and mineral oils.\n\n• **Hair Oil:** ₹649 (200ml &mdash; Brahmi, Bhringraj, Amarbel)\n• **Herbal Shampoo:** ₹749 (500ml &mdash; Shikakai, Reetha, Amla)\n• **Orange Face Wash:** ₹599 (250ml &mdash; Orange peel, Neem, Tulsi)`;
     }
 
     fallbackReply += `\n\n💬 **Prefer talking to our Herbal Care Team?**\nYou can chat directly with our Ayurvedic support specialists on WhatsApp at **+91 8641033514**!`;

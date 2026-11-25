@@ -96,7 +96,7 @@ function checkPincodeServiceability(pincode, overridePrefixes = null) {
       valid: true,
       serviceable: true,
       pincode: cleanPin,
-      message: 'Express delivery available across Pan-India (3-5 business days).'
+      message: 'Express delivery available across Pan-India (2-6 business days; up to 8 days for remote regions).'
     };
   }
 
@@ -112,7 +112,7 @@ function checkPincodeServiceability(pincode, overridePrefixes = null) {
       valid: true,
       serviceable: true,
       pincode: cleanPin,
-      message: `Express herbal delivery available for pincode ${cleanPin} (3-5 business days).`
+      message: `Express herbal delivery available for pincode ${cleanPin} (2-6 business days; up to 8 days for remote regions).`
     };
   }
 

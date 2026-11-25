@@ -10,7 +10,8 @@ const htmls = [
   'public/privacy.html',
   'public/terms.html',
   'public/shipping.html',
-  'public/refund.html'
+  'public/refund.html',
+  'public/contact.html'
 ];
 
 console.log('=== AUDITING ALL HTML FILES FOR STRICT CSP COMPLIANCE ===');
