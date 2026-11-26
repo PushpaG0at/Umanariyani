@@ -12,7 +12,7 @@ const HERBS_LIST = [
     botanical: "Phyllanthus emblica",
     image: "/images/herb-amla.png",
     tagline: "The Supreme Rejuvenator (Rasayana)",
-    role: "Rich in natural Vitamin C; fortifies hair roots, prevents premature graying, and enhances lustrous shine.",
+    role: "Rich in natural Vitamin C; fortifies hair roots, supports natural dark sheen, and enhances lustrous shine.",
     benefits: [
       "Rich source of Vitamin C and bioflavonoids",
       "Strengthens hair follicles from the roots",
@@ -30,7 +30,7 @@ const HERBS_LIST = [
     tagline: "Nature's Pure Cleansing Saponin",
     role: "Produces mild natural lather that clears dirt and excess sebum without stripping delicate scalp lipids.",
     benefits: [
-      "100% natural, hypoallergenic cleanser",
+      "100% natural, gentle cleanser",
       "Gently cleanses excess oil and scalp impurities",
       "Maintains scalp pH balance and softness",
       "Leaves hair naturally bouncy"
@@ -47,8 +47,8 @@ const HERBS_LIST = [
     role: "Ancient herbal cleanser & detangler rich in vitamins A, C, D, and K, famous for soft manageability.",
     benefits: [
       "Gentle natural cleansing with mild pH",
-      "Soothes dry, itchy scalp and irritation",
-      "Conditions strands and reduces split ends",
+      "Softens dry-feeling scalps and leaves hair smooth",
+      "Conditions strands and reduces dryness-related split ends",
       "Detangles knots smoothly"
     ],
     products: ["Ayurvedic Hair Oil", "Herbal Shampoo"]
@@ -60,10 +60,10 @@ const HERBS_LIST = [
     botanical: "Bacopa monnieri",
     image: "/images/herb-brahmi.png",
     tagline: "Mind & Crown Nourisher",
-    role: "Cools the mind, reduces stress-induced shedding, and revitalizes microcirculation at hair roots.",
+    role: "Cools the scalp during massage, comforts dry tension, and nourishes hair roots.",
     benefits: [
       "Cools scalp heat (Pitta pacification)",
-      "Reduces hair fall triggered by stress",
+      "Supports calm scalp comfort during massage",
       "Strengthens hair fibers from root to tip",
       "Enhances relaxing champi massage"
     ],
@@ -76,12 +76,12 @@ const HERBS_LIST = [
     botanical: "Nigella sativa (Black Seed)",
     image: "/images/herb-kalonji.png",
     tagline: "The Miracle Seed of Vitality",
-    role: "Loaded with thymoquinone and essential fatty acids, it nourishes thinning hair and locks in deep moisture.",
+    role: "Loaded with plant nutrients and essential fatty acids, it deeply nourishes fragile strands and locks in moisture.",
     benefits: [
       "Contains potent thymoquinone antioxidant",
-      "Improves hair density and scalp vitality",
-      "Locks in deep moisture to curb breakage",
-      "Nourishes dry, damaged shafts"
+      "Supports fuller-looking hair vitality and shine",
+      "Locks in deep moisture to reduce brushing breakage",
+      "Nourishes dry, brittle-looking shafts"
     ],
     products: ["Ayurvedic Hair Oil"]
   },
@@ -91,11 +91,11 @@ const HERBS_LIST = [
     hindi: "जटामांसी",
     botanical: "Nardostachys jatamansi",
     image: "/images/herb-jatamansi.png",
-    tagline: "Sacred Calming Root for Follicle Growth",
-    role: "Revered in Charaka Samhita for calming the nervous system and encouraging deep follicular revitalization.",
+    tagline: "Sacred Calming Root for Scalp Care",
+    role: "Revered in Charaka Samhita for grounding aromatherapy calm and deep hair conditioning.",
     benefits: [
-      "Deeply calms agitated scalp tissues and nerves",
-      "Supports follicular growth phase (anagen)",
+      "Comforts dry scalp surface during massage",
+      "Conditions roots for healthy-looking strands",
       "Promotes deep hair conditioning",
       "Lends a calming botanical aroma"
     ],
@@ -107,12 +107,12 @@ const HERBS_LIST = [
     hindi: "नागरमोथा",
     botanical: "Cyperus scariosus / rotundus",
     image: "/images/herb-nagarmotha.png",
-    tagline: "Microbiome Purifier & Root Anchor",
-    role: "Controls excess sebum, alleviates persistent dandruff flakiness, and firmly anchors hair roots.",
+    tagline: "Scalp Clarifier & Root Anchor",
+    role: "Balances excess scalp oil, helps clear loose surface flakes, and supports resilient hair roots.",
     benefits: [
-      "Controls excess scalp sebum and flakes",
-      "Improves hair root anchoring strength",
-      "Deeply purifies pores without harsh drying",
+      "Helps balance excess scalp oil and surface buildup",
+      "Supports hair root anchoring feel",
+      "Deeply clarifies pores without harsh drying",
       "Supports lustrous, bouncy hair"
     ],
     products: ["Ayurvedic Hair Oil"]
@@ -123,12 +123,12 @@ const HERBS_LIST = [
     hindi: "अमरबेल",
     botanical: "Cuscuta reflexa (Golden Dodder)",
     image: "/images/herb-amarbel.png",
-    tagline: "Traditional Length & Density Booster",
-    role: "A classical Indian botanical traditionally used to invigorate weak hair roots and promote longer, fuller growth.",
+    tagline: "Traditional Length & Vitality Botanical",
+    role: "A classical Indian botanical traditionally used to condition delicate hair roots and promote soft, full-looking hair.",
     benefits: [
       "Traditional Indian botanical for hair length retention",
-      "Revitalizes dormant and thinning hair patches",
-      "Improves hair strand elasticity and resistance",
+      "Deeply conditions weak-looking strands for fuller appearance",
+      "Improves hair strand smoothness and elasticity",
       "Blends harmoniously in herbal hair oils"
     ],
     products: ["Ayurvedic Hair Oil"]

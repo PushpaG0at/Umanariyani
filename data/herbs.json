@@ -7,7 +7,7 @@
     "image": "images/badge-amla.png",
     "tagline": "Natural Vitamin C & Youthful Vitality",
     "shortBenefit": "Natural Vitamin C & Shine",
-    "role": "Rich in natural Vitamin C, powerful antioxidant that fortifies hair roots, prevents premature graying, and enhances natural shine.",
+    "role": "Rich in natural Vitamin C, powerful antioxidant that fortifies hair roots, supports natural dark sheen, and enhances natural shine.",
     "benefits": [
       "Rich source of bioavailable Vitamin C",
       "Strengthens hair follicles from deep roots",
@@ -26,7 +26,7 @@
     "shortBenefit": "Gentle Natural Saponin",
     "role": "Produces mild, natural lather that washes away dirt and excess sebum without stripping scalp natural lipids.",
     "benefits": [
-      "100% natural, hypoallergenic cleanser",
+      "100% natural, gentle cleanser",
       "Gently cleanses excess oil and scalp impurities",
       "Maintains scalp pH balance and softness",
       "Leaves hair naturally soft and bouncy"
@@ -44,8 +44,8 @@
     "role": "Ancient herbal cleanser and detangler rich in vitamins A, C, D, and K, known for silky manageability.",
     "benefits": [
       "Gentle natural cleansing with mild pH",
-      "Soothes dry, itchy scalp and irritation",
-      "Conditions hair strands and reduces split ends",
+      "Softens dry-feeling scalps and comforts the skin",
+      "Conditions hair strands and reduces dryness-related split ends",
       "Detangles knots smoothly"
     ],
     "presentIn": ["UMANARAYNI AYURVEDIC HAIR OIL", "UMANARAYNI HERBAL SHAMPOO"]
@@ -57,11 +57,11 @@
     "botanical": "Bacopa monnieri",
     "image": "images/badge-brahmi.png",
     "tagline": "Mind & Crown Nourisher",
-    "shortBenefit": "Crown Calmer & Follicle Rejuvenator",
-    "role": "Cools the mind, reduces stress-induced hair loss, and supplies vital biochemicals to hair follicles.",
+    "shortBenefit": "Crown Calmer & Root Nourisher",
+    "role": "Cools the crown, supports calm scalp comfort, and nourishes hair roots during massage.",
     "benefits": [
       "Cools scalp heat (Pitta dosha pacification)",
-      "Reduces hair fall triggered by stress & exhaustion",
+      "Supports comfortable scalp conditioning during massage",
       "Strengthens hair fibers from root to tip",
       "Nourishes hair roots during head massage (champi)"
     ],
@@ -74,13 +74,13 @@
     "botanical": "Nigella sativa (Black Seed)",
     "image": "images/badge-kalonji.png",
     "tagline": "The Miracle Seed of Vitality",
-    "shortBenefit": "Vitality & Follicle Density",
-    "role": "Loaded with thymoquinone and essential fatty acids, it nourishes thinning hair and locks in deep moisture.",
+    "shortBenefit": "Vitality & Moisture Lock",
+    "role": "Loaded with natural plant nutrients and essential fatty acids, it deeply nourishes fragile strands and locks in moisture.",
     "benefits": [
       "Contains potent thymoquinone antioxidant",
-      "Improves hair density and scalp microcirculation",
-      "Locks in deep moisture to curb breakage",
-      "Enhances scalp defense against pollution"
+      "Supports fuller-looking hair vitality and shine",
+      "Locks in deep moisture to curb brushing breakage",
+      "Protects hair texture against environmental dryness"
     ],
     "presentIn": ["UMANARAYNI AYURVEDIC HAIR OIL"]
   },
@@ -91,13 +91,13 @@
     "hindi": "जटामांसी",
     "botanical": "Nardostachys jatamansi (Spikenard)",
     "image": "images/badge-jatamansi.png",
-    "tagline": "Sacred Calming Root for Follicle Growth",
-    "shortBenefit": "Calming Root & Growth Anagen",
-    "role": "Celebrated in Charaka Samhita for calming the nervous system, encouraging deep sleep, and stimulating follicular expansion.",
+    "tagline": "Sacred Calming Root for Scalp Care",
+    "shortBenefit": "Calming Root & Deep Conditioning",
+    "role": "Celebrated in Charaka Samhita for grounding aromatherapy calm and deep hair conditioning.",
     "benefits": [
-      "Deeply calms agitated scalp tissues and nerves",
-      "Supports follicular growth phase (anagen phase)",
-      "Promotes deep hair conditioning and thickness",
+      "Deeply comforts dry scalp surface during massage",
+      "Conditions strands for healthy-looking thickness and body",
+      "Promotes deep hair conditioning and softness",
       "Lends an enchanting, soothing natural herbal aroma"
     ],
     "presentIn": ["UMANARAYNI AYURVEDIC HAIR OIL"]
@@ -108,13 +108,13 @@
     "hindi": "नागरमोथा",
     "botanical": "Cyperus scariosus / rotundus (Nut Grass)",
     "image": "images/badge-nagarmotha.png",
-    "tagline": "Microbiome Purifier & Root Anchor",
-    "shortBenefit": "Dandruff Defense & Root Anchor",
-    "role": "Controls microbial imbalances on the scalp, alleviates persistent flakes and itching, and strengthens the root anchor.",
+    "tagline": "Scalp Clarifier & Root Anchor",
+    "shortBenefit": "Scalp Clarifying & Root Care",
+    "role": "Balances excess scalp oil, helps clear loose surface flakes, and supports resilient hair roots.",
     "benefits": [
-      "Controls excess scalp sebum and flakiness",
-      "Improves hair root anchoring strength",
-      "Deeply purifies pores without harsh drying",
+      "Helps balance excess scalp oil and loose flakes",
+      "Supports hair root anchoring feel",
+      "Deeply clarifies pores without harsh drying",
       "Supports lustrous, bouncy hair feel"
     ],
     "presentIn": ["UMANARAYNI AYURVEDIC HAIR OIL"]
@@ -125,13 +125,13 @@
     "hindi": "अमरबेल",
     "botanical": "Cuscuta reflexa (Golden Dodder)",
     "image": "images/badge-amarbel.png",
-    "tagline": "Traditional Length & Density Booster",
-    "shortBenefit": "Length Retention & Growth Vitality",
-    "role": "A revered parasitic plant used in classical formulations to invigorate weak hair roots and promote longer, fuller growth.",
+    "tagline": "Traditional Length & Shine Botanical",
+    "shortBenefit": "Length Retention & Gloss Vitality",
+    "role": "A classical botanical used in traditional preparations to condition weak-feeling hair strands and promote soft, full-looking hair.",
     "benefits": [
       "Traditional Indian botanical for hair length retention",
-      "Revitalizes dormant and thinning hair patches",
-      "Improves hair strand elasticity and resistance",
+      "Deeply conditions weak-looking strands for fuller appearance",
+      "Improves hair strand smoothness and elasticity",
       "Blends harmoniously with herbal carrier oils"
     ],
     "presentIn": ["UMANARAYNI AYURVEDIC HAIR OIL"]

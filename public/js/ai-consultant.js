@@ -416,8 +416,8 @@
 
       const hairTexture = (quizForm.querySelector('input[name="hairTexture"]:checked') || {}).value || 'Normal to Dry';
       const skinType = (quizForm.querySelector('input[name="skinType"]:checked') || {}).value || 'Combination';
-      const scalpTendency = (quizForm.querySelector('input[name="scalpTendency"]:checked') || {}).value || 'Occasional Flakes';
-      const mainConcern = (quizForm.querySelector('input[name="mainConcern"]:checked') || {}).value || 'Hair Fall & Nourishment';
+      const scalpTendency = (quizForm.querySelector('input[name="scalpTendency"]:checked') || {}).value || 'Balanced / Dry';
+      const mainConcern = (quizForm.querySelector('input[name="mainConcern"]:checked') || {}).value || 'Hair Strengthening & Nourishment';
 
       try {
         const res = await fetch('/api/ai/diagnose-dosha', {

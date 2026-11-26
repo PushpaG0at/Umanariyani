@@ -9,6 +9,8 @@
 require('dotenv').config({ override: true });
 const http = require('node:http');
 const assert = require('node:assert');
+const { execFileSync } = require('node:child_process');
+const path = require('node:path');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const app = require('../server');
@@ -16,6 +18,7 @@ const { isPhonePeEnabled } = require('../services/phonepe');
 const { calculateShippingFee, getShippingConfig } = require('../services/shippingConfig');
 const { signOrderResultToken, verifyOrderResultToken } = require('../services/orderTokenService');
 const { signHumanVerificationToken } = require('../services/humanVerificationService');
+const { sanitizeFallbackText, normalizeForComparison } = require('./sync-compliant-products');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || 'umanarayani_sacred_ayurveda_jwt_secret_2026_salt';
 
@@ -394,6 +397,65 @@ async function main() {
       const ids = (userAList.data.orders || []).map(o => o.id);
       assert(ids.includes(ownerOrderId), 'Owner should see own order');
       assert(!ids.includes(guestOrderId), 'Non-admin must NOT view another customer order even with email query param');
+    });
+
+    console.log('\n--- 4. Testing Compliant Copy Sanitizer & Conditional check:env ---');
+
+    await runTest('sanitizeFallbackText removes medical claims and preserves Ayurvedic branding', async () => {
+      const sample = 'Anti-Bacterial Pimple Defense clears acne-causing bacteria, controls dandruff, prevents premature graying, and cures sunburn to reduce hair fall.';
+      const cleaned = sanitizeFallbackText(sample).toLowerCase();
+      assert(!cleaned.includes('anti-bacterial'), 'anti-bacterial must be replaced');
+      assert(!cleaned.includes('acne-causing bacteria'), 'acne-causing bacteria must be replaced');
+      assert(!cleaned.includes('dandruff'), 'dandruff must be replaced');
+      assert(!cleaned.includes('premature graying'), 'premature graying must be replaced');
+      assert(!cleaned.includes('sunburn'), 'sunburn must be replaced');
+      assert(!cleaned.includes('hair fall'), 'hair fall must be replaced');
+      assert.strictEqual(
+        normalizeForComparison([{ q: 'Q1', a: 'A1' }]),
+        normalizeForComparison(JSON.stringify([{ a: 'A1', q: 'Q1' }])),
+        'normalizeForComparison must ignore MySQL JSON object key ordering'
+      );
+    });
+
+    await runTest('check:env passes when PHONEPE_ENABLED=false with unset PhonePe keys, and rejects true without keys', async () => {
+      const checkEnvPath = path.join(__dirname, 'check-env.js');
+      const passEnv = {
+        ...process.env,
+        NODE_ENV: 'production',
+        PHONEPE_ENABLED: 'false',
+        PHONEPE_MERCHANT_ID: '',
+        PHONEPE_SALT_KEY: '',
+        PHONEPE_SALT_INDEX: '',
+        PHONEPE_BASE_URL: '',
+        PHONEPE_CLIENT_ID: '',
+        PHONEPE_CLIENT_SECRET: '',
+        SESSION_SECRET: 'ci_valid_generated_secret_at_least_32_characters_alpha',
+        OTP_HMAC_SECRET: 'ci_valid_generated_secret_at_least_32_characters_beta',
+        RESET_TOKEN_SECRET: 'ci_valid_generated_secret_at_least_32_characters_gamma',
+        HUMAN_VERIFY_SECRET: 'ci_valid_generated_secret_at_least_32_characters_delta',
+        DB_USER: 'root',
+        DB_NAME: 'umanarayani_test',
+        TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+        TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+        SMTP_EMAIL: 'test@umanarayni.com',
+        SMTP_PASS: 'abcdefghijklmnop',
+        ADMIN_ALERT_EMAIL: 'alert@umanarayni.com',
+        S3_BACKUP_BUCKET: 'test-bucket',
+        AWS_REGION: 'ap-south-1',
+        ALLOWED_ORIGINS: 'https://umanarayni.com'
+      };
+      execFileSync(process.execPath, [checkEnvPath], { env: passEnv, stdio: 'pipe' });
+
+      let threwWhenMissingCreds = false;
+      try {
+        execFileSync(process.execPath, [checkEnvPath], {
+          env: { ...passEnv, PHONEPE_ENABLED: 'true' },
+          stdio: 'pipe'
+        });
+      } catch (err) {
+        threwWhenMissingCreds = err.status === 1;
+      }
+      assert.strictEqual(threwWhenMissingCreds, true, 'check:env must fail when PHONEPE_ENABLED=true without credentials');
     });
   } finally {
     restoreEnv();

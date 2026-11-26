@@ -29,7 +29,7 @@ class RevolvingMandalaEngine {
         image: "/images/badge-reetha.png",
         tagline: "Natural Cleansing Saponin",
         micro: "Gentle Saponin Cleanser",
-        role: "Hypoallergenic soapnut loaded with natural saponins that wash away impurities and excess sebum without stripping scalp lipids.",
+        role: "Gentle soapnut loaded with natural saponins that wash away surface impurities and excess oil without stripping moisture.",
         products: ["Herbal Shampoo"]
       },
       {
@@ -50,8 +50,8 @@ class RevolvingMandalaEngine {
         botanical: "Bacopa monnieri",
         image: "/images/badge-brahmi.png",
         tagline: "Mind & Crown Nourisher",
-        micro: "Crown Calmer & Growth",
-        role: "Cools crown heat (Pitta dosha), curbs stress-induced shedding, and revitalizes follicular microcirculation during champi massage.",
+        micro: "Crown Calmer & Conditioning",
+        role: "Cools crown heat (Pitta dosha), supports gentle breakage resistance, and nourishes hair roots during soothing champi massage.",
         products: ["Ayurvedic Hair Oil", "Herbal Shampoo"]
       },
       {
@@ -61,8 +61,8 @@ class RevolvingMandalaEngine {
         botanical: "Nigella sativa",
         image: "/images/badge-kalonji.png",
         tagline: "Miracle Seed of Vitality",
-        micro: "Vitality & Follicle Density",
-        role: "Loaded with thymoquinone and omega fatty acids to nourish thinning roots, curb breakage, and lock in deep moisture.",
+        micro: "Vitality & Moisture",
+        role: "Loaded with plant nutrients and omega fatty acids to nourish fragile roots, reduce brushing breakage, and lock in deep moisture.",
         products: ["Ayurvedic Hair Oil"]
       },
       {
@@ -72,8 +72,8 @@ class RevolvingMandalaEngine {
         botanical: "Nardostachys jatamansi",
         image: "/images/badge-jatamansi.png",
         tagline: "Sacred Calming Root",
-        micro: "Calming Root & Follicles",
-        role: "Revered in Charaka Samhita for calming agitated scalp nerves, promoting anagen growth phase, and deep botanical conditioning.",
+        micro: "Calming Root & Conditioning",
+        role: "Revered in Charaka Samhita for soothing scalp massage rituals and deep botanical conditioning.",
         products: ["Ayurvedic Hair Oil"]
       },
       {
@@ -82,9 +82,9 @@ class RevolvingMandalaEngine {
         hindi: "नागरमोथा",
         botanical: "Cyperus scariosus",
         image: "/images/badge-nagarmotha.png",
-        tagline: "Scalp Microbiome Purifier",
-        micro: "Dandruff Defense & Anchor",
-        role: "Purifies scalp microflora, regulates excess oil, eliminates flakiness and itching, and firmly anchors hair root shafts.",
+        tagline: "Scalp Clarifier",
+        micro: "Scalp Clarifying & Anchor",
+        role: "Clarifies the scalp surface, balances excess oil, washes away loose surface flakes, and supports strong-feeling root shafts.",
         products: ["Ayurvedic Hair Oil"]
       },
       {
@@ -93,9 +93,9 @@ class RevolvingMandalaEngine {
         hindi: "अमरबेल",
         botanical: "Cuscuta reflexa",
         image: "/images/badge-amarbel.png",
-        tagline: "Length Retention & Density",
-        micro: "Length & Density Booster",
-        role: "Classical golden vine botanical traditionally used to invigorate dormant hair roots and promote noticeably fuller, longer growth.",
+        tagline: "Length Retention & Shine",
+        micro: "Length & Shine Botanical",
+        role: "Classical golden vine botanical traditionally used to condition delicate hair roots and promote noticeably fuller-looking, lustrous hair.",
         products: ["Ayurvedic Hair Oil"]
       }
     ];

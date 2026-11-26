@@ -46,18 +46,18 @@
     "ingredientsDetails": [
       {
         "name": "Brahmi",
-        "role": "Scalp Calmer & Root Rejuvenator",
-        "description": "Cools the crown, reduces stress-induced shedding, and revitalizes follicles."
+        "role": "Scalp Calmer & Root Nourisher",
+        "description": "Cools the crown, comforts the scalp during massage, and nourishes hair roots."
       },
       {
         "name": "Nagarmotha",
-        "role": "Dandruff Defender & Root Strengthener",
-        "description": "Deeply cleanses scalp microbiome and anchors hair shafts."
+        "role": "Scalp Clarifier & Root Strengthener",
+        "description": "Helps cleanse excess scalp oil and surface flakes while supporting resilient hair shafts."
       },
       {
         "name": "Bhringraj",
         "role": "Keshraj (King of Hair)",
-        "description": "Legendary Ayurvedic herb renowned for stimulating dormant hair follicles."
+        "description": "Legendary Ayurvedic herb traditionally massaged into the scalp to condition and revitalize hair appearance."
       },
       {
         "name": "Amla & Amarbel",
@@ -223,14 +223,14 @@
     "stockCount": 62,
     "asin": "B09AYURV03",
     "shortDescription": "Refresh your daily skincare routine with Umanarayni Ayurvedic Orange Face Wash. Inspired by the freshness of orange and botanical skincare, this facial cleanser is designed to remove everyday dirt, excess oil, and impurities, leaving your skin feeling clean and refreshed.",
-    "description": "Refresh your daily skincare routine with Umanarayni Ayurvedic Orange Face Wash. Inspired by the freshness of orange and botanical skincare, this facial cleanser is designed to remove everyday dirt, excess oil, and impurities, leaving your skin feeling clean and refreshed.\n\nFormulated with natural citrus orange extracts, neem, and purifying Ayurvedic herbs, it specifically targets tanning, environmental dullness, and pimple-causing excess sebum. Experience radiant, refreshed skin that feels soft and hydrated throughout the day without tightness.",
+    "description": "Refresh your daily skincare routine with Umanarayni Ayurvedic Orange Face Wash. Inspired by the freshness of orange and botanical skincare, this facial cleanser is designed to remove everyday dirt, excess oil, and impurities, leaving your skin feeling clean and refreshed.\n\nFormulated with natural citrus orange extracts, neem, and purifying Ayurvedic herbs, it targets surface dullness, sun exposure, and excess sebum. Experience radiant, refreshed skin that feels soft and hydrated throughout the day without tightness.",
     "keyBenefits": [
       "Helps remove dirt, sweat, and excess oil.",
       "Leaves skin feeling clean and refreshed.",
       "Helps cleanse oily skin and remove surface impurities.",
       "Supports a fresh, healthy-looking complexion.",
-      "Targeted support for tanning and darkness reduction.",
-      "Helps with pimples and breakout prevention.",
+      "Targeted cosmetic care for dullness and uneven-looking tone.",
+      "Helps keep oily, blemish-prone pores clean and balanced.",
       "Makes an easy addition to your daily skincare routine."
     ],
     "featuredIngredients": [
@@ -244,13 +244,13 @@
     "ingredientsDetails": [
       {
         "name": "Orange Peel Botanical Extract",
-        "role": "Natural Vitamin C & Anti-Tan",
-        "description": "High in natural citric antioxidants; clarifies pigmentation, dullness, and sun tan."
+        "role": "Natural Vitamin C & Glow Support",
+        "description": "High in natural citric antioxidants; clarifies dullness and supports an even-toned, fresh look."
       },
       {
         "name": "Neem & Tulsi",
-        "role": "Anti-Bacterial Pimple Defense",
-        "description": "Purifies skin pores, prevents blemishes, and curbs microbial inflammation."
+        "role": "Clarifying Botanical Oil Control",
+        "description": "Purifies skin pores, balances excess sebum, and leaves oily skin feeling clean and refreshed."
       },
       {
         "name": "Aloe Vera Gel",
@@ -265,7 +265,7 @@
       { "step": 3, "title": "Massage Gently", "text": "Gently massage in upward circular motions for 30–60 seconds, avoiding eye area." },
       { "step": 4, "title": "Rinse & Glow", "text": "Rinse thoroughly with clean water, pat dry with a soft towel, and apply moisturiser." }
     ],
-    "suitableFor": "Customers looking for a refreshing daily facial cleanser, targeting tanning, darkness, and pimple removal.",
+    "suitableFor": "Customers looking for a refreshing daily facial cleanser for oily, sun-exposed, and dull-looking skin.",
     "certifications": [
       "100% Soap Free",
       "Cruelty Free",
@@ -278,8 +278,8 @@
         "a": "No, Umanarayni Orange Face Wash is soap-free and infused with soothing Aloe Vera to maintain your skin's natural moisture barrier."
       },
       {
-        "q": "Does it help with pimples and acne spots?",
-        "a": "Yes! The combination of orange peel bioflavonoids and neem leaves actively helps control excess oil and clears acne-causing bacteria."
+        "q": "Is it suitable for oily and blemish-prone skin?",
+        "a": "Yes! The combination of orange peel bioflavonoids and neem leaves gently washes away excess oil and surface impurities to keep pores clean and balanced."
       }
     ]
   },
@@ -308,12 +308,12 @@
     "stockCount": 50,
     "asin": "B09AYURV04",
     "shortDescription": "Pure Rajasthani henna (mehndi) leaf powder for natural hair conditioning, root cooling, and vibrant rich copper-brown shine.",
-    "description": "Umanarayni Natural Ayurvedic Mehndi is crafted from 100% pure, chemical-free henna leaves cultivated in the sun-drenched soils of Sojat, Rajasthan. Triple micro-filtered for silkiness, it coats the hair cuticle with intense plant nutrients, relieves scalp heat, controls dandruff, and imparts a deep, healthy botanical shine.",
+    "description": "Umanarayni Natural Ayurvedic Mehndi is crafted from 100% pure, chemical-free henna leaves cultivated in the sun-drenched soils of Sojat, Rajasthan. Triple micro-filtered for silkiness, it coats the hair cuticle with intense plant nutrients, cools the scalp, helps wash away loose surface flakes, and imparts a deep, healthy botanical shine.",
     "keyBenefits": [
       "100% Pure Rajasthani Henna leaf powder",
       "Deep botanical conditioning & scalp cooling champi",
       "Imparts rich, natural copper-brown botanical shine",
-      "Helps control dandruff and soothes scalp itchiness",
+      "Helps cleanse loose surface flakes and comforts dry scalps",
       "Zero ammonia, zero PPD, and zero synthetic additives"
     ],
     "featuredIngredients": [
@@ -384,13 +384,13 @@
     "stockCount": 40,
     "asin": "B09AYURV05",
     "shortDescription": "Complete Ayurvedic hair ritual kit containing 1 pack of Mehndi (500g), 1 pack of Aamla mix powder (250g), and 1 pack of Khair powder (100g) for rich natural brown-black tones and total follicle revival.",
-    "description": "Unlock the timeless secret of classical Ayurvedic hair coloring and restoration. The Umanarayni Ayurvedic Mehndi Kit provides 3 harmonized botanical powders: 1 pack of Pure Rajasthani Mehndi (500g) for conditioning and foundational color, 1 pack of Aamla Mix Powder (250g) for follicle strength and deep darkening, and 1 pack of Khair (Acacia catechu) Powder (100g) to anchor rich, elegant dark brown tones. Combined, they deliver radiant color, eliminate grey visibility, and restore scalp health naturally.",
+    "description": "Unlock the timeless secret of classical Ayurvedic hair coloring and conditioning. The Umanarayni Ayurvedic Mehndi Kit provides 3 harmonized botanical powders: 1 pack of Pure Rajasthani Mehndi (500g) for conditioning and foundational color, 1 pack of Aamla Mix Powder (250g) for strand strength and deep darkening, and 1 pack of Khair (Acacia catechu) Powder (100g) to anchor rich, elegant dark brown tones. Combined, they deliver radiant natural cosmetic color, cover grey strands naturally, and leave hair looking lustrous.",
     "keyBenefits": [
       "Complete 3-Pack Box: 1 pac Mehndi (500g), 1 pac Aamla Mix Powder (250g), 1 pac Khair Powder (100g)",
       "Synergistic Ayurvedic combination for richer, deeper natural dark brown tones",
       "Khair (Katha) powder enhances pigment adherence and longevity",
-      "Aamla mix strengthens root anchors and promotes thick hair growth",
-      "Chemical-free, gentle on sensitive scalps, 100% botanical"
+      "Aamla mix nourishes root anchors and supports thick-looking hair",
+      "Chemical-free, gentle botanical color ritual"
     ],
     "featuredIngredients": [
       "Rajasthani Mehndi (500g)",
@@ -405,8 +405,8 @@
       },
       {
         "name": "Aamla Mix Powder (250g)",
-        "role": "Follicle Strengthening & Darkening",
-        "description": "Infused with Vitamin C and tannins to deepen natural undertones and reduce hair fall."
+        "role": "Strand Nourishing & Darkening",
+        "description": "Infused with Vitamin C and tannins to deepen natural undertones and reduce brushing breakage."
       },
       {
         "name": "Khair Powder (100g)",
@@ -487,8 +487,8 @@
       },
       {
         "name": "Chandan (Sandalwood)",
-        "role": "Cooling & Blemish Clearing",
-        "description": "Soothes skin inflammation, reduces dark spots, and imparts a divine natural fragrance."
+        "role": "Cooling & Complexion Clarifying",
+        "description": "Comforts skin sensitivity, visibly refreshes uneven skin tone, and imparts a natural fragrance."
       },
       {
         "name": "Besan & Rose Petals",
@@ -545,12 +545,12 @@
     "inStock": true,
     "stockCount": 65,
     "asin": "B09AYURV07",
-    "shortDescription": "Pure cold-pressed Aloe Vera soothing gel in a generous 500g tub. Calms sun-damaged skin, soothes burns and acne redness, and deeply hydrates frizzy hair shafts.",
-    "description": "Harvested from organically grown Aloe Barbadensis Miller plants, Umanarayni Pure Ayurvedic Aloe Vera Gel is micro-stabilized to preserve live plant enzymes, polysaccharides, and vitamins. Its featherlight, zero-grease texture sinks instantly into parched skin and hair shafts, delivering deep hydration, calming sun irritation, soothing razor bumps, and locking in fresh, dewy radiance.",
+    "shortDescription": "Pure cold-pressed Aloe Vera soothing gel in a generous 500g tub. Cools sun-exposed skin, refreshes blemish-prone areas, and deeply hydrates frizzy hair shafts.",
+    "description": "Harvested from organically grown Aloe Barbadensis Miller plants, Umanarayni Pure Ayurvedic Aloe Vera Gel is micro-stabilized to preserve live plant enzymes, polysaccharides, and vitamins. Its featherlight, zero-grease texture sinks instantly into parched skin and hair shafts, delivering deep hydration, cooling sun-exposed skin, comforting post-shave skin feel, and locking in fresh, dewy radiance.",
     "keyBenefits": [
       "Generous 500g family pack of 100% pure cold-pressed Aloe Vera Gel",
       "Delivers instant oil-free cooling hydration for face, body, and scalp",
-      "Soothes sunburn, pimple redness, irritation, and post-shaving burns",
+      "Refreshes sun-exposed skin, surface redness feel, and post-shaving warmth",
       "Works as an intensive leave-in conditioner to tame hair frizz and flyaways",
       "Non-sticky, quick-absorbing formula free from parabens, mineral oil, and artificial green dye"
     ],
@@ -563,8 +563,8 @@
     "ingredientsDetails": [
       {
         "name": "Cold-Pressed Aloe Vera Gel",
-        "role": "Deep Hydration & Cell Healing",
-        "description": "Contains natural polysaccharides and vitamins that accelerate skin renewal and quench dehydration."
+        "role": "Deep Hydration & Skin Conditioning",
+        "description": "Contains natural polysaccharides and vitamins that refresh skin appearance and quench dehydration."
       },
       {
         "name": "Vitamin E & Rose Hydrosol",
@@ -579,7 +579,7 @@
       { "step": 3, "title": "Apply Gently", "text": "Massage over face, neck, body, or hair strands until completely absorbed." },
       { "step": 4, "title": "Feel the Hydration", "text": "Experience instant cooling relief, zero stickiness, and a dewy matte finish." }
     ],
-    "suitableFor": "All skin and hair types, particularly sun-exposed, sensitive, acne-prone, or dehydrated skin.",
+    "suitableFor": "All skin and hair types, particularly sun-exposed, sensitive, oily and combination, or dehydrated skin.",
     "certifications": [
       "99% Pure Organic Aloe",
       "Color Free & Fragrance Free",
