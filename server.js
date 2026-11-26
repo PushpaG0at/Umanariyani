@@ -772,8 +772,9 @@ async function sendOtpNotification({ identifier, otp, userName }) {
               <p style="color: #718096; font-size: 12px; margin-top: 10px;">⏳ Valid for 5 minutes only.</p>
             </div>
             <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;">
-            <p style="color: #A0AEC0; font-size: 11px; text-align: center; margin: 0;">
-              If you did not request this OTP, please contact our Ayurvedic Care Helpline at +91 8641033514.
+            <p style="color: #A0AEC0; font-size: 11px; text-align: center; margin: 0; line-height: 1.5;">
+              If you did not request this OTP, please contact our helpline at +91 8641033514 or Contact_67@umanarayni.com.<br>
+              UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ &bull; Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, MP - 462022
             </p>
           </div>
         `
@@ -867,7 +868,8 @@ async function sendPasswordResetOtpNotification({ identifier, otp, userName }) {
             <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;">
             <p style="color: #A0AEC0; font-size: 11px; text-align: center; margin: 0; line-height: 1.5;">
               If you did not request this password reset, you can safely ignore this email. Your current password remains secure.<br>
-              Need assistance? WhatsApp our Ayurvedic Care Helpline at +91 8641033514.
+              Need assistance? Helpline: +91 8641033514 &bull; Contact_67@umanarayni.com<br>
+              UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ &bull; Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, MP - 462022
             </p>
           </div>
         `
@@ -941,8 +943,9 @@ async function sendPasswordChangedNotification({ user, channel, identifier }) {
                 </span>
               </div>
               <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 20px 0;">
-              <p style="color: #A0AEC0; font-size: 11px; text-align: center; margin: 0;">
-                Umanarayni Ayurveda &bull; Authentic Classical Formulations &bull; umanarayni.com
+              <p style="color: #A0AEC0; font-size: 11px; text-align: center; margin: 0; line-height: 1.5;">
+                UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ<br>
+                Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, MP - 462022 &bull; umanarayni.com
               </p>
             </div>
           `
@@ -1062,8 +1065,9 @@ async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail
             </div>
 
             <div style="text-align: center; margin-top: 24px; font-size: 12px; color: #718096;">
-              <p style="margin: 4px 0;">Need help with your dispatch? WhatsApp our Vaidyas at <strong>+91 8641033514</strong></p>
-              <p style="margin: 4px 0;">100% Pure Botanical Formulations &bull; Classical Herbal Purity &bull; Handcrafted in India</p>
+              <p style="margin: 4px 0;">Need help with your dispatch? WhatsApp or call <strong>+91 8641033514</strong> or email <strong>Contact_67@umanarayni.com</strong></p>
+              <p style="margin: 4px 0;">Trade Name: UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ</p>
+              <p style="margin: 4px 0;">Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, Madhya Pradesh - 462022</p>
             </div>
           </div>
         </div>

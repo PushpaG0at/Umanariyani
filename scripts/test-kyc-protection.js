@@ -54,10 +54,10 @@ function buildTestAddress(fullName, email) {
     fullName,
     mobile: '9876543210',
     email,
-    addressLine1: '12 Kokta Bypass, Rajdhani Paras City',
+    addressLine1: 'Home No. 131, Old Shiv Nagar, Anand Nagar',
     city: 'Bhopal',
     state: 'Madhya Pradesh',
-    pincode: '462021'
+    pincode: '462022'
   };
 }
 
