@@ -131,6 +131,32 @@ function runEnvCheck() {
     console.log(`   ${isPresent ? '✅' : '❌'} ${key}: ${isPresent ? 'CONFIGURED' : 'NOT CONFIGURED'}`);
   }
 
+  // 4. PhonePe gateway conditional validation (required ONLY when PHONEPE_ENABLED=true)
+  console.log('\n4. Payment Gateway Readiness (Conditional on PHONEPE_ENABLED):');
+  const rawPhonePeEnabled = (process.env.PHONEPE_ENABLED || '').trim().toLowerCase();
+  const isPhonePeOn = ['true', '1', 'yes'].includes(rawPhonePeEnabled);
+
+  if (!isPhonePeOn) {
+    console.log('   ℹ️  PHONEPE_ENABLED is false/disabled: PhonePe credentials optional (audit skipped).');
+  } else {
+    const hasV1 = Boolean(
+      process.env.PHONEPE_MERCHANT_ID && process.env.PHONEPE_MERCHANT_ID.trim() &&
+      process.env.PHONEPE_SALT_KEY && process.env.PHONEPE_SALT_KEY.trim() &&
+      process.env.PHONEPE_SALT_INDEX && process.env.PHONEPE_SALT_INDEX.trim()
+    );
+    const hasV2 = Boolean(
+      process.env.PHONEPE_CLIENT_ID && process.env.PHONEPE_CLIENT_ID.trim() &&
+      process.env.PHONEPE_CLIENT_SECRET && process.env.PHONEPE_CLIENT_SECRET.trim()
+    );
+    if (hasV1 || hasV2) {
+      console.log(`   ✅ PHONEPE_ENABLED=true: Payment gateway credentials CONFIGURED (${hasV2 ? 'OAuth v2' : 'Standard v1'}).`);
+    } else {
+      console.log('   ❌ PHONEPE_ENABLED=true but PhonePe credentials are NOT CONFIGURED.');
+      missingVars.push('PHONEPE_MERCHANT_ID/SALT_KEY or PHONEPE_CLIENT_ID/SECRET');
+      hasErrors = true;
+    }
+  }
+
   console.log('\n================================================================');
   if (hasErrors) {
     console.error('❌ ENVIRONMENT AUDIT FAILED');
