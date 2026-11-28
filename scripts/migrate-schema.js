@@ -267,6 +267,18 @@ async function migrateSchema() {
       await connection.query('ALTER TABLE orders ADD COLUMN pincode VARCHAR(10) NULL AFTER state');
       console.log('   ✅ Added pincode column to orders table.');
     }
+    if (!orderColNames.includes('gatewayOrderId')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN gatewayOrderId VARCHAR(100) NULL');
+      console.log('   ✅ Added gatewayOrderId column to orders table.');
+    }
+    if (!orderColNames.includes('refundId')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN refundId VARCHAR(100) NULL');
+      console.log('   ✅ Added refundId column to orders table.');
+    }
+    if (!orderColNames.includes('refundStatus')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN refundStatus VARCHAR(50) NULL');
+      console.log('   ✅ Added refundStatus column to orders table.');
+    }
 
     console.log('\n🎉 [Schema Migration] SUCCESS: All tables and columns are up to date.');
     console.log('ℹ️  [Schema Migration] 0 data rows were modified. Safe to run on every deploy.');

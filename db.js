@@ -118,6 +118,18 @@ async function ensureOrderColumns() {
       await pool.query('ALTER TABLE orders ADD COLUMN transactionId VARCHAR(100) NULL UNIQUE AFTER paymentMethod');
       console.log(' [DB] Added transactionId column (with UNIQUE index) to orders table.');
     }
+    if (!colNames.includes('gatewayOrderId')) {
+      await pool.query('ALTER TABLE orders ADD COLUMN gatewayOrderId VARCHAR(100) NULL AFTER transactionId');
+      console.log(' [DB] Added gatewayOrderId column to orders table.');
+    }
+    if (!colNames.includes('refundId')) {
+      await pool.query('ALTER TABLE orders ADD COLUMN refundId VARCHAR(100) NULL AFTER gatewayOrderId');
+      console.log(' [DB] Added refundId column to orders table.');
+    }
+    if (!colNames.includes('refundStatus')) {
+      await pool.query('ALTER TABLE orders ADD COLUMN refundStatus VARCHAR(50) NULL AFTER refundId');
+      console.log(' [DB] Added refundStatus column to orders table.');
+    }
     if (!colNames.includes('stockReserved')) {
       await pool.query('ALTER TABLE orders ADD COLUMN stockReserved BOOLEAN DEFAULT TRUE AFTER paymentStatus');
       console.log(' [DB] Added stockReserved column to orders table.');

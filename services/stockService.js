@@ -31,43 +31,40 @@ async function reserveStockForItems(items, connection) {
   const productMap = new Map();
   rows.forEach(p => productMap.set(p.id, p));
 
-  let verifiedSubtotal = 0;
+  // Pass 1: Validate availability across all requested items before mutating any inventory
+  const requestedByProduct = new Map();
   const verifiedItems = [];
+  let verifiedSubtotal = 0;
 
-  // 2. Validate availability and decrement reserved inventory atomically
-  for (const item of items) {
-    const prod = productMap.get(item.id);
+  for (const rawItem of items) {
+    const productId = rawItem.id || rawItem.productId;
+    const prod = productMap.get(productId);
     if (!prod) {
-      const err = new Error(`Formulation "${item.id}" is no longer active in the catalog.`);
+      const err = new Error(`Formulation "${productId}" is no longer active in the catalog.`);
       err.code = 'PRODUCT_NOT_FOUND';
       err.status = 404;
       throw err;
     }
 
-    const requestedQty = Math.max(1, parseInt(item.quantity, 10) || 1);
+    const requestedQty = Math.max(1, parseInt(rawItem.quantity || rawItem.qty, 10) || 1);
     const availableStock = Number(prod.stockCount) || 0;
+    const priorRequested = requestedByProduct.get(prod.id) || 0;
+    const cumulativeRequested = priorRequested + requestedQty;
 
-    // Reject if product is marked out of stock or requested quantity exceeds available inventory
-    if (!Boolean(prod.inStock) || availableStock < requestedQty) {
+    // Reject if product is marked out of stock or cumulative quantity exceeds available inventory
+    if (!Boolean(prod.inStock) || availableStock < cumulativeRequested) {
       const err = new Error(
-        `Insufficient stock for "${prod.name}". Only ${availableStock} units remaining (requested: ${requestedQty}).`
+        `Insufficient stock for "${prod.name}". Only ${availableStock} units remaining (requested: ${cumulativeRequested}).`
       );
       err.code = 'INSUFFICIENT_STOCK';
       err.status = 409;
       err.productId = prod.id;
       err.availableStock = availableStock;
-      err.requestedQuantity = requestedQty;
+      err.requestedQuantity = cumulativeRequested;
       throw err;
     }
 
-    // 3. Atomically deduct inventory from available stock
-    const newStock = availableStock - requestedQty;
-    const stillInStock = newStock > 0;
-
-    await connection.query(
-      'UPDATE products SET stockCount = ?, inStock = ?, updated_at = NOW() WHERE id = ?',
-      [newStock, stillInStock, prod.id]
-    );
+    requestedByProduct.set(prod.id, cumulativeRequested);
 
     const price = Number(prod.price);
     const lineTotal = price * requestedQty;
@@ -81,6 +78,18 @@ async function reserveStockForItems(items, connection) {
       quantity: requestedQty,
       itemTotal: lineTotal
     });
+  }
+
+  // Pass 2: Atomically deduct inventory once every line item is verified
+  for (const [prodId, qtyToDeduct] of requestedByProduct.entries()) {
+    const prod = productMap.get(prodId);
+    const newStock = (Number(prod.stockCount) || 0) - qtyToDeduct;
+    const stillInStock = newStock > 0;
+
+    await connection.query(
+      'UPDATE products SET stockCount = ?, inStock = ?, updated_at = NOW() WHERE id = ?',
+      [newStock, stillInStock, prodId]
+    );
   }
 
   return { verifiedSubtotal, verifiedItems };

@@ -21,7 +21,7 @@ const { startBackupSchedule } = require('./scripts/backup');
 const { initMonitoring, captureException, sentryRequestHandler, sentryErrorHandler } = require('./services/monitoringService');
 const { requestIdMiddleware, setupMorganLogger, logger } = require('./services/logger');
 const cron = require('node-cron');
-const { ORDER_STATES, canTransition, assertValidTransition } = require('./services/orderStateMachine');
+const { ORDER_STATES, canTransition, assertValidTransition, canRecoverLateSuccess } = require('./services/orderStateMachine');
 const { validatePromoCode, recordPromoUsage } = require('./services/promoService');
 const { reserveStockForItems, releaseReservedStock } = require('./services/stockService');
 const paymentGateway = require('./services/paymentGateway');
@@ -363,8 +363,23 @@ const corsOptions = {
 app.use(compression());
 app.use(cors(corsOptions));
 app.use(cookieParser());
-app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(express.json({
+  limit: '2mb',
+  verify: (req, _res, buf) => {
+    if (buf && buf.length) {
+      req.rawBody = buf.toString('utf8');
+    }
+  }
+}));
+app.use(express.urlencoded({
+  extended: true,
+  limit: '2mb',
+  verify: (req, _res, buf) => {
+    if (buf && buf.length && req.rawBody === undefined) {
+      req.rawBody = buf.toString('utf8');
+    }
+  }
+}));
 
 // Secure static serving for uploads outside web root with nosniff and CSP sandbox
 app.use('/uploads', express.static(uploadDir, {
@@ -380,8 +395,12 @@ function csrfOriginProtection(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     return next();
   }
-  // Exempt PhonePe S2S webhooks which authenticate via cryptographic SHA256 checksums
-  if (req.path === '/api/payment/phonepe-webhook' || req.path === '/api/payment/callback') {
+  // Exempt PhonePe S2S webhooks (verified via SHA/HMAC/X-VERIFY) and browser gateway return POSTs
+  if (
+    req.path === '/api/payment/phonepe-webhook' ||
+    req.path === '/api/payment/callback' ||
+    req.path === '/api/payment/return'
+  ) {
     return next();
   }
 
@@ -1079,6 +1098,80 @@ async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail
     return true;
   } catch (err) {
     console.warn(`⚠️ [Order Email Error] Could not send confirmation for order ${orderId}:`, err.message);
+    return false;
+  }
+}
+
+/**
+ * Resolves the canonical public base URL for payment gateway redirect & callback URLs.
+ */
+function getPublicBaseUrl(req = null) {
+  const configured = (process.env.PUBLIC_BASE_URL || process.env.APP_BASE_URL || '').trim();
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  if (isProd) {
+    return 'https://umanarayni.com';
+  }
+  if (req && typeof req.get === 'function' && req.get('host')) {
+    const proto = req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0].trim() : (req.protocol || 'http');
+    return `${proto}://${req.get('host')}`.replace(/\/+$/, '');
+  }
+  return `http://localhost:${PORT}`;
+}
+
+/**
+ * Appends a timestamped reconciliation audit note without erasing prior investigation entries.
+ */
+function appendReconciliationNote(existingNote, addition) {
+  if (!addition) return existingNote || null;
+  const cleanAdd = `[${new Date().toISOString()}] ${String(addition).trim()}`;
+  const cleanExisting = existingNote ? String(existingNote).trim() : '';
+  if (!cleanExisting) return cleanAdd.slice(0, 4000);
+  const lines = cleanExisting.split('\n');
+  if (lines[lines.length - 1].endsWith(String(addition).trim())) {
+    return cleanExisting;
+  }
+  const combined = `${cleanExisting}\n${cleanAdd}`;
+  return combined.length > 4000 ? combined.slice(-4000) : combined;
+}
+
+/**
+ * Records an admin audit alert and sends an email alert to ADMIN_ALERT_EMAIL for critical
+ * payment integrity events (amount mismatch, unfulfilled late payment requiring refund, failed refund).
+ */
+async function sendAdminPaymentAlert({ action, orderId, subject, summary, details = {} }) {
+  try {
+    await db.recordAdminAuditLog({
+      adminId: null,
+      adminEmail: 'system-payment-guard@umanarayni.com',
+      action,
+      resourceType: 'order',
+      resourceId: orderId,
+      details
+    });
+  } catch (auditErr) {
+    console.warn(`[Admin Audit Log Warn] ${action} for ${orderId}:`, auditErr.message);
+  }
+
+  if (process.env.NODE_ENV === 'test' && process.env.ENABLE_TEST_SMTP !== 'true') {
+    return false;
+  }
+
+  try {
+    const transporter = getMailTransporter();
+    const recipient = (process.env.ADMIN_ALERT_EMAIL || '').trim() || getAdminEmails()[0];
+    if (!transporter || !recipient) return false;
+
+    await transporter.sendMail({
+      from: `"UMANARAYNI Payment Guard" <${process.env.SMTP_EMAIL || 'Contact_67@umanarayni.com'}>`,
+      to: recipient,
+      subject: subject || `⚠️ Payment Alert [${action}] — Order ${orderId}`,
+      text: `${summary}\n\nOrder ID: ${orderId}\nDetails: ${JSON.stringify(details, null, 2)}`
+    });
+    return true;
+  } catch (mailErr) {
+    console.warn(`[Admin Alert Email Error] ${action} for ${orderId}:`, mailErr.message);
     return false;
   }
 }
@@ -2950,6 +3043,12 @@ async function transitionOrderPayment({
   targetPaymentStatus,
   targetOrderStatus,
   transactionId = null,
+  gatewayOrderId = null,
+  gatewayAmountPaise = null,
+  enforceAmountCheck = false,
+  allowLatePaymentRecovery = false,
+  refundId = null,
+  refundStatus = null,
   reconciliationNote = null,
   reconciledBy = null,
   triggerSource = 'webhook'
@@ -2970,10 +3069,35 @@ async function transitionOrderPayment({
     }
 
     const order = orders[0];
+    const isPaymentSuccess = (targetPaymentStatus === 'Paid' || targetOrderStatus === 'Confirmed');
+    const isPaymentFailure = (targetPaymentStatus === 'Failed' || targetPaymentStatus === 'Expired' || targetOrderStatus === 'Cancelled');
+    const expectedPaise = Math.round(Number(order.total) * 100);
+
+    // Protect already-paid or refunding orders against delayed automated failure notifications
+    if (
+      isPaymentFailure &&
+      ['Paid', ORDER_STATES.REFUNDED, ORDER_STATES.REFUND_PENDING, ORDER_STATES.REFUND_REQUIRED].includes(order.paymentStatus) &&
+      triggerSource !== 'Admin Order Lifecycle Update'
+    ) {
+      await connection.commit();
+      return {
+        success: true,
+        alreadyProcessed: true,
+        preservedPaidState: true,
+        order,
+        message: `Order ${orderId} is already '${order.paymentStatus}'. Ignored automated failure from ${triggerSource}.`
+      };
+    }
 
     // 2. Idempotency Check:
-    // If order is already in the target payment status, return immediately without duplicate processing
+    // If order is already in the target payment & order status, backfill any missing gateway IDs and exit cleanly
     if (order.paymentStatus === targetPaymentStatus && (!targetOrderStatus || order.orderStatus === targetOrderStatus)) {
+      if ((transactionId && !order.transactionId) || (gatewayOrderId && !order.gatewayOrderId)) {
+        await connection.query(
+          'UPDATE orders SET transactionId = COALESCE(transactionId, ?), gatewayOrderId = COALESCE(gatewayOrderId, ?), updated_at = NOW() WHERE id = ?',
+          [transactionId, gatewayOrderId, orderId]
+        );
+      }
       await connection.commit();
       return {
         success: true,
@@ -2983,38 +3107,147 @@ async function transitionOrderPayment({
       };
     }
 
-    // 3. State Machine Validation
-    if (targetOrderStatus && !canTransition(order.orderStatus, targetOrderStatus)) {
-      console.warn(`[State Machine Blocked] Order ${orderId}: Cannot transition from '${order.orderStatus}' to '${targetOrderStatus}'`);
-      await connection.commit();
-      return {
-        success: false,
-        invalidTransition: true,
-        currentStatus: order.orderStatus,
-        targetStatus: targetOrderStatus,
-        message: `Illegal transition from '${order.orderStatus}' to '${targetOrderStatus}'`
-      };
+    // 3. Strict Paise Amount Verification before marking any order Paid
+    if (isPaymentSuccess && enforceAmountCheck) {
+      const parsedReceived =
+        gatewayAmountPaise !== null && gatewayAmountPaise !== undefined && gatewayAmountPaise !== ''
+          ? Number(gatewayAmountPaise)
+          : NaN;
+
+      if (!Number.isFinite(parsedReceived) || Math.round(parsedReceived) !== expectedPaise) {
+        const mismatchMsg = `[AMOUNT MISMATCH via ${triggerSource}] Expected ${expectedPaise} paise (INR ${Number(order.total).toFixed(2)}), gateway reported ${gatewayAmountPaise} paise. Auto-confirmation blocked.`;
+        const mergedMismatchNote = appendReconciliationNote(order.reconciliationNote, mismatchMsg);
+
+        await connection.query(
+          `UPDATE orders
+           SET transactionId = COALESCE(?, transactionId),
+               gatewayOrderId = COALESCE(?, gatewayOrderId),
+               refundStatus = COALESCE(refundStatus, 'Required'),
+               reconciliationNote = ?,
+               reconciledBy = COALESCE(reconciledBy, 'System (Amount Guard)'),
+               reconciledAt = COALESCE(reconciledAt, NOW()),
+               updated_at = NOW()
+           WHERE id = ?`,
+          [transactionId, gatewayOrderId, mergedMismatchNote, orderId]
+        );
+        await connection.commit();
+
+        sendAdminPaymentAlert({
+          action: 'PAYMENT_AMOUNT_MISMATCH',
+          orderId,
+          subject: `CRITICAL: Payment Amount Mismatch on Order ${orderId}`,
+          summary: mismatchMsg,
+          details: { expectedPaise, receivedPaise: gatewayAmountPaise, transactionId, gatewayOrderId, triggerSource }
+        }).catch(() => {});
+
+        const [flaggedRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
+        return {
+          success: false,
+          amountMismatch: true,
+          expectedPaise,
+          receivedPaise: gatewayAmountPaise,
+          order: flaggedRows[0],
+          message: mismatchMsg
+        };
+      }
     }
 
-    // 4. Stock Management based on transition
-    const isPaymentSuccess = (targetPaymentStatus === 'Paid' || targetOrderStatus === 'Confirmed');
-    const isPaymentFailure = (targetPaymentStatus === 'Failed' || targetPaymentStatus === 'Expired' || targetOrderStatus === 'Cancelled');
+    // 4. State Machine Validation & Authorized Late Payment Recovery Check
+    let isLateRecovery = false;
+    if (targetOrderStatus && !canTransition(order.orderStatus, targetOrderStatus)) {
+      if (isPaymentSuccess && allowLatePaymentRecovery && canRecoverLateSuccess({ orderStatus: order.orderStatus, paymentStatus: order.paymentStatus })) {
+        isLateRecovery = true;
+      } else {
+        console.warn(`[State Machine Blocked] Order ${orderId}: Cannot transition from '${order.orderStatus}' to '${targetOrderStatus}'`);
+        await connection.commit();
+        return {
+          success: false,
+          invalidTransition: true,
+          currentStatus: order.orderStatus,
+          targetStatus: targetOrderStatus,
+          message: `Illegal transition from '${order.orderStatus}' to '${targetOrderStatus}'`
+        };
+      }
+    }
 
-    if (isPaymentSuccess) {
-      // If promo code was applied, increment promo code usage
+    // 5. Stock Management & Late Recovery Inventory Re-Reservation
+    let stockReservedValue = Boolean(order.stockReserved);
+    let effectiveNote = reconciliationNote;
+
+    if (isLateRecovery) {
+      if (!stockReservedValue) {
+        const rawItems = typeof order.items === 'string' ? JSON.parse(order.items || '[]') : (order.items || []);
+        try {
+          await reserveStockForItems(rawItems, connection);
+          stockReservedValue = true;
+          effectiveNote = `${reconciliationNote ? `${reconciliationNote} | ` : ''}[Late Payment Recovery] Stock re-reserved and order confirmed.`;
+        } catch (stockErr) {
+          const refundNote = `[Late Payment Recovery - REFUND REQUIRED] Verified payment received (${gatewayAmountPaise ?? expectedPaise} paise) after failure/cancellation, but stock is unavailable: ${stockErr.message}`;
+          const mergedNote = appendReconciliationNote(order.reconciliationNote, refundNote);
+
+          await connection.query(
+            `UPDATE orders
+             SET paymentStatus = ?,
+                 orderStatus = ?,
+                 stockReserved = FALSE,
+                 transactionId = COALESCE(?, transactionId),
+                 gatewayOrderId = COALESCE(?, gatewayOrderId),
+                 refundStatus = 'Required',
+                 reconciliationNote = ?,
+                 reconciledBy = 'System (Late Payment Guard)',
+                 reconciledAt = NOW(),
+                 paymentProcessedAt = COALESCE(paymentProcessedAt, NOW()),
+                 updated_at = NOW()
+             WHERE id = ?`,
+            [ORDER_STATES.REFUND_PENDING, ORDER_STATES.CANCELLED, transactionId, gatewayOrderId, mergedNote, orderId]
+          );
+          await connection.commit();
+
+          sendAdminPaymentAlert({
+            action: 'LATE_SUCCESS_REFUND_REQUIRED',
+            orderId,
+            subject: `ACTION REQUIRED: Late Payment Received for Out-of-Stock Order ${orderId}`,
+            summary: refundNote,
+            details: {
+              expectedPaise,
+              receivedPaise: gatewayAmountPaise,
+              transactionId,
+              gatewayOrderId,
+              triggerSource,
+              stockError: stockErr.message
+            }
+          }).catch(() => {});
+
+          const [refundRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
+          return {
+            success: true,
+            lateSuccessRefundRequired: true,
+            updated: true,
+            reason: stockErr.message,
+            order: refundRows[0],
+            message: refundNote
+          };
+        }
+      } else {
+        effectiveNote = `${reconciliationNote ? `${reconciliationNote} | ` : ''}[Late Payment Recovery] Verified payment on previously closed order; stock remains reserved.`;
+      }
+
+      if (order.promoCode) {
+        await recordPromoUsage(order.promoCode, connection);
+      }
+    } else if (isPaymentSuccess) {
       if (order.promoCode) {
         await recordPromoUsage(order.promoCode, connection);
       }
     } else if (isPaymentFailure) {
-      // Release reserved stock back to active inventory if it was reserved
-      if (Boolean(order.stockReserved)) {
+      if (stockReservedValue) {
         await releaseReservedStock(order.items, connection);
-        await connection.query('UPDATE orders SET stockReserved = FALSE WHERE id = ?', [orderId]);
+        stockReservedValue = false;
         console.log(`[Stock Released] Restored inventory for cancelled/failed order ${orderId}`);
       }
     }
 
-    // 5. Update Order Record
+    // 6. Update Order Record
     const updates = [];
     const params = [];
 
@@ -3026,13 +3259,28 @@ async function transitionOrderPayment({
       updates.push('orderStatus = ?');
       params.push(targetOrderStatus);
     }
+    updates.push('stockReserved = ?');
+    params.push(stockReservedValue);
+
     if (transactionId) {
       updates.push('transactionId = COALESCE(?, transactionId)');
       params.push(transactionId);
     }
-    if (reconciliationNote) {
+    if (gatewayOrderId) {
+      updates.push('gatewayOrderId = COALESCE(?, gatewayOrderId)');
+      params.push(gatewayOrderId);
+    }
+    if (refundId) {
+      updates.push('refundId = COALESCE(?, refundId)');
+      params.push(refundId);
+    }
+    if (refundStatus) {
+      updates.push('refundStatus = ?');
+      params.push(refundStatus);
+    }
+    if (effectiveNote) {
       updates.push('reconciliationNote = ?');
-      params.push(reconciliationNote);
+      params.push(appendReconciliationNote(order.reconciliationNote, effectiveNote));
     }
     if (reconciledBy) {
       updates.push('reconciledBy = ?, reconciledAt = NOW()');
@@ -3077,6 +3325,7 @@ async function transitionOrderPayment({
     return {
       success: true,
       updated: true,
+      recovered: isLateRecovery,
       order: updatedRows[0],
       message: `Order ${orderId} transitioned to '${targetPaymentStatus}' / '${targetOrderStatus}' via ${triggerSource}`
     };
@@ -3087,6 +3336,139 @@ async function transitionOrderPayment({
   } finally {
     connection.release();
   }
+}
+
+/**
+ * Processes PG v2 refund webhook notifications (`pg.refund.completed` / `pg.refund.failed`) idempotently.
+ */
+async function processRefundWebhookEvent({ verification }) {
+  const orderId = verification.originalMerchantOrderId || verification.merchantTransactionId;
+  const refundRef = verification.refundId || verification.merchantRefundId || null;
+
+  if (!orderId) {
+    return { success: false, notFound: true, message: 'Missing originalMerchantOrderId on refund event' };
+  }
+
+  const connection = await db.pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [orders] = await connection.query('SELECT * FROM orders WHERE id = ? FOR UPDATE', [orderId]);
+    if (orders.length === 0) {
+      await connection.commit();
+      return { success: false, notFound: true, message: `Order ${orderId} not found for refund webhook` };
+    }
+
+    const order = orders[0];
+    const targetRefundStatus = verification.refundSuccess ? 'Completed' : 'Failed';
+
+    if (order.refundStatus === targetRefundStatus && (!refundRef || order.refundId === refundRef)) {
+      await connection.commit();
+      return { success: true, alreadyProcessed: true, order };
+    }
+
+    const note = verification.refundSuccess
+      ? `[Refund Webhook] Refund ${refundRef || ''} COMPLETED (${verification.amountPaise ?? ''} paise).`
+      : `[Refund Webhook - FAILED] Refund ${refundRef || ''} failed (${verification.message || ''}).`;
+
+    const nextPaymentStatus = verification.refundSuccess
+      ? (['Paid', ORDER_STATES.REFUND_PENDING, ORDER_STATES.REFUND_REQUIRED].includes(order.paymentStatus)
+          ? ORDER_STATES.REFUNDED
+          : order.paymentStatus)
+      : (order.paymentStatus === 'Paid' ? ORDER_STATES.REFUND_PENDING : order.paymentStatus);
+
+    await connection.query(
+      `UPDATE orders
+       SET paymentStatus = ?,
+           refundId = COALESCE(?, refundId),
+           refundStatus = ?,
+           reconciliationNote = ?,
+           updated_at = NOW()
+       WHERE id = ?`,
+      [nextPaymentStatus, refundRef, targetRefundStatus, appendReconciliationNote(order.reconciliationNote, note), orderId]
+    );
+    await connection.commit();
+
+    if (!verification.refundSuccess) {
+      sendAdminPaymentAlert({
+        action: 'REFUND_FAILED',
+        orderId,
+        subject: `ACTION REQUIRED: Gateway Refund Failed for Order ${orderId}`,
+        summary: note,
+        details: { refundId: verification.refundId, merchantRefundId: verification.merchantRefundId, amountPaise: verification.amountPaise }
+      }).catch(() => {});
+    } else {
+      db.recordAdminAuditLog({
+        adminId: null,
+        adminEmail: 'system-payment-guard@umanarayni.com',
+        action: 'REFUND_COMPLETED',
+        resourceType: 'order',
+        resourceId: orderId,
+        details: { refundId: refundRef, amountPaise: verification.amountPaise }
+      }).catch(() => {});
+    }
+
+    const [updatedRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
+    return { success: true, updated: true, order: updatedRows[0] };
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
+  }
+}
+
+/**
+ * Shared verifier applying gateway `checkStatus()` output safely:
+ *   - Keeps Pending untouched on transient API errors or PENDING state
+ *   - Runs strict paise amount check + late COMPLETED recovery on COMPLETED
+ *   - Releases reserved stock once on confirmed FAILED
+ */
+async function applyGatewayStatusResult({ orderId, statusCheck, triggerSource }) {
+  if (!statusCheck || statusCheck.transientError || statusCheck.state === 'PENDING') {
+    return {
+      outcome: 'pending',
+      transientError: Boolean(statusCheck?.transientError),
+      statusCheck
+    };
+  }
+
+  if (statusCheck.success) {
+    const res = await transitionOrderPayment({
+      orderId,
+      targetPaymentStatus: ORDER_STATES.PAID,
+      targetOrderStatus: ORDER_STATES.CONFIRMED,
+      transactionId: statusCheck.transactionId || statusCheck.data?.transactionId || null,
+      gatewayOrderId: statusCheck.gatewayOrderId || statusCheck.data?.gatewayOrderId || null,
+      gatewayAmountPaise: statusCheck.amountPaise ?? statusCheck.data?.amount ?? null,
+      enforceAmountCheck: true,
+      allowLatePaymentRecovery: true,
+      reconciliationNote: `${triggerSource}: ${statusCheck.code}`,
+      triggerSource
+    });
+
+    if (res.amountMismatch || res.lateSuccessRefundRequired) {
+      return { outcome: 'refund_required', result: res };
+    }
+    if (res.success) {
+      return { outcome: 'success', result: res };
+    }
+    return { outcome: 'pending', result: res };
+  }
+
+  const res = await transitionOrderPayment({
+    orderId,
+    targetPaymentStatus: ORDER_STATES.FAILED,
+    targetOrderStatus: ORDER_STATES.CANCELLED,
+    transactionId: statusCheck.transactionId || statusCheck.data?.transactionId || null,
+    gatewayOrderId: statusCheck.gatewayOrderId || statusCheck.data?.gatewayOrderId || null,
+    reconciliationNote: `${triggerSource}: ${statusCheck.code || 'PAYMENT_FAILED'}${statusCheck.message ? ` (${statusCheck.message})` : ''}`,
+    triggerSource
+  });
+
+  if (res.preservedPaidState) {
+    return { outcome: 'success', result: res };
+  }
+  return { outcome: 'failed', result: res };
 }
 
 // ==================== PROMO CODE VALIDATION API ====================
@@ -3676,10 +4058,14 @@ const handleInitiatePayment = async (req, res) => {
 
     const merchantTransactionId = customTxnId || `MT_${Date.now()}_${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const merchantUserId = customUserId || userDetails.userId || (req.user && req.user.id) || `MUID_${Date.now()}`;
+    const orderResultToken = signOrderResultToken(merchantTransactionId);
+    const publicBaseUrl = getPublicBaseUrl(req);
 
-    // Redirect & Callback URLs pointing to live domain
-    const redirectUrl = `https://umanarayni.com/status/${merchantTransactionId}`;
-    const callbackUrl = `https://umanarayni.com/api/payment/phonepe-webhook`;
+    // Redirect & Callback URLs
+    const redirectUrl = gateway.version === 'v2'
+      ? `${publicBaseUrl}/api/payment/return?orderId=${encodeURIComponent(merchantTransactionId)}&t=${encodeURIComponent(orderResultToken)}`
+      : `${publicBaseUrl}/status/${merchantTransactionId}`;
+    const callbackUrl = `${publicBaseUrl}/api/payment/phonepe-webhook`;
 
     // 3. Pre-insert order into database inside the open transaction
     await connection.query(`
@@ -3730,6 +4116,7 @@ const handleInitiatePayment = async (req, res) => {
       phonepeResult = await gateway.initiate({
         amountInPaise,
         merchantTransactionId,
+        merchantOrderId: merchantTransactionId,
         merchantUserId,
         customerPhone: phone,
         redirectUrl,
@@ -3747,13 +4134,20 @@ const handleInitiatePayment = async (req, res) => {
     }
 
     if (phonepeResult.success && phonepeResult.redirectUrl) {
+      if (phonepeResult.gatewayOrderId) {
+        await db.pool.query(
+          'UPDATE orders SET gatewayOrderId = COALESCE(gatewayOrderId, ?), updated_at = NOW() WHERE id = ?',
+          [phonepeResult.gatewayOrderId, merchantTransactionId]
+        );
+      }
       return res.json({
         success: true,
         url: phonepeResult.redirectUrl,
         checkoutUrl: phonepeResult.redirectUrl,
         redirectUrl: phonepeResult.redirectUrl,
         merchantTransactionId,
-        orderResultToken: signOrderResultToken(merchantTransactionId),
+        gatewayOrderId: phonepeResult.gatewayOrderId || null,
+        orderResultToken,
         shippingFee: deliveryFee,
         amount: finalPayable,
         discount: discountAmount
@@ -3782,7 +4176,8 @@ const handleInitiatePayment = async (req, res) => {
 
 /**
  * 2. PhonePe Server-to-Server (S2S) Callback / Webhook Endpoint
- * Verifies X-VERIFY checksum (SHA256), extracts payment result, and idempotently updates order status.
+ * Verifies PG v1 X-VERIFY checksum or PG v2 Authorization SHA256/HMAC signature,
+ * processes order & refund events idempotently, and enforces paise amount checks.
  */
 app.post(['/api/payment/phonepe-webhook', '/api/payment/callback'], async (req, res) => {
   try {
@@ -3802,46 +4197,178 @@ app.post(['/api/payment/phonepe-webhook', '/api/payment/callback'], async (req, 
       responseBase64,
       xVerify,
       headers: req.headers,
-      body: req.body
+      body: req.body,
+      rawBody: req.rawBody
     });
 
     if (!verification.isValid) {
-      console.warn(`[PhonePe Webhook Rejected] ${verification.reason} | Header: ${xVerify}`);
-      return res.status(400).json({ success: false, message: 'Invalid X-VERIFY signature' });
+      const rejectStatus = verification.httpStatus || (gateway.version === 'v2' ? 401 : 400);
+      console.warn(`[PhonePe Webhook Rejected] HTTP ${rejectStatus} | ${verification.reason}`);
+      return res.status(rejectStatus).json({
+        success: false,
+        message: verification.reason || 'Webhook signature/authentication verification failed'
+      });
     }
 
-    const { merchantTransactionId, transactionId, success: isPaymentSuccess } = verification;
+    // Handle PG v2 Refund Webhook Events
+    if (verification.isRefundEvent) {
+      const refundResult = await processRefundWebhookEvent({ verification });
+      return res.status(200).json({
+        success: true,
+        message: refundResult.notFound ? 'Refund order not found (ignored)' : 'Refund webhook processed successfully',
+        alreadyProcessed: refundResult.alreadyProcessed || false,
+        orderId: verification.originalMerchantOrderId || verification.merchantTransactionId || null
+      });
+    }
+
+    const { merchantTransactionId, transactionId, gatewayOrderId, success: isPaymentSuccess } = verification;
+    const gatewayAmountPaise = verification.amountPaise ?? verification.amount ?? null;
 
     if (!merchantTransactionId) {
-      return res.status(400).json({ success: false, message: 'Missing merchantTransactionId in callback' });
+      return res.status(400).json({ success: false, message: 'Missing merchantTransactionId / merchantOrderId in callback' });
     }
 
-    const targetPaymentStatus = isPaymentSuccess ? 'Paid' : 'Failed';
-    const targetOrderStatus = isPaymentSuccess ? 'Confirmed' : 'Cancelled';
+    const targetPaymentStatus = isPaymentSuccess ? ORDER_STATES.PAID : ORDER_STATES.FAILED;
+    const targetOrderStatus = isPaymentSuccess ? ORDER_STATES.CONFIRMED : ORDER_STATES.CANCELLED;
 
     const result = await transitionOrderPayment({
       orderId: merchantTransactionId,
       targetPaymentStatus,
       targetOrderStatus,
-      transactionId,
+      transactionId: transactionId || null,
+      gatewayOrderId: gatewayOrderId || null,
+      gatewayAmountPaise,
+      enforceAmountCheck: true,
+      allowLatePaymentRecovery: Boolean(isPaymentSuccess),
       reconciliationNote: `PhonePe S2S Webhook: ${verification.code || 'PROCESSED'} - ${verification.message || ''}`,
       triggerSource: 'PhonePe S2S Webhook'
     });
 
     return res.status(200).json({
       success: true,
-      message: 'Webhook processed successfully',
+      message: result.amountMismatch
+        ? 'Webhook recorded with amount mismatch alert'
+        : result.lateSuccessRefundRequired
+          ? 'Webhook recorded; out-of-stock order flagged for refund'
+          : 'Webhook processed successfully',
       alreadyProcessed: result.alreadyProcessed || false,
       orderId: merchantTransactionId
     });
   } catch (err) {
     console.error('[PhonePe Webhook Error]:', err);
-    return res.status(500).json({ success: false, message: 'Internal server error processing webhook' });
+    const statusCode = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
+    return res.status(statusCode).json({
+      success: false,
+      ...(err.code ? { code: err.code } : {}),
+      message: statusCode < 500 ? err.message : 'Internal server error processing webhook'
+    });
   }
 });
 
 /**
- * 3. Payment Status & Verification Handler (Browser Redirect Fallback)
+ * Resolves the safe browser redirect query parameter `paymentState` from DB state & gateway check.
+ */
+function resolveUiPaymentState({ order, appliedOutcome }) {
+  if (appliedOutcome === 'refund_required' || (order && (order.paymentStatus === ORDER_STATES.REFUND_PENDING || order.paymentStatus === ORDER_STATES.REFUND_REQUIRED || order.refundStatus === 'Required'))) {
+    return 'refund_required';
+  }
+  if (appliedOutcome === 'success' || (order && order.paymentStatus === ORDER_STATES.PAID)) {
+    return 'success';
+  }
+  if (appliedOutcome === 'pending') {
+    return 'pending';
+  }
+  if (order && order.orderStatus === ORDER_STATES.CANCELLED && order.paymentStatus === ORDER_STATES.CANCELLED) {
+    return 'cancelled';
+  }
+  return 'failed';
+}
+
+/**
+ * 3a. Cookieless & CSRF-Exempt Browser Return Route (PG v2 Standard Checkout)
+ * Routes: GET & POST /api/payment/return
+ * Always verifies payment server-side via gateway.checkStatus; never trusts query/body status flags.
+ */
+const handlePaymentReturn = async (req, res) => {
+  const orderId = String(
+    req.query?.orderId ||
+    req.query?.merchantOrderId ||
+    req.query?.merchantTransactionId ||
+    req.query?.txnId ||
+    req.query?.id ||
+    req.body?.orderId ||
+    req.body?.merchantOrderId ||
+    req.body?.merchantTransactionId ||
+    ''
+  ).trim();
+
+  const rawToken = String(req.query?.t || req.query?.token || req.body?.t || '').trim();
+  const tokenCheck = (orderId && rawToken) ? verifyOrderResultToken(rawToken, orderId) : { valid: false };
+
+  const buildSuccessRedirect = (paymentState, extraReason = null) => {
+    const params = new URLSearchParams();
+    if (orderId) params.set('orderId', orderId);
+    if (tokenCheck.valid) params.set('t', rawToken);
+    params.set('paymentState', paymentState);
+    if (extraReason) params.set('reason', extraReason);
+    return `/success.html?${params.toString()}`;
+  };
+
+  if (!orderId) {
+    return res.redirect(302, '/success.html?paymentState=failed&reason=missing_order_id');
+  }
+
+  try {
+    const [existingOrders] = await db.pool.query(
+      'SELECT id, paymentStatus, orderStatus, refundStatus FROM orders WHERE id = ?',
+      [orderId]
+    );
+    if (existingOrders.length === 0) {
+      return res.redirect(302, `/success.html?orderId=${encodeURIComponent(orderId)}&paymentState=failed&reason=order_not_found`);
+    }
+
+    const existing = existingOrders[0];
+    if (existing.paymentStatus === ORDER_STATES.PAID) {
+      return res.redirect(302, buildSuccessRedirect('success'));
+    }
+    if (
+      [ORDER_STATES.REFUND_PENDING, ORDER_STATES.REFUND_REQUIRED, ORDER_STATES.REFUNDED].includes(existing.paymentStatus) ||
+      existing.refundStatus === 'Required'
+    ) {
+      return res.redirect(302, buildSuccessRedirect('refund_required'));
+    }
+
+    const gateway = paymentGateway.getPaymentGateway();
+    if (!gateway.implemented) {
+      return res.redirect(302, buildSuccessRedirect('pending', 'gateway_not_enabled'));
+    }
+
+    const statusCheck = await gateway.checkStatus({
+      merchantTransactionId: orderId,
+      merchantOrderId: orderId
+    });
+
+    const applied = await applyGatewayStatusResult({
+      orderId,
+      statusCheck,
+      triggerSource: 'PhonePe Return Route'
+    });
+
+    const uiState = resolveUiPaymentState({
+      order: applied.result?.order || existing,
+      appliedOutcome: applied.outcome
+    });
+
+    return res.redirect(302, buildSuccessRedirect(uiState));
+  } catch (err) {
+    console.error('[PhonePe Return Route Error]:', err);
+    // Never mark Pending -> Failed on unexpected return/DB error
+    return res.redirect(302, buildSuccessRedirect('pending'));
+  }
+};
+
+/**
+ * 3b. Legacy Payment Status & Verification Handler (PG v1 /status/:txnId)
  * Route: /status/:txnId (GET & POST)
  */
 const handlePaymentStatus = async (req, res) => {
@@ -3871,23 +4398,17 @@ const handlePaymentStatus = async (req, res) => {
       return res.redirect(`https://umanarayni.com/checkout/failed?txnId=${encodeURIComponent(merchantTransactionId)}&reason=gateway_v2_pending`);
     }
     const statusCheck = await gateway.checkStatus({ merchantTransactionId });
-    const isSuccess = Boolean(statusCheck && statusCheck.success);
-    const targetPaymentStatus = isSuccess ? 'Paid' : 'Failed';
-    const targetOrderStatus = isSuccess ? 'Confirmed' : 'Cancelled';
-    const transactionId = statusCheck.data?.transactionId || null;
-
-    await transitionOrderPayment({
+    const applied = await applyGatewayStatusResult({
       orderId: merchantTransactionId,
-      targetPaymentStatus,
-      targetOrderStatus,
-      transactionId,
-      reconciliationNote: `PhonePe /status check: ${statusCheck.code}`,
+      statusCheck,
       triggerSource: 'Browser Redirect Status Check'
     });
 
-    if (isSuccess) {
-      const tokenParam = encodeURIComponent(signOrderResultToken(merchantTransactionId));
+    const tokenParam = encodeURIComponent(signOrderResultToken(merchantTransactionId));
+    if (applied.outcome === 'success') {
       return res.redirect(`https://umanarayni.com/checkout/success?txnId=${encodeURIComponent(merchantTransactionId)}&t=${tokenParam}`);
+    } else if (applied.outcome === 'pending') {
+      return res.redirect(`/success.html?orderId=${encodeURIComponent(merchantTransactionId)}&t=${tokenParam}&paymentState=pending`);
     } else {
       return res.redirect(`https://umanarayni.com/checkout/failed?txnId=${encodeURIComponent(merchantTransactionId)}`);
     }
@@ -3902,6 +4423,9 @@ app.post('/initiate-payment', authenticateToken(false), orderLimiter, handleInit
 app.post('/api/payment/initiate-payment', authenticateToken(false), orderLimiter, handleInitiatePayment);
 app.post('/api/initiate-payment', authenticateToken(false), orderLimiter, handleInitiatePayment);
 app.post('/api/payment/create-order', authenticateToken(false), orderLimiter, handleInitiatePayment);
+
+app.get('/api/payment/return', handlePaymentReturn);
+app.post('/api/payment/return', handlePaymentReturn);
 
 app.get('/status/:txnId', handlePaymentStatus);
 app.post('/status/:txnId', handlePaymentStatus);

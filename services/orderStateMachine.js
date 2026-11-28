@@ -12,7 +12,10 @@ const ORDER_STATES = {
   DELIVERED: 'Delivered',
   CANCELLED: 'Cancelled',
   FAILED: 'Failed',
-  EXPIRED: 'Expired'
+  EXPIRED: 'Expired',
+  REFUND_REQUIRED: 'Refund Required',
+  REFUND_PENDING: 'Refund Pending',
+  REFUNDED: 'Refunded'
 };
 
 const VALID_TRANSITIONS = {
@@ -90,9 +93,22 @@ function assertValidTransition(currentStatus, targetStatus, orderId = 'Unknown')
   }
 }
 
+/**
+ * Returns true only when a verified gateway COMPLETED notification arrives for an
+ * order previously finalized as Failed, Cancelled, or Expired (eligible for stock
+ * re-reservation or manual refund flagging).
+ */
+function canRecoverLateSuccess({ orderStatus, paymentStatus } = {}) {
+  return (
+    [ORDER_STATES.FAILED, ORDER_STATES.CANCELLED, ORDER_STATES.EXPIRED].includes(orderStatus) ||
+    ['Failed', 'Expired', 'Cancelled'].includes(paymentStatus)
+  );
+}
+
 module.exports = {
   ORDER_STATES,
   VALID_TRANSITIONS,
   canTransition,
-  assertValidTransition
+  assertValidTransition,
+  canRecoverLateSuccess
 };
