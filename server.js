@@ -4902,6 +4902,148 @@ cron.schedule('0 * * * *', async () => {
   }
 });
 
+// ==================== STUCK-PENDING PHONEPE RECONCILIATION SCHEDULER ====================
+let isPhonePeReconcileRunning = false;
+
+/**
+ * Reconciles stuck PhonePe `Pending` orders against the gateway Status API sequentially.
+ * - Never fails/cancels an order when the gateway API is unreachable (`transientError`).
+ * - Releases reserved stock cleanly on confirmed `FAILED` or past gateway/session expiry window.
+ */
+async function runPendingPhonePeReconciliation({
+  minAgeMinutes = parseInt(process.env.PHONEPE_RECONCILE_MIN_AGE_MINUTES || '3', 10),
+  maxAgeHours = parseInt(process.env.PHONEPE_RECONCILE_MAX_AGE_HOURS || '48', 10),
+  expiryMinutes = parseInt(process.env.PHONEPE_ORDER_EXPIRY_MINUTES || '60', 10),
+  pacingMs = parseInt(process.env.PHONEPE_RECONCILE_PACING_MS || '250', 10),
+  batchLimit = 50
+} = {}) {
+  if (!paymentGateway.isEnabled()) {
+    return { skipped: true, reason: 'phonepe_disabled' };
+  }
+
+  let gateway;
+  try {
+    gateway = paymentGateway.getPaymentGateway();
+  } catch (cfgErr) {
+    console.warn('[PhonePe Reconcile Cron] Skipping due to gateway config error:', cfgErr.message);
+    return { skipped: true, reason: 'gateway_config_error' };
+  }
+
+  if (!gateway.implemented) {
+    return { skipped: true, reason: 'gateway_not_implemented' };
+  }
+
+  if (isPhonePeReconcileRunning) {
+    return { skipped: true, reason: 'overlap_guard_active' };
+  }
+
+  isPhonePeReconcileRunning = true;
+  const summary = {
+    checked: 0,
+    paid: 0,
+    failed: 0,
+    expired: 0,
+    refundRequired: 0,
+    transientErrors: 0,
+    stillPending: 0,
+    errors: 0
+  };
+
+  try {
+    const [pendingOrders] = await db.pool.query(
+      `SELECT id, total, paymentStatus, orderStatus, stockReserved, created_at,
+              TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS ageMinutes
+       FROM orders
+       WHERE paymentMethod = 'PhonePe'
+         AND paymentStatus = 'Pending'
+         AND created_at <= NOW() - INTERVAL ? MINUTE
+         AND created_at >= NOW() - INTERVAL ? HOUR
+       ORDER BY created_at ASC
+       LIMIT ?`,
+      [minAgeMinutes, maxAgeHours, batchLimit]
+    );
+
+    for (let i = 0; i < pendingOrders.length; i++) {
+      const ord = pendingOrders[i];
+      summary.checked++;
+
+      try {
+        const statusCheck = await gateway.checkStatus({
+          merchantTransactionId: ord.id,
+          merchantOrderId: ord.id
+        });
+
+        if (statusCheck.transientError) {
+          summary.transientErrors++;
+          console.warn(
+            `⏳ [PhonePe Reconcile Cron] Transient API error for order ${ord.id} (${statusCheck.code}): ${statusCheck.message}. Keeping Pending.`
+          );
+        } else if (statusCheck.success || statusCheck.state === 'FAILED') {
+          const applied = await applyGatewayStatusResult({
+            orderId: ord.id,
+            statusCheck,
+            triggerSource: 'PhonePe Reconcile Cron'
+          });
+          if (applied.outcome === 'success') summary.paid++;
+          else if (applied.outcome === 'refund_required') summary.refundRequired++;
+          else if (applied.outcome === 'failed') summary.failed++;
+          else summary.stillPending++;
+        } else {
+          // Gateway reports non-error PENDING; expire only if explicit gateway expireAt or session window elapsed
+          const gatewayExpireAtMs = statusCheck.raw?.expireAt ? Number(statusCheck.raw.expireAt) : null;
+          const isGatewayExpired = Boolean(gatewayExpireAtMs && Number.isFinite(gatewayExpireAtMs) && Date.now() > gatewayExpireAtMs);
+          const isWindowElapsed = Number(ord.ageMinutes) >= expiryMinutes;
+
+          if (isGatewayExpired || isWindowElapsed) {
+            await transitionOrderPayment({
+              orderId: ord.id,
+              targetPaymentStatus: ORDER_STATES.EXPIRED,
+              targetOrderStatus: ORDER_STATES.CANCELLED,
+              gatewayOrderId: statusCheck.gatewayOrderId || null,
+              reconciliationNote: isGatewayExpired
+                ? `Auto-expired by PhonePe Reconcile Cron: gateway checkout window elapsed (expireAt=${gatewayExpireAtMs})`
+                : `Auto-expired by PhonePe Reconcile Cron after ${ord.ageMinutes} min pending window`,
+              triggerSource: 'PhonePe Reconcile Cron'
+            });
+            summary.expired++;
+          } else {
+            summary.stillPending++;
+          }
+        }
+      } catch (orderErr) {
+        summary.errors++;
+        console.error(`[PhonePe Reconcile Cron] Error processing order ${ord.id}:`, orderErr.message);
+      }
+
+      if (pacingMs > 0 && i < pendingOrders.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, pacingMs));
+      }
+    }
+
+    if (summary.checked > 0) {
+      console.log(`🔄 [PhonePe Reconcile Cron] Summary:`, JSON.stringify(summary));
+    }
+    return summary;
+  } catch (cronErr) {
+    console.error('Error running PhonePe reconciliation cron:', cronErr.message);
+    throw cronErr;
+  } finally {
+    isPhonePeReconcileRunning = false;
+  }
+}
+
+app.locals.runPhonePeReconciliation = runPendingPhonePeReconciliation;
+
+if (process.env.NODE_ENV !== 'test') {
+  cron.schedule('*/5 * * * *', async () => {
+    try {
+      await runPendingPhonePeReconciliation();
+    } catch (_) {
+      // Logged inside runPendingPhonePeReconciliation
+    }
+  });
+}
+
 // 11. WhatsApp Inquiry Helper / Analytics
 app.post('/api/inquiry/whatsapp', (req, res) => {
   const { productId, queryType, message } = req.body;
