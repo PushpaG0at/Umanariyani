@@ -3,39 +3,73 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Order Confirmed — UMANARAYNI AYURVEDA</title>
+  <title>Order Status — UMANARAYNI AYURVEDA</title>
   <link rel="icon" type="image/jpeg" href="/images/logo.jpg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer">
-  <link rel="stylesheet" href="/css/style.css?v=2.5">
+  <link rel="stylesheet" href="/css/style.css?v=2.6">
   <style>
     .success-container {
-      max-width: 680px;
-      margin: 60px auto 100px;
+      max-width: 720px;
+      margin: 56px auto 96px;
       background: #FFFFFF;
       border-radius: 20px;
-      padding: 44px 36px;
+      padding: 42px 34px;
       box-shadow: 0 12px 40px rgba(27, 67, 50, 0.08);
       border: 1px solid var(--border-light);
       text-align: center;
     }
     .success-icon-wrap {
-      width: 90px;
-      height: 90px;
+      width: 88px;
+      height: 88px;
       background: #E8F5E9;
       color: var(--green-primary);
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin: 0 auto 24px;
-      font-size: 2.8rem;
+      margin: 0 auto 22px;
+      font-size: 2.6rem;
       border: 2px solid var(--green-sage);
-      animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .success-icon-wrap.state-pending {
+      background: #FFFBEB;
+      color: #B45309;
+      border-color: #F59E0B;
+    }
+    .success-icon-wrap.state-failed {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border-color: #FCA5A5;
+    }
+    .success-icon-wrap.state-cancelled {
+      background: #F3F4F6;
+      color: #4B5563;
+      border-color: #D1D5DB;
+    }
+    .success-icon-wrap.state-refund {
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border-color: #93C5FD;
     }
     @keyframes popIn {
-      0% { transform: scale(0.5); opacity: 0; }
+      0% { transform: scale(0.6); opacity: 0; }
       100% { transform: scale(1); opacity: 1; }
     }
+    .status-badge-pill {
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--gold-deep);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-badge-pill.state-pending { color: #B45309; }
+    .status-badge-pill.state-failed { color: #B91C1C; }
+    .status-badge-pill.state-cancelled { color: #4B5563; }
+    .status-badge-pill.state-refund { color: #1D4ED8; }
     .order-id-pill {
       display: inline-block;
       background: #F4F7F5;
@@ -46,24 +80,110 @@
       color: var(--green-forest);
       font-weight: 700;
       border: 1px solid var(--border-light);
-      margin: 14px 0 24px;
+      margin: 10px 0 8px;
+      word-break: break-all;
+    }
+    .txn-ref-line {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      font-family: monospace;
     }
     .perks-card {
       background: #FAFCFA;
       border: 1px dashed var(--green-sage);
       border-radius: 12px;
-      padding: 16px;
-      margin: 24px 0;
+      padding: 16px 18px;
+      margin: 20px 0;
       text-align: left;
       font-size: 0.9rem;
       color: var(--green-forest);
     }
+    .status-notice-box {
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin: 18px 0;
+      text-align: left;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      display: none;
+    }
+    .status-notice-box.pending-box {
+      background: #FFFBEB;
+      border: 1px solid #FDE68A;
+      color: #78350F;
+    }
+    .status-notice-box.failed-box {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #7F1D1D;
+    }
+    .status-notice-box.refund-box {
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      color: #1E3A8A;
+    }
+    .order-items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 0.88rem;
+    }
+    .order-items-table th,
+    .order-items-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid #E2E8F0;
+    }
+    .order-items-table th {
+      color: var(--green-primary);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .totals-summary {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed #CBD5E0;
+      font-size: 0.88rem;
+    }
+    .totals-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      color: #4A5568;
+    }
+    .totals-row.grand-total {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--green-primary);
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid #E2E8F0;
+    }
+    .btn-refresh-status {
+      background: #D97706;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 30px;
+      padding: 10px 20px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+    .btn-refresh-status:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
     .action-btns-wrap {
       display: flex;
-      gap: 16px;
+      gap: 14px;
       justify-content: center;
       flex-wrap: wrap;
-      margin-top: 30px;
+      margin-top: 28px;
     }
   </style>
 </head>
@@ -82,14 +202,14 @@
   <!-- Header -->
   <header class="main-header">
     <div class="container nav-wrapper">
-      <a href="index.html" class="brand-link">
+      <a href="/index.html" class="brand-link">
         <img src="/images/logo-center.png" alt="Umanarayni Logo" class="brand-logo-img">
         <div class="brand-text-block">
           <span class="brand-name">UMANARAYNI</span>
           <span class="brand-tagline">Pure Nature, Pure Care.</span>
         </div>
       </a>
-      <a href="index.html" class="btn-card-details" style="padding: 8px 18px;">
+      <a href="/index.html" class="btn-card-details" style="padding: 8px 18px;">
         &larr; Back to Home
       </a>
     </div>
@@ -97,25 +217,74 @@
 
   <main class="container">
     <div class="success-container">
-      <div class="success-icon-wrap">
-        <i class="fa-solid fa-check"></i>
+      <div class="success-icon-wrap" id="resultIconWrap">
+        <i class="fa-solid fa-spinner fa-spin" id="resultIcon"></i>
       </div>
 
-      <span id="paymentMethodBadge" style="font-size:0.85rem; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--gold-deep);">
-        <i class="fa-solid fa-sparkles"></i> Payment Successful via PhonePe
+      <span id="paymentMethodBadge" class="status-badge-pill">
+        <i class="fa-solid fa-shield-halved"></i> Verifying Order Status
       </span>
 
-      <h1 id="successHeading" style="font-family:'Playfair Display', serif; color:var(--green-primary); font-size:2.2rem; margin:10px 0 6px;">
-        Order Confirmed!
+      <h1 id="successHeading" style="font-family:'Playfair Display', serif; color:var(--green-primary); font-size:2.1rem; margin:10px 0 8px;">
+        Checking Payment Status...
       </h1>
 
-      <p id="successSubtext" style="color:var(--text-muted); font-size:1rem; line-height:1.6; margin-bottom:12px;">
-        Namaste! 🙏 Your payment has been securely verified. Our Vaidyas are preparing your classical Ayurvedic formulations with authentic botanical care.
+      <p id="successSubtext" style="color:var(--text-muted); font-size:1rem; line-height:1.6; margin-bottom:14px;">
+        Please wait a moment while we securely confirm your transaction with the payment gateway.
       </p>
 
       <div>
-        <span style="font-size:0.85rem; color:var(--text-muted);">Transaction Reference:</span><br>
+        <span style="font-size:0.85rem; color:var(--text-muted);">Order Reference:</span><br>
         <span class="order-id-pill" id="orderIdText">Loading order...</span>
+        <div id="gatewayTxnLine" class="txn-ref-line" style="display:none;"></div>
+      </div>
+
+      <!-- Pending / Polling Notice -->
+      <div id="pendingNoticeBox" class="status-notice-box pending-box">
+        <div style="font-weight:700; margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+          <i class="fa-solid fa-clock"></i> Please Do Not Pay Again
+        </div>
+        <p style="margin:0 0 6px 0;" id="pendingNoticeDetail">
+          Your bank or UPI app is taking a few extra seconds to finalize this payment. We are automatically checking with PhonePe — any debited funds are protected.
+        </p>
+        <div id="pendingPollStatus" style="font-size:0.82rem; color:#92400E;">Checking automatically...</div>
+        <button type="button" id="btnRefreshStatus" class="btn-refresh-status">
+          <i class="fa-solid fa-rotate"></i> Refresh Status Now
+        </button>
+      </div>
+
+      <!-- Failed / Reversal Notice -->
+      <div id="failedNoticeBox" class="status-notice-box failed-box">
+        <div style="font-weight:700; margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+          <i class="fa-solid fa-circle-info"></i> Auto-Reversal Guarantee
+        </div>
+        <p style="margin:0;" id="failedNoticeDetail">
+          Your order was not charged successfully. If any amount was debited from your bank/UPI account, PhonePe and your issuing bank automatically reverse it within 3–5 business days.
+        </p>
+      </div>
+
+      <!-- Refund Required / Flagged Notice -->
+      <div id="refundNoticeBox" class="status-notice-box refund-box">
+        <div style="font-weight:700; margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+          <i class="fa-solid fa-hand-holding-dollar"></i> Payment Under Review / Refund Initiated
+        </div>
+        <p style="margin:0;" id="refundNoticeDetail">
+          Your payment confirmation arrived after reserved stock changed or requires amount verification. Our team has been alerted and any excess/unfulfilled payment will be refunded promptly.
+        </p>
+      </div>
+
+      <!-- Verified Email Notice (Success Only) -->
+      <div id="emailConfirmNotice" class="perks-card" style="background:#ECFDF5; border:1px solid #6EE7B7; color:#065F46; display:none;">
+        <i class="fa-solid fa-envelope-circle-check"></i>
+        <strong>Confirmation Email Sent:</strong> Your itemized order receipt and dispatch details have been dispatched to your email address.
+      </div>
+
+      <!-- Order Summary Card (Items + Totals) -->
+      <div id="orderSummaryCard" class="perks-card" style="background:#FFFFFF; border:1px solid #E2E8F0; display:none;">
+        <div style="font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:8px; color:var(--green-primary);">
+          <i class="fa-solid fa-basket-shopping" style="color:var(--gold-deep);"></i> Order Summary
+        </div>
+        <div id="orderSummaryBody"></div>
       </div>
 
       <!-- Delivery Destination Card -->
@@ -123,12 +292,11 @@
         <div style="font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:8px; color:var(--green-primary);">
           <i class="fa-solid fa-location-dot" style="color:var(--gold-deep);"></i> Delivery Destination
         </div>
-        <div id="deliveryDestinationBody" style="font-size:0.88rem; color:#2D3748; line-height:1.5;">
-          <!-- Populated from order record -->
-        </div>
+        <div id="deliveryDestinationBody" style="font-size:0.88rem; color:#2D3748; line-height:1.5;"></div>
       </div>
 
-      <div class="perks-card">
+      <!-- Complimentary Inclusion Card (Shown only on Paid / UPI Submitted) -->
+      <div id="perksCard" class="perks-card" style="display:none;">
         <div style="font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:8px;">
           <i class="fa-solid fa-gift" style="color:var(--gold-deep);"></i> Special Complimentary Inclusion
         </div>
@@ -141,13 +309,17 @@
       </div>
 
       <div class="action-btns-wrap">
-        <a href="index.html#productsSection" class="btn-primary-hero" style="text-decoration:none; padding:12px 26px;">
-          <span>Continue Shopping</span>
+        <a id="primaryCtaBtn" href="/index.html#productsSection" class="btn-primary-hero" style="text-decoration:none; padding:12px 26px;">
+          <span id="primaryCtaLabel">Continue Shopping</span>
           <i class="fa-solid fa-arrow-right"></i>
+        </a>
+        <a id="cartRetryBtn" href="/cart.html" class="btn-primary-hero" style="text-decoration:none; padding:12px 26px; display:none;">
+          <i class="fa-solid fa-cart-shopping"></i>
+          <span>Return to Cart</span>
         </a>
         <a id="btnWhatsAppConfirm" href="#" target="_blank" class="btn-whatsapp-hero" style="text-decoration:none; padding:12px 24px;">
           <i class="fa-brands fa-whatsapp" style="font-size:1.2rem;"></i>
-          <span>Track on WhatsApp</span>
+          <span id="whatsappBtnLabel">Track on WhatsApp</span>
         </a>
       </div>
     </div>
@@ -167,9 +339,8 @@
     </div>
   </footer>
 
-  <!-- Order Success Controller -->
-  <script src="/js/success.js?v=2.5"></script>
+  <!-- Order Result Controller (CSP-compliant external script) -->
+  <script src="/js/success.js?v=2.6"></script>
 
 </body>
 </html>
-
