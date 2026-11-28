@@ -96,6 +96,10 @@ async function refund(params) {
   return getPaymentGateway().refund(params);
 }
 
+async function checkRefundStatus(params) {
+  return getPaymentGateway().checkRefundStatus(params);
+}
+
 module.exports = {
   REQUIRED_ADAPTER_METHODS,
   SUPPORTED_VERSIONS,
@@ -106,5 +110,6 @@ module.exports = {
   initiate,
   checkStatus,
   verifyCallback,
-  refund
+  refund,
+  checkRefundStatus
 };

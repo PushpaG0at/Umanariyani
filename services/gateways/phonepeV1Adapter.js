@@ -73,6 +73,15 @@ function createPhonePeV1Adapter() {
       err.code = 'PHONEPE_REFUND_NOT_SUPPORTED';
       err.statusCode = 501;
       throw err;
+    },
+
+    async checkRefundStatus(_params = {}) {
+      const err = new Error(
+        'Refund status lookup is not enabled on the PhonePe PG v1 adapter.'
+      );
+      err.code = 'PHONEPE_REFUND_NOT_SUPPORTED';
+      err.statusCode = 501;
+      throw err;
     }
   });
 }

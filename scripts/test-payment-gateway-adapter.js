@@ -31,11 +31,19 @@ async function runGatewayAdapterTests() {
   console.log('UMANARAYNI PAYMENT GATEWAY ADAPTER CONTRACT TESTS');
   console.log('=============================================================');
 
-  const prevVersion = process.env.PHONEPE_API_VERSION;
-  const prevEnabled = process.env.PHONEPE_ENABLED;
-  const prevNodeEnv = process.env.NODE_ENV;
-  const prevSaltKey = process.env.PHONEPE_SALT_KEY;
-  const prevSaltIndex = process.env.PHONEPE_SALT_INDEX;
+  const trackedEnvKeys = [
+    'PHONEPE_API_VERSION',
+    'PHONEPE_ENABLED',
+    'NODE_ENV',
+    'PHONEPE_SALT_KEY',
+    'PHONEPE_SALT_INDEX',
+    'PHONEPE_CLIENT_ID',
+    'PHONEPE_CLIENT_SECRET',
+    'PHONEPE_WEBHOOK_USERNAME',
+    'PHONEPE_WEBHOOK_PASSWORD',
+    'PHONEPE_WEBHOOK_HMAC_SECRET'
+  ];
+  const savedEnv = Object.fromEntries(trackedEnvKeys.map(k => [k, process.env[k]]));
 
   try {
     await runTest('REQUIRED_ADAPTER_METHODS declares full 4-method gateway contract', () => {
@@ -63,7 +71,8 @@ async function runGatewayAdapterTests() {
       assert.strictEqual(paymentGateway.assertValidAdapter(v1), v1);
       assert.strictEqual(paymentGateway.assertValidAdapter(v2), v2);
       assert.strictEqual(v1.implemented, true);
-      assert.strictEqual(v2.implemented, false);
+      assert.strictEqual(v2.implemented, true);
+      assert.strictEqual(typeof v2.checkRefundStatus, 'function');
     });
 
     await runTest('assertValidAdapter rejects incomplete adapter missing any required method', () => {
@@ -90,30 +99,44 @@ async function runGatewayAdapterTests() {
       delete process.env.PHONEPE_API_VERSION;
     });
 
-    await runTest('PHONEPE_API_VERSION=v2 stub rejects all 4 methods offline with PHONEPE_V2_NOT_IMPLEMENTED', async () => {
+    await runTest('PHONEPE_API_VERSION=v2 fails closed without credentials and never throws Pending->Failed on checkStatus', async () => {
       process.env.PHONEPE_API_VERSION = 'v2';
+      delete process.env.PHONEPE_CLIENT_ID;
+      delete process.env.PHONEPE_CLIENT_SECRET;
+      delete process.env.PHONEPE_WEBHOOK_USERNAME;
+      delete process.env.PHONEPE_WEBHOOK_PASSWORD;
+      delete process.env.PHONEPE_WEBHOOK_HMAC_SECRET;
+
       const v2 = paymentGateway.getPaymentGateway();
       assert.strictEqual(v2.version, 'v2');
-      assert.strictEqual(v2.implemented, false);
+      assert.strictEqual(v2.implemented, true);
 
       await assert.rejects(
-        () => paymentGateway.initiate({ amountInPaise: 100 }),
-        (err) => err.code === 'PHONEPE_V2_NOT_IMPLEMENTED' && err.statusCode === 503 && err.operation === 'initiate'
+        () => paymentGateway.initiate({
+          amountInPaise: 1000,
+          merchantOrderId: 'MT_V2_CFG_TEST',
+          redirectUrl: 'https://umanarayni.com/api/payment/return'
+        }),
+        (err) => err.code === 'PHONEPE_V2_CONFIG_MISSING' && err.statusCode === 500
       );
+
+      const statusRes = await paymentGateway.checkStatus({ merchantTransactionId: 'MT_V2_CFG_TEST' });
+      assert.strictEqual(statusRes.success, false);
+      assert.strictEqual(statusRes.transientError, true);
+      assert.strictEqual(statusRes.state, 'PENDING');
+
+      const webhookRes = paymentGateway.verifyCallback({ headers: {}, body: {} });
+      assert.strictEqual(webhookRes.isValid, false);
+      assert.strictEqual(webhookRes.authFailed, true);
+      assert.strictEqual(webhookRes.httpStatus, 401);
 
       await assert.rejects(
-        () => paymentGateway.checkStatus({ merchantTransactionId: 'MT_TEST' }),
-        (err) => err.code === 'PHONEPE_V2_NOT_IMPLEMENTED' && err.statusCode === 503 && err.operation === 'checkStatus'
-      );
-
-      assert.throws(
-        () => paymentGateway.verifyCallback({ headers: {}, body: {} }),
-        (err) => err.code === 'PHONEPE_V2_NOT_IMPLEMENTED' && err.statusCode === 503 && err.operation === 'verifyCallback'
-      );
-
-      await assert.rejects(
-        () => paymentGateway.refund({ merchantTransactionId: 'MT_TEST', amountInPaise: 100 }),
-        (err) => err.code === 'PHONEPE_V2_NOT_IMPLEMENTED' && err.statusCode === 503 && err.operation === 'refund'
+        () => paymentGateway.refund({
+          merchantRefundId: 'REF_V2_TEST',
+          originalMerchantOrderId: 'MT_V2_CFG_TEST',
+          amountInPaise: 1000
+        }),
+        (err) => err.code === 'PHONEPE_V2_CONFIG_MISSING' && err.statusCode === 500
       );
     });
 
@@ -179,20 +202,10 @@ async function runGatewayAdapterTests() {
       assert.strictEqual(paymentGateway.isEnabled(), true);
     });
   } finally {
-    if (prevVersion === undefined) delete process.env.PHONEPE_API_VERSION;
-    else process.env.PHONEPE_API_VERSION = prevVersion;
-
-    if (prevEnabled === undefined) delete process.env.PHONEPE_ENABLED;
-    else process.env.PHONEPE_ENABLED = prevEnabled;
-
-    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = prevNodeEnv;
-
-    if (prevSaltKey === undefined) delete process.env.PHONEPE_SALT_KEY;
-    else process.env.PHONEPE_SALT_KEY = prevSaltKey;
-
-    if (prevSaltIndex === undefined) delete process.env.PHONEPE_SALT_INDEX;
-    else process.env.PHONEPE_SALT_INDEX = prevSaltIndex;
+    for (const k of trackedEnvKeys) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
   }
 
   console.log('\n=============================================================');

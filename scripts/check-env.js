@@ -135,24 +135,50 @@ function runEnvCheck() {
   console.log('\n4. Payment Gateway Readiness (Conditional on PHONEPE_ENABLED):');
   const rawPhonePeEnabled = (process.env.PHONEPE_ENABLED || '').trim().toLowerCase();
   const isPhonePeOn = ['true', '1', 'yes'].includes(rawPhonePeEnabled);
+  const apiVersion = (process.env.PHONEPE_API_VERSION || 'v1').trim().toLowerCase();
 
-  if (!isPhonePeOn) {
-    console.log('   ℹ️  PHONEPE_ENABLED is false/disabled: PhonePe credentials optional (audit skipped).');
+  if (!['v1', 'v2'].includes(apiVersion)) {
+    console.log(`   ❌ PHONEPE_API_VERSION invalid (must be v1 or v2).`);
+    missingVars.push('PHONEPE_API_VERSION');
+    hasErrors = true;
+  } else if (!isPhonePeOn) {
+    console.log(`   ℹ️  PHONEPE_ENABLED is false/disabled (api=${apiVersion}): PhonePe credentials optional (audit skipped).`);
+  } else if (apiVersion === 'v2') {
+    const v2Missing = [];
+    for (const k of ['PHONEPE_CLIENT_ID', 'PHONEPE_CLIENT_SECRET', 'PHONEPE_CLIENT_VERSION']) {
+      if (!process.env[k] || !process.env[k].trim()) {
+        v2Missing.push(k);
+      }
+    }
+    const hasWebhookSha = Boolean(
+      process.env.PHONEPE_WEBHOOK_USERNAME && process.env.PHONEPE_WEBHOOK_USERNAME.trim() &&
+      process.env.PHONEPE_WEBHOOK_PASSWORD && process.env.PHONEPE_WEBHOOK_PASSWORD.trim()
+    );
+    const hasWebhookHmac = Boolean(
+      process.env.PHONEPE_WEBHOOK_HMAC_SECRET && process.env.PHONEPE_WEBHOOK_HMAC_SECRET.trim()
+    );
+    if (!hasWebhookSha && !hasWebhookHmac) {
+      v2Missing.push('PHONEPE_WEBHOOK_USERNAME+PHONEPE_WEBHOOK_PASSWORD (or PHONEPE_WEBHOOK_HMAC_SECRET)');
+    }
+
+    if (v2Missing.length === 0) {
+      console.log('   ✅ PHONEPE_ENABLED=true (api=v2): OAuth v2 & webhook credentials CONFIGURED.');
+    } else {
+      console.log(`   ❌ PHONEPE_ENABLED=true (api=v2) missing required variables: ${v2Missing.join(', ')}`);
+      missingVars.push(...v2Missing);
+      hasErrors = true;
+    }
   } else {
     const hasV1 = Boolean(
       process.env.PHONEPE_MERCHANT_ID && process.env.PHONEPE_MERCHANT_ID.trim() &&
       process.env.PHONEPE_SALT_KEY && process.env.PHONEPE_SALT_KEY.trim() &&
       process.env.PHONEPE_SALT_INDEX && process.env.PHONEPE_SALT_INDEX.trim()
     );
-    const hasV2 = Boolean(
-      process.env.PHONEPE_CLIENT_ID && process.env.PHONEPE_CLIENT_ID.trim() &&
-      process.env.PHONEPE_CLIENT_SECRET && process.env.PHONEPE_CLIENT_SECRET.trim()
-    );
-    if (hasV1 || hasV2) {
-      console.log(`   ✅ PHONEPE_ENABLED=true: Payment gateway credentials CONFIGURED (${hasV2 ? 'OAuth v2' : 'Standard v1'}).`);
+    if (hasV1) {
+      console.log('   ✅ PHONEPE_ENABLED=true (api=v1): Standard v1 credentials CONFIGURED.');
     } else {
-      console.log('   ❌ PHONEPE_ENABLED=true but PhonePe credentials are NOT CONFIGURED.');
-      missingVars.push('PHONEPE_MERCHANT_ID/SALT_KEY or PHONEPE_CLIENT_ID/SECRET');
+      console.log('   ❌ PHONEPE_ENABLED=true (api=v1) but PhonePe v1 credentials are NOT CONFIGURED.');
+      missingVars.push('PHONEPE_MERCHANT_ID/PHONEPE_SALT_KEY/PHONEPE_SALT_INDEX');
       hasErrors = true;
     }
   }
