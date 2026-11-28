@@ -448,10 +448,15 @@ async function runTests() {
   });
 
   // 9. PhonePe Payment Gateway Integration
-  await test('POST /initiate-payment & /api/payment/initiate-payment returns PhonePe checkout URL and pre-inserts Pending order', async () => {
+  const configRes = await request('GET', '/api/config');
+  const phonepeEnabled = configRes.data && configRes.data.phonepeEnabled === true;
+
+  await test('POST /initiate-payment & /api/payment/initiate-payment handles active toggle safely (503 when disabled, checkout URL when enabled)', async () => {
     const { signHumanVerificationToken } = require('../services/humanVerificationService');
     const humanCookie = `human_verified=${signHumanVerificationToken()}`;
+    const testTxnId = `MT_TEST_${Date.now()}_A1`;
     const res = await request('POST', '/api/payment/initiate-payment', {
+      merchantTransactionId: testTxnId,
       amount: 649,
       items: [{ id: "ayurvedic-hair-oil", name: "Hair Oil", price: 649, quantity: 1 }],
       deliveryAddress: {
@@ -474,6 +479,17 @@ async function runTests() {
       }
     }, { Cookie: humanCookie });
 
+    if (!phonepeEnabled) {
+      if (res.status !== 503 || res.data?.success !== false || res.data?.code !== 'PHONEPE_DISABLED') {
+        throw new Error(`Expected 503 PHONEPE_DISABLED when PhonePe is disabled, got ${res.status}: ${JSON.stringify(res.data)}`);
+      }
+      const [orderRows] = await db.query('SELECT id FROM orders WHERE id = ?', [testTxnId]);
+      if (orderRows.length !== 0) {
+        throw new Error(`Expected zero DB orders when PHONEPE_ENABLED=false, found ${orderRows.length}`);
+      }
+      return;
+    }
+
     if (res.status !== 200 || !res.data.success) {
       throw new Error(`PhonePe initiate-payment failed: ${JSON.stringify(res.data)}`);
     }
@@ -494,11 +510,13 @@ async function runTests() {
     }
   });
 
-  await test('POST /api/payment/create-order secures calculation against database prices and returns PhonePe redirect URL', async () => {
+  await test('POST /api/payment/create-order secures calculation against DB prices when enabled or returns 503 when disabled', async () => {
     const { signHumanVerificationToken } = require('../services/humanVerificationService');
     const humanCookie = `human_verified=${signHumanVerificationToken()}`;
+    const testTxnId = `MT_TEST_${Date.now()}_B2`;
     // Send tampered frontend price of 1 Rupee to ensure backend ignores it and queries MySQL
     const res = await request('POST', '/api/payment/create-order', {
+      merchantTransactionId: testTxnId,
       items: [
         { id: 'ayurvedic-hair-oil', quantity: 2, price: 1.00 }, // DB price is 649
         { id: 'orange-face-wash', quantity: 1, price: 5.00 }    // DB price is 599
@@ -516,6 +534,17 @@ async function runTests() {
         pincode: "560038"
       }
     }, { Cookie: humanCookie });
+
+    if (!phonepeEnabled) {
+      if (res.status !== 503 || res.data?.success !== false || res.data?.code !== 'PHONEPE_DISABLED') {
+        throw new Error(`Expected 503 PHONEPE_DISABLED on create-order when disabled, got ${res.status}: ${JSON.stringify(res.data)}`);
+      }
+      const [orderRows] = await db.query('SELECT id FROM orders WHERE id = ?', [testTxnId]);
+      if (orderRows.length !== 0) {
+        throw new Error(`Expected zero DB orders on create-order when PHONEPE_ENABLED=false, found ${orderRows.length}`);
+      }
+      return;
+    }
 
     if (res.status !== 200 || !res.data.success) {
       throw new Error(`PhonePe create-order failed: ${JSON.stringify(res.data)}`);

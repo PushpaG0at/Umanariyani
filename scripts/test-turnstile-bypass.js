@@ -194,6 +194,7 @@ async function runAll() {
   const testPort = server.address().port;
   console.log(`  (Test server running on ephemeral port ${testPort})`);
 
+  const prevPhonePeEnabled = process.env.PHONEPE_ENABLED;
   try {
     // 3a. GET /api/bot-verification-status for unverified guest
     await runAsyncTest('GET /api/bot-verification-status returns requiresChallenge: true for unverified guest', async () => {
@@ -238,6 +239,9 @@ async function runAll() {
     });
 
     console.log('\n--- 4. Checkout Bot Protection Flow ---');
+    // Ensure checkout route reaches bot protection checks even when CI sets PHONEPE_ENABLED=false
+    // (All requests in this section use invalid SKU PROD-01 or fail bot verification prior to external gateway calls.)
+    process.env.PHONEPE_ENABLED = 'true';
 
     // 4a. Guest checkout with NO cookie and NO token -> 403 BOT_VERIFICATION_REQUIRED
     await runAsyncTest('Initiate payment rejects guest with no cookie and no token with 403 BOT_VERIFICATION_REQUIRED', async () => {
@@ -427,6 +431,8 @@ async function runAll() {
     });
 
   } finally {
+    if (prevPhonePeEnabled === undefined) delete process.env.PHONEPE_ENABLED;
+    else process.env.PHONEPE_ENABLED = prevPhonePeEnabled;
     await new Promise((resolve) => server.close(resolve));
   }
 
