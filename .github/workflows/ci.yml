@@ -105,6 +105,8 @@ jobs:
         run: |
           node scripts/test-payment-integrity.js
           node scripts/test-security-hardening.js
+          npm run test:gateway
+          npm run test:phonepe-v2
 
       - name: Step 9 - Start Background Express Server & Run Full API Test Suite
         run: |
