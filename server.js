@@ -361,7 +361,18 @@ const corsOptions = {
 };
 
 app.use(compression());
-app.use(cors(corsOptions));
+const corsMiddleware = cors(corsOptions);
+app.use((req, res, next) => {
+  // Gateway browser POST redirects (/api/payment/return) and S2S webhooks may carry cross-site Origins
+  if (
+    req.path === '/api/payment/return' ||
+    req.path === '/api/payment/phonepe-webhook' ||
+    req.path === '/api/payment/callback'
+  ) {
+    return next();
+  }
+  return corsMiddleware(req, res, next);
+});
 app.use(cookieParser());
 app.use(express.json({
   limit: '2mb',
@@ -1155,7 +1166,7 @@ async function sendAdminPaymentAlert({ action, orderId, subject, summary, detail
   }
 
   if (process.env.NODE_ENV === 'test' && process.env.ENABLE_TEST_SMTP !== 'true') {
-    return false;
+    return true;
   }
 
   try {
@@ -1163,11 +1174,13 @@ async function sendAdminPaymentAlert({ action, orderId, subject, summary, detail
     const recipient = (process.env.ADMIN_ALERT_EMAIL || '').trim() || getAdminEmails()[0];
     if (!transporter || !recipient) return false;
 
-    await transporter.sendMail({
+    transporter.sendMail({
       from: `"UMANARAYNI Payment Guard" <${process.env.SMTP_EMAIL || 'Contact_67@umanarayni.com'}>`,
       to: recipient,
       subject: subject || `⚠️ Payment Alert [${action}] — Order ${orderId}`,
       text: `${summary}\n\nOrder ID: ${orderId}\nDetails: ${JSON.stringify(details, null, 2)}`
+    }).catch((mailErr) => {
+      console.warn(`[Admin Alert Email Error] ${action} for ${orderId}:`, mailErr.message);
     });
     return true;
   } catch (mailErr) {
@@ -3132,13 +3145,13 @@ async function transitionOrderPayment({
         );
         await connection.commit();
 
-        sendAdminPaymentAlert({
+        await sendAdminPaymentAlert({
           action: 'PAYMENT_AMOUNT_MISMATCH',
           orderId,
           subject: `CRITICAL: Payment Amount Mismatch on Order ${orderId}`,
           summary: mismatchMsg,
           details: { expectedPaise, receivedPaise: gatewayAmountPaise, transactionId, gatewayOrderId, triggerSource }
-        }).catch(() => {});
+        });
 
         const [flaggedRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
         return {
@@ -3203,7 +3216,7 @@ async function transitionOrderPayment({
           );
           await connection.commit();
 
-          sendAdminPaymentAlert({
+          await sendAdminPaymentAlert({
             action: 'LATE_SUCCESS_REFUND_REQUIRED',
             orderId,
             subject: `ACTION REQUIRED: Late Payment Received for Out-of-Stock Order ${orderId}`,
@@ -3216,7 +3229,7 @@ async function transitionOrderPayment({
               triggerSource,
               stockError: stockErr.message
             }
-          }).catch(() => {});
+          });
 
           const [refundRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
           return {
@@ -3389,22 +3402,22 @@ async function processRefundWebhookEvent({ verification }) {
     await connection.commit();
 
     if (!verification.refundSuccess) {
-      sendAdminPaymentAlert({
+      await sendAdminPaymentAlert({
         action: 'REFUND_FAILED',
         orderId,
         subject: `ACTION REQUIRED: Gateway Refund Failed for Order ${orderId}`,
         summary: note,
         details: { refundId: verification.refundId, merchantRefundId: verification.merchantRefundId, amountPaise: verification.amountPaise }
-      }).catch(() => {});
+      });
     } else {
-      db.recordAdminAuditLog({
+      await db.recordAdminAuditLog({
         adminId: null,
         adminEmail: 'system-payment-guard@umanarayni.com',
         action: 'REFUND_COMPLETED',
         resourceType: 'order',
         resourceId: orderId,
         details: { refundId: refundRef, amountPaise: verification.amountPaise }
-      }).catch(() => {});
+      });
     }
 
     const [updatedRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);

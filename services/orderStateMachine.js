@@ -23,6 +23,7 @@ const VALID_TRANSITIONS = {
   [ORDER_STATES.PENDING]: [
     ORDER_STATES.AWAITING_VERIFICATION, // Manual UTR submitted
     ORDER_STATES.PAID,                  // PhonePe success callback / status
+    ORDER_STATES.CONFIRMED,             // Direct gateway payment confirmation
     ORDER_STATES.FAILED,                // Payment declined by bank
     ORDER_STATES.CANCELLED,             // Customer or system cancellation
     ORDER_STATES.EXPIRED                // Checkout session timeout
