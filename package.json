@@ -24,8 +24,9 @@
     "test:db": "node scripts/test-db.js",
     "test:api": "node scripts/test-api.js",
     "test:kyc": "node scripts/test-kyc-protection.js",
-    "test": "node scripts/audit-final-csp.js && node scripts/test-health.js",
-    "test:ci": "node scripts/audit-final-csp.js && node scripts/test-health.js",
+    "test:gateway": "node scripts/test-payment-gateway-adapter.js",
+    "test": "node scripts/audit-final-csp.js && node scripts/test-payment-gateway-adapter.js && node scripts/test-health.js",
+    "test:ci": "node scripts/audit-final-csp.js && node scripts/test-payment-gateway-adapter.js && node scripts/test-health.js",
     "verify": "node scripts/verify-all.js",
     "security:check": "npm audit"
   },

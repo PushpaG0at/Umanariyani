@@ -24,7 +24,7 @@ const cron = require('node-cron');
 const { ORDER_STATES, canTransition, assertValidTransition } = require('./services/orderStateMachine');
 const { validatePromoCode, recordPromoUsage } = require('./services/promoService');
 const { reserveStockForItems, releaseReservedStock } = require('./services/stockService');
-const phonepeService = require('./services/phonepe');
+const paymentGateway = require('./services/paymentGateway');
 const { getShippingConfig, calculateShippingFee } = require('./services/shippingConfig');
 const { signOrderResultToken, verifyOrderResultToken } = require('./services/orderTokenService');
 const { generateTotpSecret, generateTotpUri, computeTotpCode, verifyTotpToken } = require('./services/totpService');
@@ -507,7 +507,7 @@ app.get(['/api/config', '/api/checkout/config'], (req, res) => {
     success: true,
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '1x00000000000000000000AA',
     env: process.env.NODE_ENV || 'development',
-    phonepeEnabled: phonepeService.isPhonePeEnabled(),
+    phonepeEnabled: paymentGateway.isEnabled(),
     freeShippingThreshold: shippingConfig.freeShippingThreshold,
     shippingFee: shippingConfig.shippingFee
   });
@@ -3544,11 +3544,30 @@ app.post('/api/addresses/:id/default', authenticateToken(true), async (req, res)
  * Enforces server-side price calculation, promo code verification, and atomic stock reservation.
  */
 const handleInitiatePayment = async (req, res) => {
-  if (!phonepeService.isPhonePeEnabled()) {
+  if (!paymentGateway.isEnabled()) {
     return res.status(503).json({
       success: false,
       code: 'PHONEPE_DISABLED',
       message: 'Online gateway payments are temporarily unavailable. Please use UPI QR or WhatsApp checkout.'
+    });
+  }
+
+  let gateway;
+  try {
+    gateway = paymentGateway.getPaymentGateway();
+  } catch (gwConfigErr) {
+    return res.status(gwConfigErr.statusCode || 500).json({
+      success: false,
+      code: gwConfigErr.code || 'PAYMENT_GATEWAY_CONFIG_ERROR',
+      message: gwConfigErr.message
+    });
+  }
+
+  if (!gateway.implemented) {
+    return res.status(503).json({
+      success: false,
+      code: 'PHONEPE_V2_NOT_IMPLEMENTED',
+      message: 'PhonePe PG v2 checkout is not enabled yet.'
     });
   }
 
@@ -3705,15 +3724,27 @@ const handleInitiatePayment = async (req, res) => {
       }
     }
 
-    // 4. Request PhonePe checkout page via service
-    const phonepeResult = await phonepeService.initiatePaymentOrder({
-      amountInPaise,
-      merchantTransactionId,
-      merchantUserId,
-      customerPhone: phone,
-      redirectUrl,
-      callbackUrl
-    });
+    // 4. Request PhonePe checkout page via gateway adapter
+    let phonepeResult;
+    try {
+      phonepeResult = await gateway.initiate({
+        amountInPaise,
+        merchantTransactionId,
+        merchantUserId,
+        customerPhone: phone,
+        redirectUrl,
+        callbackUrl
+      });
+    } catch (gwErr) {
+      await releaseReservedStock(verifiedItems, db.pool);
+      await db.pool.query('UPDATE orders SET paymentStatus = "Failed", orderStatus = "Cancelled", stockReserved = FALSE WHERE id = ?', [merchantTransactionId]);
+
+      return res.status(gwErr.statusCode || 502).json({
+        success: false,
+        ...(gwErr.code ? { code: gwErr.code } : {}),
+        message: gwErr.message || 'Failed to initiate secure PhonePe payment.'
+      });
+    }
 
     if (phonepeResult.success && phonepeResult.redirectUrl) {
       return res.json({
@@ -3755,12 +3786,23 @@ const handleInitiatePayment = async (req, res) => {
  */
 app.post(['/api/payment/phonepe-webhook', '/api/payment/callback'], async (req, res) => {
   try {
+    const gateway = paymentGateway.getPaymentGateway();
+    if (!gateway.implemented) {
+      return res.status(503).json({
+        success: false,
+        code: 'PHONEPE_V2_NOT_IMPLEMENTED',
+        message: 'PhonePe PG v2 webhook verification is not enabled yet.'
+      });
+    }
+
     const xVerify = req.headers['x-verify'] || '';
     const responseBase64 = req.body?.response || '';
 
-    const verification = phonepeService.verifyS2SCallback({
+    const verification = gateway.verifyCallback({
       responseBase64,
-      xVerify
+      xVerify,
+      headers: req.headers,
+      body: req.body
     });
 
     if (!verification.isValid) {
@@ -3823,8 +3865,12 @@ const handlePaymentStatus = async (req, res) => {
       return res.redirect(`https://umanarayni.com/checkout/success?txnId=${encodeURIComponent(merchantTransactionId)}&t=${tokenParam}`);
     }
 
-    // Fallback server-to-server status check with PhonePe
-    const statusCheck = await phonepeService.checkPaymentStatus(merchantTransactionId);
+    // Fallback server-to-server status check with PhonePe via gateway adapter
+    const gateway = paymentGateway.getPaymentGateway();
+    if (!gateway.implemented) {
+      return res.redirect(`https://umanarayni.com/checkout/failed?txnId=${encodeURIComponent(merchantTransactionId)}&reason=gateway_v2_pending`);
+    }
+    const statusCheck = await gateway.checkStatus({ merchantTransactionId });
     const isSuccess = Boolean(statusCheck && statusCheck.success);
     const targetPaymentStatus = isSuccess ? 'Paid' : 'Failed';
     const targetOrderStatus = isSuccess ? 'Confirmed' : 'Cancelled';
@@ -4761,7 +4807,13 @@ if (require.main === module) {
   server = app.listen(PORT, async () => {
     console.log(`🌿 Umanarayni Ayurvedic Server running at http://localhost:${PORT}`);
     console.log(`📞 WhatsApp Consultation: +918641033514`);
-    console.log(`💳 PhonePe Gateway: ${phonepeService.isPhonePeEnabled() ? 'ENABLED' : 'DISABLED'} (mode=${(process.env.PHONEPE_ENV || 'UAT').toUpperCase()})`);
+    let gatewayVersion = 'v1';
+    try {
+      gatewayVersion = paymentGateway.getApiVersion();
+    } catch (_err) {
+      gatewayVersion = (process.env.PHONEPE_API_VERSION || 'invalid').toString();
+    }
+    console.log(`💳 PhonePe Gateway: ${paymentGateway.isEnabled() ? 'ENABLED' : 'DISABLED'} (api=${gatewayVersion}, mode=${(process.env.PHONEPE_ENV || 'UAT').toUpperCase()})`);
     
     // Test MySQL connection pool on server boot
     await db.testConnection();
