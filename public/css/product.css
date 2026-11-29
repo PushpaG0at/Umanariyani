@@ -304,6 +304,11 @@
   margin-bottom: 14px;
 }
 
+.amazon-rating-bar.rating-placeholder {
+  visibility: hidden;
+  min-height: 42px;
+}
+
 .star-rating-val {
   color: #0F1111;
   font-weight: 700;
@@ -348,6 +353,7 @@
   border-radius: 8px;
   padding: 14px 18px;
   margin-bottom: 18px;
+  min-height: 118px;
 }
 
 .deal-flag {
@@ -475,6 +481,16 @@
   border-top: 1px solid #E7E7E7;
   padding-top: 18px;
   margin-top: 10px;
+  min-height: 220px;
+}
+
+.bullet-points-list li.skeleton-bullet {
+  list-style: none;
+  margin-left: -20px;
+  height: 18px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #EAF2EC 25%, #F4FAF6 50%, #EAF2EC 75%);
+  background-size: 200% 100%;
 }
 
 .about-item-title {
@@ -1062,11 +1078,46 @@ body.keyboard-open .mobile-sticky-action-bar {
 }
 
 @media (min-width: 768px) {
+  .amazon-breadcrumbs {
+    min-height: 74px;
+    display: flex;
+    align-items: center;
+  }
+  .amazon-breadcrumbs > .container {
+    flex-wrap: nowrap !important;
+  }
+  .amazon-breadcrumbs .breadcrumb-list {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  #breadcrumbProduct {
+    max-width: 300px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
+    vertical-align: bottom;
+  }
+  .product-main-title {
+    min-height: 76px;
+  }
+  .product-sub-title {
+    min-height: 46px;
+  }
   .product-info-col {
-    min-height: 600px;
+    min-height: 720px;
   }
   .gallery-thumbs-col {
     min-height: 280px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1080px) {
+  .product-main-title {
+    min-height: 116px;
+  }
+  .product-info-col {
+    min-height: 860px;
   }
 }
 

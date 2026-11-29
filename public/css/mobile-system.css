@@ -91,6 +91,18 @@ textarea {
   color: var(--gold-deep);
 }
 
+.btn-signin i,
+.btn-icon i,
+.mobile-menu-toggle i {
+  display: inline-block;
+  width: 1.15em;
+  text-align: center;
+}
+
+.top-bar {
+  min-height: 38px;
+}
+
 .btn-signin {
   min-height: 44px;
   display: inline-flex;

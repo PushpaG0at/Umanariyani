@@ -16,9 +16,9 @@
 
   <!-- Core & Product Stylesheets -->
   <link rel="stylesheet" href="/css/style.css?v=3.0">
-  <link rel="stylesheet" href="/css/product.css?v=3.4">
+  <link rel="stylesheet" href="/css/product.css?v=3.5">
   <link rel="stylesheet" href="/css/ai-consultant.css?v=3.0">
-  <link rel="stylesheet" href="/css/mobile-system.css?v=3.4">
+  <link rel="stylesheet" href="/css/mobile-system.css?v=3.5">
   <script src="/js/mobile-nav.js?v=3.3" defer></script>
 </head>
 <body class="product-page-body">
@@ -172,8 +172,8 @@
         <h1 class="product-main-title" id="productTitle">Loading Product...</h1>
         <p class="product-sub-title" id="productSubtitle"></p>
 
-        <!-- Ratings (data-driven only; hidden if no rating records exist) -->
-        <div class="amazon-rating-bar" id="amazonRatingBar" style="display:none;">
+        <!-- Ratings (data-driven only; placeholder reserves layout space to prevent CLS) -->
+        <div class="amazon-rating-bar rating-placeholder" id="amazonRatingBar">
           <span class="star-rating-val" id="starRatingText"></span>
           <span class="stars-container" id="starsContainer"></span>
           <a href="#reviewsTab" class="ratings-count-link" id="ratingsCountLink"></a>
@@ -242,7 +242,10 @@
         <div class="about-item-section">
           <h3 class="about-item-title">About this item</h3>
           <ul class="bullet-points-list" id="aboutItemBullets">
-            <!-- Populated by JS -->
+            <li class="skeleton-bullet" aria-hidden="true"></li>
+            <li class="skeleton-bullet" aria-hidden="true"></li>
+            <li class="skeleton-bullet" aria-hidden="true"></li>
+            <li class="skeleton-bullet" aria-hidden="true"></li>
           </ul>
         </div>
       </div>
@@ -595,7 +598,7 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="/js/product.js?v=3.0"></script>
+  <script src="/js/product.js?v=3.5"></script>
   <script src="/js/ai-consultant.js?v=3.0"></script>
 
 </body>

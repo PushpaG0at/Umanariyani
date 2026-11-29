@@ -127,8 +127,10 @@ function renderProductPage(p) {
   const rScore = Number(p.rating);
   const rCount = Number(p.ratingCount);
   if (ratingBar) {
+    ratingBar.classList.remove('rating-placeholder');
     if (Number.isFinite(rScore) && rScore > 0 && Number.isFinite(rCount) && rCount > 0) {
       ratingBar.style.display = 'flex';
+      ratingBar.style.visibility = 'visible';
       const starsHtml = '★'.repeat(Math.floor(rScore)) + (rScore % 1 !== 0 ? '½' : '');
       document.getElementById('starRatingText').textContent = rScore.toFixed(1);
       document.getElementById('starsContainer').textContent = starsHtml;
