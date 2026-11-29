@@ -297,11 +297,13 @@
 /* Rating Summary */
 .amazon-rating-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
   padding-bottom: 12px;
   border-bottom: 1px solid #E7E7E7;
   margin-bottom: 14px;
+  min-height: 42px;
 }
 
 .amazon-rating-bar.rating-placeholder {

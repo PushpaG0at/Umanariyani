@@ -234,6 +234,8 @@ function renderProductsGrid(products) {
     const ratingVal = Number(product.rating);
     const ratingCountVal = Number(product.ratingCount);
     const hasRating = Number.isFinite(ratingVal) && ratingVal > 0 && Number.isFinite(ratingCountVal) && ratingCountVal > 0;
+    const rawBadge = typeof product.badge === 'string' ? product.badge.trim() : '';
+    const safeBadge = rawBadge && !/bestseller|amazon'?s choice/i.test(rawBadge) ? rawBadge : '';
     const productDetailUrl = `product.html?id=${encodeURIComponent(product.id)}`;
     const whatsappQuery = `Hello Umanarayni! I have a question regarding *${product.name}* (₹${product.price}). Could you please guide me?`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappQuery)}`;
@@ -254,7 +256,7 @@ function renderProductsGrid(products) {
     return `
       <div class="product-card" data-product-id="${escapeHtml(product.id)}" data-product-url="${productDetailUrl}">
         <!-- Badge -->
-        ${product.badge ? `<span class="product-badge-flag">${escapeHtml(product.badge)}</span>` : ''}
+        ${safeBadge ? `<span class="product-badge-flag">${escapeHtml(safeBadge)}</span>` : ''}
 
         <!-- Wishlist Button -->
         <button type="button" class="product-wishlist-btn" title="Add to Wishlist" aria-label="Save ${escapeHtml(product.name)} to Wishlist" data-product-id="${escapeHtml(product.id)}">
@@ -278,12 +280,16 @@ function renderProductsGrid(products) {
           <p class="product-card-subtitle">${escapeHtml(product.subtitle || '')}</p>
 
           ${hasRating ? `
-            <div class="product-rating-row" aria-label="Rated ${ratingVal.toFixed(1)} out of 5 from ${ratingCountVal} ratings">
+            <div class="product-rating-row" aria-label="Rated ${ratingVal.toFixed(1)} out of 5 from ${ratingCountVal} verified review${ratingCountVal === 1 ? '' : 's'}">
               <span class="stars-group">&#9733;</span>
               <span class="rating-score">${ratingVal.toFixed(1)}</span>
               <span class="rating-count">(${ratingCountVal})</span>
             </div>
-          ` : ''}
+          ` : `
+            <div class="product-rating-row product-no-reviews">
+              <span>No reviews yet</span>
+            </div>
+          `}
 
           <!-- Featured Ingredients Chips (desktop) -->
           <div class="featured-herbs-chips">
@@ -825,20 +831,24 @@ function renderSearchDropdown(products, query) {
     return;
   }
 
-  const itemsHtml = products.map(p => `
+  const itemsHtml = products.map(p => {
+    const rVal = Number(p.rating);
+    const rCnt = Number(p.ratingCount);
+    const hasRating = Number.isFinite(rVal) && rVal > 0 && Number.isFinite(rCnt) && rCnt > 0;
+    return `
     <a href="product.html?id=${encodeURIComponent(p.id)}" class="search-dropdown-item">
       <img src="${escapeHtml(p.image)}" class="search-item-thumb" alt="${escapeHtml(p.name)}">
       <div class="search-item-info">
         <span class="search-item-name">${highlightMatch(p.name, query)}</span>
         <div class="search-item-cat">
           <span>🌿 ${escapeHtml(p.category)}</span>
-          <span>&bull;</span>
-          <span>★ ${escapeHtml(p.rating)}</span>
+          ${hasRating ? `<span>&bull;</span><span>★ ${escapeHtml(rVal.toFixed(1))} (${escapeHtml(rCnt)})</span>` : '<span>&bull;</span><span>No reviews yet</span>'}
         </div>
       </div>
       <div class="search-item-price">₹${escapeHtml(p.price)}</div>
     </a>
-  `).join('');
+  `;
+  }).join('');
 
   dropdown.innerHTML = `
     <div class="search-dropdown-header">

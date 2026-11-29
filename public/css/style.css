@@ -1520,6 +1520,12 @@ button {
   color: #007185;
 }
 
+.product-rating-row.product-no-reviews {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
 /* Featured Herb Badges */
 .featured-herbs-chips {
   display: flex;

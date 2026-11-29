@@ -104,15 +104,66 @@ async function loadProductDetails(productId) {
     currentProduct = data.product;
     renderProductPage(currentProduct);
     loadReviews(productId);
+    loadReviewEligibility(productId);
     loadRelatedProducts(currentProduct);
   } catch (err) {
     console.error("Error loading product:", err);
   }
 }
 
+function updateProductJsonLd(p) {
+  if (!p) return;
+  const rScore = Number(p.rating);
+  const rCount = Number(p.ratingCount);
+  const hasRealReviews = Number.isFinite(rScore) && rScore > 0 && Number.isFinite(rCount) && rCount > 0;
+
+  const imgUrl = p.image
+    ? (String(p.image).startsWith('http') ? p.image : new URL(p.image.startsWith('/') ? p.image : `/${p.image}`, window.location.origin).href)
+    : undefined;
+
+  const ld = {
+    '@context': 'https://schema.org/',
+    '@type': 'Product',
+    name: p.name,
+    description: p.shortDescription || p.description || '',
+    sku: p.id,
+    brand: {
+      '@type': 'Brand',
+      name: 'UMANARAYNI'
+    },
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'INR',
+      price: String(p.price),
+      availability: (p.inStock !== false && p.inStock !== 0)
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+      url: window.location.href
+    }
+  };
+  if (imgUrl) ld.image = imgUrl;
+  if (hasRealReviews) {
+    ld.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: Number(rScore.toFixed(2)),
+      reviewCount: rCount
+    };
+  }
+
+  let script = document.getElementById('productJsonLd');
+  if (!script) {
+    script = document.createElement('script');
+    script.id = 'productJsonLd';
+    script.type = 'application/ld+json';
+    document.head.appendChild(script);
+  }
+  script.textContent = JSON.stringify(ld);
+}
+
 function renderProductPage(p) {
-  // Page Title
+  // Page Title & Structured Data (never emit aggregateRating unless real reviews exist)
   document.title = `${p.name} — Umanarayni Ayurveda`;
+  updateProductJsonLd(p);
 
   // Breadcrumbs
   document.getElementById('breadcrumbCategory').textContent = p.category;
@@ -122,30 +173,57 @@ function renderProductPage(p) {
   document.getElementById('productTitle').textContent = p.name;
   document.getElementById('productSubtitle').textContent = p.subtitle || '';
 
-  // Rating Stars (strictly data-driven; hide bar if absent)
+  // Rating Stars (strictly data-driven; hide stars cleanly and show product prompt when 0 reviews)
   const ratingBar = document.getElementById('amazonRatingBar');
+  const starTextEl = document.getElementById('starRatingText');
+  const starsEl = document.getElementById('starsContainer');
+  const countLinkEl = document.getElementById('ratingsCountLink');
+  const badgeEl = document.getElementById('productChoiceBadge');
   const rScore = Number(p.rating);
   const rCount = Number(p.ratingCount);
+  const hasRealReviews = Number.isFinite(rScore) && rScore > 0 && Number.isFinite(rCount) && rCount > 0;
+  const rawBadge = typeof p.badge === 'string' ? p.badge.trim() : '';
+  const safeBadge = rawBadge && !/bestseller|amazon'?s choice/i.test(rawBadge) ? rawBadge : '';
+
   if (ratingBar) {
     ratingBar.classList.remove('rating-placeholder');
-    if (Number.isFinite(rScore) && rScore > 0 && Number.isFinite(rCount) && rCount > 0) {
-      ratingBar.style.display = 'flex';
-      ratingBar.style.visibility = 'visible';
+    ratingBar.style.display = 'flex';
+    ratingBar.style.visibility = 'visible';
+
+    if (hasRealReviews) {
       const starsHtml = '★'.repeat(Math.floor(rScore)) + (rScore % 1 !== 0 ? '½' : '');
-      document.getElementById('starRatingText').textContent = rScore.toFixed(1);
-      document.getElementById('starsContainer').textContent = starsHtml;
-      document.getElementById('ratingsCountLink').textContent = `${rCount} ratings`;
-      const badgeEl = document.getElementById('productChoiceBadge');
-      if (badgeEl) {
-        if (p.badge) {
-          badgeEl.style.display = 'inline-block';
-          badgeEl.textContent = p.badge;
-        } else {
-          badgeEl.style.display = 'none';
-        }
+      if (starTextEl) {
+        starTextEl.style.display = '';
+        starTextEl.textContent = rScore.toFixed(1);
+      }
+      if (starsEl) {
+        starsEl.style.display = '';
+        starsEl.textContent = starsHtml;
+      }
+      if (countLinkEl) {
+        countLinkEl.textContent = `${rCount} verified review${rCount === 1 ? '' : 's'}`;
       }
     } else {
-      ratingBar.style.display = 'none';
+      if (starTextEl) {
+        starTextEl.textContent = '';
+        starTextEl.style.display = 'none';
+      }
+      if (starsEl) {
+        starsEl.textContent = '';
+        starsEl.style.display = 'none';
+      }
+      if (countLinkEl) {
+        countLinkEl.innerHTML = 'No reviews yet &bull; <strong>Be the first to review</strong>';
+      }
+    }
+
+    if (badgeEl) {
+      if (safeBadge) {
+        badgeEl.style.display = 'inline-block';
+        badgeEl.textContent = safeBadge;
+      } else {
+        badgeEl.style.display = 'none';
+      }
     }
   }
 
@@ -590,20 +668,31 @@ function handleBuyNow(product) {
 /* ==========================================================================
    CUSTOMER REVIEWS & RATING SUBMISSION (Data-Driven Only)
    ========================================================================== */
+function openReviewsSectionAndScroll() {
+  const revTabBtn = document.getElementById('reviewsTab');
+  if (revTabBtn) revTabBtn.click();
+  const revAccBtn = document.querySelector('.mobile-accordion-trigger[data-acc-target="tabReviews"]');
+  const revPanel = document.getElementById('tabReviews');
+  if (revPanel) revPanel.classList.add('accordion-open');
+  if (revAccBtn) revAccBtn.setAttribute('aria-expanded', 'true');
+  const formEl = document.getElementById('reviewFormSection') || revPanel;
+  if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function renderDynamicReviewBreakdown(reviews) {
   const box = document.getElementById('ratingOverviewBox');
   if (!box) return;
   if (!Array.isArray(reviews) || reviews.length === 0) {
     box.innerHTML = `
-      <div class="big-rating-number" style="font-size:1.4rem; color:#43594F;">No ratings yet</div>
-      <div style="font-size:0.88rem; color:#43594F; margin-top:6px;">Be the first to share your honest experience below.</div>
+      <div class="big-rating-number" style="font-size:1.35rem; color:#43594F;">No reviews yet</div>
+      <div style="font-size:0.88rem; color:#43594F; margin-top:6px;">Be the first to review this formulation below.</div>
     `;
     return;
   }
   const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
   let sum = 0;
   for (const r of reviews) {
-    const val = Math.max(1, Math.min(5, Math.round(Number(r.rating) || 5)));
+    const val = Math.max(1, Math.min(5, Math.round(Number(r.rating) || 1)));
     counts[val]++;
     sum += val;
   }
@@ -613,7 +702,7 @@ function renderDynamicReviewBreakdown(reviews) {
   box.innerHTML = `
     <div class="big-rating-number">${avg}</div>
     <div style="color:#FFA41C; font-size:1.2rem; margin-bottom:4px;">${fullStars}</div>
-    <div style="font-size:0.85rem; color:#43594F; margin-bottom:16px;">Based on ${total} customer review${total === 1 ? '' : 's'}</div>
+    <div style="font-size:0.85rem; color:#43594F; margin-bottom:16px;">Based on ${total} verified review${total === 1 ? '' : 's'}</div>
     ${[5, 4, 3, 2, 1].map(star => {
       const pct = Math.round((counts[star] / total) * 100);
       return `
@@ -625,6 +714,52 @@ function renderDynamicReviewBreakdown(reviews) {
       `;
     }).join('')}
   `;
+}
+
+async function loadReviewEligibility(productId) {
+  const statusEl = document.getElementById('reviewEligibilityStatus');
+  const formEl = document.getElementById('newReviewForm');
+  const orderWrap = document.getElementById('reviewOrderSelectWrap');
+  const orderSel = document.getElementById('reviewOrderSelect');
+  const authorEl = document.getElementById('reviewAuthor');
+  if (!statusEl || !formEl) return;
+
+  try {
+    const res = await fetch(`/api/reviews/${encodeURIComponent(productId)}/eligibility`, {
+      credentials: 'include'
+    });
+    const data = await res.json();
+
+    if (!data || !data.authenticated) {
+      formEl.style.display = 'none';
+      statusEl.innerHTML = `Only customers with a paid or delivered order for this product can leave a review. <a href="signin.html" style="color:var(--green-primary); font-weight:700; text-decoration:underline;">Sign in to your account</a> to check eligibility.`;
+      return;
+    }
+
+    if (data.eligible && Array.isArray(data.eligibleOrders) && data.eligibleOrders.length > 0) {
+      statusEl.textContent = `Eligible verified purchase${data.eligibleOrders.length > 1 ? 's' : ''} found (${data.eligibleOrders.length} order item remaining to review). Submitted reviews are published after moderation approval.`;
+      if (orderWrap && orderSel) {
+        orderSel.innerHTML = data.eligibleOrders.map((o) => {
+          const dt = o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+          return `<option value="${escapeHtml(o.orderId)}">Order #${escapeHtml(o.orderId)}${dt ? ` (${escapeHtml(dt)})` : ''} — ${escapeHtml(o.paymentStatus || o.orderStatus)}</option>`;
+        }).join('');
+        orderWrap.style.display = 'block';
+      }
+      if (authorEl && data.userName && !authorEl.value) {
+        authorEl.value = data.userName;
+      }
+      formEl.style.display = 'block';
+    } else if (Number(data.alreadyReviewedCount) > 0) {
+      formEl.style.display = 'none';
+      statusEl.textContent = 'Thank you! You have already submitted a review for each paid/delivered order of this formulation.';
+    } else {
+      formEl.style.display = 'none';
+      statusEl.textContent = 'Reviews are limited to verified customers with a paid or delivered order for this product.';
+    }
+  } catch (err) {
+    formEl.style.display = 'none';
+    statusEl.textContent = 'Reviews are limited to verified purchasers of this formulation.';
+  }
 }
 
 async function loadReviews(productId) {
@@ -643,10 +778,10 @@ async function loadReviews(productId) {
           <div class="review-author-line">
             <div class="review-avatar-circ">${escapeHtml(r.author ? r.author.charAt(0) : 'U')}</div>
             <span class="review-author-name">${escapeHtml(r.author)}</span>
-            ${r.verifiedPurchase ? '<span class="review-badge-verified">✓ Verified Purchase</span>' : ''}
+            ${r.verifiedPurchase ? '<span class="review-badge-verified">✓ Verified purchase</span>' : ''}
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
-            <span style="color:#FFA41C; font-size:0.9rem;">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5)))}</span>
+            <span style="color:#FFA41C; font-size:0.9rem;">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 1)))}</span>
             <span class="review-title-bold">${escapeHtml(r.title)}</span>
           </div>
           <div style="font-size:0.75rem; color:#565959; margin-bottom:6px;">Reviewed in ${escapeHtml(r.location || 'India')} on ${escapeHtml(r.date)}</div>
@@ -662,35 +797,59 @@ async function loadReviews(productId) {
 }
 
 function setupReviewForm(productId) {
+  const countLink = document.getElementById('ratingsCountLink');
+  if (countLink) {
+    countLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      openReviewsSectionAndScroll();
+    });
+  }
+
   const form = document.getElementById('newReviewForm');
   if (!form) return;
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const msgEl = document.getElementById('reviewSubmitMsg');
     const author = document.getElementById('reviewAuthor').value.trim();
     const rating = document.getElementById('reviewRating').value;
     const title = document.getElementById('reviewTitle').value.trim();
     const body = document.getElementById('reviewBody').value.trim();
+    const orderId = document.getElementById('reviewOrderSelect')?.value || '';
 
-    if (!author || !body) {
-      alert("Please enter your name and review thoughts.");
+    const showMsg = (txt, ok) => {
+      if (!msgEl) return;
+      msgEl.style.display = 'block';
+      msgEl.style.background = ok ? '#DCFCE7' : '#FEE2E2';
+      msgEl.style.color = ok ? '#14532D' : '#991B1B';
+      msgEl.textContent = txt;
+    };
+
+    if (!author || !rating || body.length < 10) {
+      showMsg('Please select a star rating (1–5) and write at least 10 characters.', false);
       return;
     }
 
     try {
-      const res = await fetch(`/api/reviews/${productId}`, {
+      const res = await fetch(`/api/reviews/${encodeURIComponent(productId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ author, rating, title, body })
+        credentials: 'include',
+        body: JSON.stringify({ author, rating: Number(rating), title, body, orderId: orderId || undefined })
       });
       const data = await res.json();
-      if (data.success) {
-        showToast("Review submitted successfully! Dhanyavaad 🌿");
+      if (res.ok && data.success) {
+        showMsg(data.message || 'Review submitted and awaiting moderation approval.', true);
+        showToast('Verified review submitted for moderation approval 🌿');
         form.reset();
+        loadReviewEligibility(productId);
         loadReviews(productId);
+      } else {
+        showMsg(data.message || 'Could not submit review.', false);
       }
     } catch (err) {
       console.error("Error submitting review:", err);
+      showMsg('Network error submitting review. Please try again.', false);
     }
   });
 }
@@ -953,20 +1112,24 @@ function renderSearchDropdown(products, query) {
     return;
   }
 
-  const itemsHtml = products.map(p => `
+  const itemsHtml = products.map(p => {
+    const rVal = Number(p.rating);
+    const rCnt = Number(p.ratingCount);
+    const hasRating = Number.isFinite(rVal) && rVal > 0 && Number.isFinite(rCnt) && rCnt > 0;
+    return `
     <a href="product.html?id=${encodeURIComponent(p.id)}" class="search-dropdown-item">
       <img src="${escapeHtml(p.image)}" class="search-item-thumb" alt="${escapeHtml(p.name)}">
       <div class="search-item-info">
         <span class="search-item-name">${highlightMatch(p.name, query)}</span>
         <div class="search-item-cat">
           <span>🌿 ${escapeHtml(p.category)}</span>
-          <span>&bull;</span>
-          <span>★ ${escapeHtml(p.rating)}</span>
+          ${hasRating ? `<span>&bull;</span><span>★ ${escapeHtml(rVal.toFixed(1))} (${escapeHtml(rCnt)})</span>` : '<span>&bull;</span><span>No reviews yet</span>'}
         </div>
       </div>
       <div class="search-item-price">₹${escapeHtml(p.price)}</div>
     </a>
-  `).join('');
+  `;
+  }).join('');
 
   dropdown.innerHTML = `
     <div class="search-dropdown-header">
