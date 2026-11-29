@@ -184,6 +184,7 @@ async function renderLoginTurnstile() {
 
     turnstileWidgetIds['login'] = window.turnstile.render('#loginTurnstile', {
       sitekey: siteKey,
+      size: window.innerWidth < 360 ? 'compact' : 'normal',
       theme: 'light',
       callback: (token) => {
         currentTurnstileTokens['login'] = token;
@@ -220,6 +221,7 @@ async function renderRegisterTurnstile() {
 
     turnstileWidgetIds['register'] = window.turnstile.render('#registerTurnstile', {
       sitekey: siteKey,
+      size: window.innerWidth < 360 ? 'compact' : 'normal',
       theme: 'light',
       callback: (token) => {
         currentTurnstileTokens['register'] = token;
@@ -256,6 +258,7 @@ async function renderOtpTurnstile() {
 
     turnstileWidgetIds['otp'] = window.turnstile.render('#otpTurnstile', {
       sitekey: siteKey,
+      size: window.innerWidth < 360 ? 'compact' : 'normal',
       theme: 'light',
       callback: (token) => {
         currentTurnstileTokens['otp'] = token;
@@ -320,6 +323,7 @@ async function renderForgotTurnstile() {
 
     turnstileWidgetIds['forgot'] = window.turnstile.render('#forgotTurnstile', {
       sitekey: siteKey,
+      size: window.innerWidth < 360 ? 'compact' : 'normal',
       theme: 'light',
       callback: (token) => {
         currentTurnstileTokens['forgot'] = token;
@@ -409,10 +413,12 @@ if (document.readyState === 'loading') {
 function initFloatingLeaves() {
   const container = document.getElementById('leavesContainer');
   if (!container) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const leafIcons = ['🌿', '🍃', '🌸', '✨', '🌺', '🌱', '🌾'];
+  const leafCount = window.innerWidth < 768 ? 6 : 14;
 
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < leafCount; i++) {
     const leaf = document.createElement('div');
     leaf.className = 'floating-leaf';
     leaf.textContent = leafIcons[Math.floor(Math.random() * leafIcons.length)];
@@ -1185,6 +1191,24 @@ function initForgotPasswordFlow() {
           icon.classList.remove('fa-eye-slash');
           icon.classList.add('fa-eye');
         }
+      }
+    });
+  });
+
+  // Numeric OTP Input Sanitization & One-Tap SMS/Email Code Paste Support
+  ['otpInput', 'forgotOtpInput'].forEach(otpId => {
+    const inp = document.getElementById(otpId);
+    if (!inp) return;
+    inp.addEventListener('input', () => {
+      const clean = inp.value.replace(/\D/g, '').slice(0, 6);
+      if (inp.value !== clean) inp.value = clean;
+    });
+    inp.addEventListener('paste', (e) => {
+      const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      const digits = pasted.replace(/\D/g, '').slice(0, 6);
+      if (digits) {
+        e.preventDefault();
+        inp.value = digits;
       }
     });
   });
