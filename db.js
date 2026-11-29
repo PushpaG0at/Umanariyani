@@ -361,6 +361,7 @@ async function testConnection() {
     await ensureAdminAuditLogTable();
     await ensureAddressTable();
     await ensurePasswordResetsTable();
+    await ensureProductRatingAndReviewSchema();
     return true;
   } catch (error) {
     const detail = error.code ? `${error.code}${error.message ? `: ${error.message}` : ''}` : error.message || 'Connection error';
@@ -946,6 +947,82 @@ async function cleanupExpiredPasswordResets() {
   }
 }
 
+/**
+ * Ensures products rating defaults to 0.00 (no artificial 5.0) and reviews table
+ * has verified-purchase order linkage, moderation status, and audit columns.
+ */
+async function ensureProductRatingAndReviewSchema() {
+  try {
+    const [prodCols] = await pool.query('DESCRIBE products');
+    const ratingCol = prodCols.find(c => c.Field === 'rating');
+    if (ratingCol && String(ratingCol.Default) !== '0.00') {
+      await pool.query('ALTER TABLE products MODIFY COLUMN rating DECIMAL(3, 2) DEFAULT 0.00');
+      console.log(' [DB] Updated products.rating default to 0.00.');
+    }
+
+    const [revCols] = await pool.query('DESCRIBE reviews');
+    const revColNames = revCols.map(c => c.Field);
+    if (!revColNames.includes('userId')) {
+      await pool.query('ALTER TABLE reviews ADD COLUMN userId VARCHAR(64) NULL AFTER productId');
+      console.log(' [DB] Added userId column to reviews table.');
+    }
+    if (!revColNames.includes('orderId')) {
+      await pool.query('ALTER TABLE reviews ADD COLUMN orderId VARCHAR(64) NULL AFTER userId');
+      console.log(' [DB] Added orderId column to reviews table.');
+    }
+    if (!revColNames.includes('status')) {
+      await pool.query("ALTER TABLE reviews ADD COLUMN status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending' AFTER helpfulCount");
+      console.log(' [DB] Added moderation status column to reviews table.');
+    }
+    if (!revColNames.includes('moderatedBy')) {
+      await pool.query('ALTER TABLE reviews ADD COLUMN moderatedBy VARCHAR(160) NULL AFTER status');
+    }
+    if (!revColNames.includes('moderatedAt')) {
+      await pool.query('ALTER TABLE reviews ADD COLUMN moderatedAt DATETIME NULL AFTER moderatedBy');
+    }
+    if (!revColNames.includes('moderationNote')) {
+      await pool.query('ALTER TABLE reviews ADD COLUMN moderationNote VARCHAR(500) NULL AFTER moderatedAt');
+    }
+    const verCol = revCols.find(c => c.Field === 'verifiedPurchase');
+    if (verCol && String(verCol.Default) === '1') {
+      await pool.query('ALTER TABLE reviews MODIFY COLUMN verifiedPurchase BOOLEAN DEFAULT FALSE');
+    }
+
+    const [revIndexes] = await pool.query('SHOW INDEX FROM reviews');
+    const revIdxNames = new Set(revIndexes.map(i => i.Key_name));
+    if (!revIdxNames.has('idx_review_status')) {
+      await pool.query('ALTER TABLE reviews ADD INDEX idx_review_status (status)');
+    }
+    if (!revIdxNames.has('idx_review_user')) {
+      await pool.query('ALTER TABLE reviews ADD INDEX idx_review_user (userId)');
+    }
+    if (!revIdxNames.has('uniq_review_order_product')) {
+      await pool.query('ALTER TABLE reviews ADD UNIQUE KEY uniq_review_order_product (orderId, productId)');
+    }
+  } catch (err) {
+    console.warn('⚠️  [DB] Could not verify/alter products/reviews schema:', err.message);
+  }
+}
+
+/**
+ * Recomputes products.rating and products.ratingCount strictly from approved reviews.
+ * Resets both to 0 when no approved reviews exist.
+ */
+async function recalculateProductRating(productId, executor = pool) {
+  if (!productId) return { rating: 0, ratingCount: 0 };
+  const [rows] = await executor.query(
+    "SELECT COUNT(*) AS countReviews, COALESCE(ROUND(AVG(rating), 2), 0) AS avgRating FROM reviews WHERE productId = ? AND status = 'approved'",
+    [productId]
+  );
+  const count = Number(rows[0]?.countReviews || 0);
+  const avg = count > 0 ? Number(Number(rows[0].avgRating).toFixed(2)) : 0;
+  await executor.query(
+    'UPDATE products SET rating = ?, ratingCount = ? WHERE id = ?',
+    [avg, count, productId]
+  );
+  return { rating: avg, ratingCount: count };
+}
+
 module.exports = {
   pool,
   db: pool,
@@ -959,6 +1036,8 @@ module.exports = {
   ensureAdminAuditLogTable,
   ensureAddressTable,
   ensurePasswordResetsTable,
+  ensureProductRatingAndReviewSchema,
+  recalculateProductRating,
   recordAdminAuditLog,
   findUserByIdentifier,
   findOrderByTransactionId,

@@ -82,7 +82,7 @@ async function migrateSchema() {
         price DECIMAL(10, 2) NOT NULL,
         mrp DECIMAL(10, 2),
         discountPercent INT DEFAULT 0,
-        rating DECIMAL(3, 2) DEFAULT 5.0,
+        rating DECIMAL(3, 2) DEFAULT 0.00,
         ratingCount INT DEFAULT 0,
         badge VARCHAR(50),
         volume VARCHAR(100),
@@ -112,16 +112,25 @@ async function migrateSchema() {
       CREATE TABLE IF NOT EXISTS reviews (
         id VARCHAR(64) PRIMARY KEY,
         productId VARCHAR(100) NOT NULL,
+        userId VARCHAR(64) NULL,
+        orderId VARCHAR(64) NULL,
         author VARCHAR(120) NOT NULL,
         location VARCHAR(120),
         rating INT NOT NULL,
         date VARCHAR(60),
         title VARCHAR(255),
         body TEXT NOT NULL,
-        verifiedPurchase BOOLEAN DEFAULT TRUE,
+        verifiedPurchase BOOLEAN DEFAULT FALSE,
         helpfulCount INT DEFAULT 0,
+        status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+        moderatedBy VARCHAR(160) NULL,
+        moderatedAt DATETIME NULL,
+        moderationNote VARCHAR(500) NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_review_product (productId)
+        INDEX idx_review_product (productId),
+        INDEX idx_review_status (status),
+        INDEX idx_review_user (userId),
+        UNIQUE KEY uniq_review_order_product (orderId, productId)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
       -- ORDERS TABLE
@@ -153,7 +162,7 @@ async function migrateSchema() {
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-      INSERT IGNORE INTO site_stats (stat_key, stat_value) VALUES ('total_visitors', 1240);
+      INSERT IGNORE INTO site_stats (stat_key, stat_value) VALUES ('total_visitors', 0);
 
       -- PASSWORD RESETS TABLE
       CREATE TABLE IF NOT EXISTS password_resets (
@@ -278,6 +287,53 @@ async function migrateSchema() {
     if (!orderColNames.includes('refundStatus')) {
       await connection.query('ALTER TABLE orders ADD COLUMN refundStatus VARCHAR(50) NULL');
       console.log('   ✅ Added refundStatus column to orders table.');
+    }
+
+    // Products default rating -> 0.00 (no artificial 5.0 default)
+    const [prodCols] = await connection.query('DESCRIBE products');
+    const ratingCol = prodCols.find(c => c.Field === 'rating');
+    if (ratingCol && String(ratingCol.Default) !== '0.00') {
+      await connection.query('ALTER TABLE products MODIFY COLUMN rating DECIMAL(3, 2) DEFAULT 0.00');
+      console.log('   ✅ Updated products.rating default to 0.00.');
+    }
+
+    // Reviews moderation & verified-purchase linkage columns
+    const [revCols] = await connection.query('DESCRIBE reviews');
+    const revColNames = revCols.map(c => c.Field);
+    if (!revColNames.includes('userId')) {
+      await connection.query('ALTER TABLE reviews ADD COLUMN userId VARCHAR(64) NULL AFTER productId');
+      console.log('   ✅ Added userId column to reviews table.');
+    }
+    if (!revColNames.includes('orderId')) {
+      await connection.query('ALTER TABLE reviews ADD COLUMN orderId VARCHAR(64) NULL AFTER userId');
+      console.log('   ✅ Added orderId column to reviews table.');
+    }
+    if (!revColNames.includes('status')) {
+      await connection.query("ALTER TABLE reviews ADD COLUMN status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending' AFTER helpfulCount");
+      console.log('   ✅ Added status column to reviews table.');
+    }
+    if (!revColNames.includes('moderatedBy')) {
+      await connection.query('ALTER TABLE reviews ADD COLUMN moderatedBy VARCHAR(160) NULL AFTER status');
+      console.log('   ✅ Added moderatedBy column to reviews table.');
+    }
+    if (!revColNames.includes('moderatedAt')) {
+      await connection.query('ALTER TABLE reviews ADD COLUMN moderatedAt DATETIME NULL AFTER moderatedBy');
+      console.log('   ✅ Added moderatedAt column to reviews table.');
+    }
+    if (!revColNames.includes('moderationNote')) {
+      await connection.query('ALTER TABLE reviews ADD COLUMN moderationNote VARCHAR(500) NULL AFTER moderatedAt');
+      console.log('   ✅ Added moderationNote column to reviews table.');
+    }
+    const [revIndexes] = await connection.query('SHOW INDEX FROM reviews');
+    const revIdxNames = new Set(revIndexes.map(i => i.Key_name));
+    if (!revIdxNames.has('idx_review_status')) {
+      await connection.query('ALTER TABLE reviews ADD INDEX idx_review_status (status)');
+    }
+    if (!revIdxNames.has('idx_review_user')) {
+      await connection.query('ALTER TABLE reviews ADD INDEX idx_review_user (userId)');
+    }
+    if (!revIdxNames.has('uniq_review_order_product')) {
+      await connection.query('ALTER TABLE reviews ADD UNIQUE KEY uniq_review_order_product (orderId, productId)');
     }
 
     console.log('\n🎉 [Schema Migration] SUCCESS: All tables and columns are up to date.');
