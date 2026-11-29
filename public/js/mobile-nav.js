@@ -188,6 +188,13 @@
         closeDrawer();
         return;
       }
+      const anchor = e.target.closest('.policy-toc-links a[href^="#"]');
+      if (anchor) {
+        const targetEl = document.querySelector(anchor.getAttribute('href'));
+        if (targetEl && targetEl.tagName === 'DETAILS') {
+          targetEl.open = true;
+        }
+      }
       if (e.target.closest('#mobileNavDrawer a')) {
         const link = e.target.closest('#mobileNavDrawer a');
         closeDrawer();
