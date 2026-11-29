@@ -13,6 +13,7 @@ let catalogProductsCache = [];
 let reconcileOrdersCache = {};
 let currentEditingGallery = [];
 let isSettingUpTotp = false;
+let currentReviewFilter = 'pending';
 
 // Strict HTML escaping utility for XSS defense
 function escapeHtml(str) {
@@ -583,6 +584,17 @@ function initAdmin() {
       case 'reconcile-reject':
         if (id) reconcileUtrOrder(id, 'reject');
         break;
+      case 'filter-reviews': {
+        const nextStatus = target.getAttribute('data-status') || 'pending';
+        loadReviewsModeration(nextStatus);
+        break;
+      }
+      case 'review-approve':
+        if (id) moderateReview(id, 'approve');
+        break;
+      case 'review-reject':
+        if (id) moderateReview(id, 'reject');
+        break;
     }
   });
 
@@ -637,6 +649,8 @@ function initAdmin() {
 
           loadCatalogProducts();
           loadPendingUtrOrders();
+          loadReviewsModeration();
+          loadReviewAuditLogs();
         } else {
           showAdminLoginAlert(data.message || 'Authentication failed. Please verify credentials.');
         }
@@ -856,8 +870,150 @@ function initAdmin() {
     if (authorized) {
       loadCatalogProducts();
       loadPendingUtrOrders();
+      loadReviewsModeration();
+      loadReviewAuditLogs();
     }
   })();
+}
+
+/**
+ * 5. Review Moderation & Audit Log Controllers (Approve / Reject ONLY; no manual rating edits)
+ */
+async function loadReviewsModeration(statusFilter = currentReviewFilter) {
+  currentReviewFilter = statusFilter || 'pending';
+  const tbody = document.getElementById('reviewModerationTableBody');
+  const badge = document.getElementById('reviewModerationCountBadge');
+  if (!tbody) return;
+
+  document.querySelectorAll('[data-action="filter-reviews"]').forEach((btn) => {
+    const active = btn.getAttribute('data-status') === currentReviewFilter;
+    btn.style.background = active ? '#1B4332' : '';
+    btn.style.color = active ? '#FFFFFF' : '';
+  });
+
+  try {
+    const res = await fetch(`/api/admin/reviews?status=${encodeURIComponent(currentReviewFilter)}`, {
+      credentials: 'include'
+    });
+    const data = await res.json();
+    const reviews = data.reviews || [];
+    const counts = data.counts || { pending: 0, approved: 0, rejected: 0 };
+
+    if (badge) {
+      badge.textContent = `${counts.pending || 0} Pending | ${counts.approved || 0} Approved`;
+    }
+
+    if (reviews.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">No ${escapeHtml(currentReviewFilter === 'all' ? '' : currentReviewFilter + ' ')}customer reviews found.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = reviews.map((r) => {
+      const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 1)));
+      const statusColors = {
+        pending: 'background:#FEF3C7; color:#92400E;',
+        approved: 'background:#DCFCE7; color:#15803D;',
+        rejected: 'background:#FEE2E2; color:#991B1B;'
+      };
+      const pillStyle = statusColors[r.status] || statusColors.pending;
+      const canApprove = r.verifiedPurchase && r.orderId && r.status !== 'approved';
+      const canReject = r.status !== 'rejected';
+
+      return `
+        <tr id="review-row-${escapeHtml(r.id)}">
+          <td>
+            <div style="font-weight:700; color:#1B4332; font-size:0.88rem;">${escapeHtml(r.productName || r.productId)}</div>
+            <div style="font-size:0.75rem; color:#6B7280;"><code>${escapeHtml(r.productId)}</code></div>
+          </td>
+          <td>
+            <div style="font-weight:600; color:#111827;">${escapeHtml(r.author)}</div>
+            <div style="font-size:0.78rem; color:#4B5563;">${r.orderId ? `Order #${escapeHtml(r.orderId)}` : '<span style="color:#B91C1C;">Unlinked / Legacy Seed</span>'}</div>
+            ${r.verifiedPurchase && r.orderId ? '<span style="font-size:0.72rem; color:#15803D; font-weight:700;">✓ Verified purchase</span>' : ''}
+          </td>
+          <td>
+            <div style="color:#B45309; font-size:0.9rem; font-weight:700;">${stars} (${escapeHtml(String(r.rating))}/5)</div>
+            <div style="font-weight:600; font-size:0.85rem; margin:2px 0;">${escapeHtml(r.title)}</div>
+            <div style="font-size:0.82rem; color:#374151; line-height:1.4;">${escapeHtml(r.body)}</div>
+          </td>
+          <td>
+            <span style="display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; ${pillStyle}">${escapeHtml((r.status || 'pending').toUpperCase())}</span>
+            ${r.moderationNote ? `<div style="font-size:0.74rem; color:#6B7280; margin-top:4px;">Note: ${escapeHtml(r.moderationNote)}</div>` : ''}
+          </td>
+          <td style="text-align:right; white-space:nowrap;">
+            <div class="admin-row-actions">
+              ${canApprove ? `<button type="button" class="btn-approve-utr" data-action="review-approve" data-id="${escapeHtml(r.id)}"><i class="fa-solid fa-check"></i> Approve</button>` : ''}
+              ${canReject ? `<button type="button" class="btn-reject-utr" data-action="review-reject" data-id="${escapeHtml(r.id)}"><i class="fa-solid fa-xmark"></i> Reject</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:24px; color:#DC2626;">Error loading customer reviews.</td></tr>`;
+  }
+}
+
+async function moderateReview(reviewId, action) {
+  let note = '';
+  if (action === 'reject') {
+    note = prompt('Optional reason for rejecting this review:') || '';
+  } else if (!confirm(`Approve verified review ${reviewId} and publish its rating?`)) {
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/admin/reviews/${encodeURIComponent(reviewId)}/moderate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ action, note: note.trim() || undefined })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      showAlert(`Review ${reviewId} marked as ${action === 'approve' ? 'approved' : 'rejected'} cleanly.`, true);
+      loadReviewsModeration(currentReviewFilter);
+      loadReviewAuditLogs();
+      loadCatalogProducts();
+    } else {
+      showAlert(data.message || 'Moderation update failed', false);
+    }
+  } catch (err) {
+    showAlert('Network error updating review moderation status.', false);
+  }
+}
+
+async function loadReviewAuditLogs() {
+  const tbody = document.getElementById('reviewAuditLogBody');
+  if (!tbody) return;
+  try {
+    const res = await fetch('/api/admin/audit-logs?resourceType=review', { credentials: 'include' });
+    const data = await res.json();
+    const logs = data.logs || [];
+    if (logs.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:16px; color:#6B7280;">No review moderation audit entries yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = logs.slice(0, 25).map((log) => {
+      const ts = log.created_at ? new Date(log.created_at).toLocaleString('en-IN') : '';
+      const d = log.details || {};
+      const summary = [
+        d.productId ? `Product: ${d.productId}` : '',
+        d.newStatus ? `Status: ${d.newStatus}` : '',
+        d.note ? `Note: ${d.note}` : ''
+      ].filter(Boolean).join(' • ');
+      return `
+        <tr>
+          <td style="font-size:0.78rem; color:#4B5563;">${escapeHtml(ts)}</td>
+          <td style="font-size:0.8rem;">${escapeHtml(log.admin_email)}</td>
+          <td><code style="font-size:0.78rem;">${escapeHtml(log.action)}</code></td>
+          <td><code style="font-size:0.78rem;">${escapeHtml(log.resource_id || '')}</code></td>
+          <td style="font-size:0.78rem; color:#374151;">${escapeHtml(summary)}</td>
+        </tr>
+      `;
+    }).join('');
+  } catch (_) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:16px; color:#DC2626;">Could not load audit log.</td></tr>`;
+  }
 }
 
 // Window function exposures for backward compatibility and testing
@@ -876,6 +1032,9 @@ window.openShippingLabelModal = openShippingLabelModal;
 window.closeShippingLabelModal = closeShippingLabelModal;
 window.reconcileUtrOrder = reconcileUtrOrder;
 window.removeExistingMedia = removeExistingMedia;
+window.loadReviewsModeration = loadReviewsModeration;
+window.loadReviewAuditLogs = loadReviewAuditLogs;
+window.moderateReview = moderateReview;
 
 // Resilient initialization: handles already-loaded DOM states safely
 if (document.readyState === 'loading') {

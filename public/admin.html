@@ -889,6 +889,67 @@
         </div>
       </section>
 
+      <!-- SECTION: Verified Customer Review Moderation & Audit Log -->
+      <section class="admin-card" id="reviewModerationSection">
+        <div class="card-header-row">
+          <div>
+            <h3><i class="fa-solid fa-comments"></i> Customer Review Moderation</h3>
+            <span style="font-size:0.85rem; color:var(--text-muted);">Approve or reject verified customer reviews. Ratings and counts are strictly auto-calculated from approved verified purchases and cannot be manually edited.</span>
+          </div>
+          <span class="count-badge" id="reviewModerationCountBadge" style="background:#E0F2FE; color:#0369A1; border:1px solid #BAE6FD;">Loading...</span>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;" id="reviewStatusFilters">
+          <button type="button" class="btn-edit-prod" data-action="filter-reviews" data-status="pending">Pending</button>
+          <button type="button" class="btn-edit-prod" data-action="filter-reviews" data-status="approved">Approved</button>
+          <button type="button" class="btn-edit-prod" data-action="filter-reviews" data-status="rejected">Rejected</button>
+          <button type="button" class="btn-edit-prod" data-action="filter-reviews" data-status="all">All</button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="products-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Customer &amp; Order</th>
+                <th>Rating &amp; Review</th>
+                <th>Status</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="reviewModerationTableBody">
+              <tr>
+                <td colspan="5" style="text-align: center; padding: 24px; color: var(--text-muted);">
+                  <i class="fa-solid fa-spinner fa-spin"></i> Loading customer reviews...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:22px; padding-top:16px; border-top:1px solid #E5E7EB;">
+          <h4 style="margin:0 0 10px; font-size:0.98rem; color:#1B4332;"><i class="fa-solid fa-clipboard-list"></i> Review Moderation Audit Log</h4>
+          <div class="table-responsive">
+            <table class="products-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Admin</th>
+                  <th>Action</th>
+                  <th>Review ID</th>
+                  <th>Audit Details</th>
+                </tr>
+              </thead>
+              <tbody id="reviewAuditLogBody">
+                <tr>
+                  <td colspan="5" style="text-align:center; padding:16px; color:var(--text-muted);">Loading audit log...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- SECTION 2: Add New Formulation Form -->
       <section class="admin-card">
         <div class="card-header-row">
@@ -1255,6 +1316,6 @@
   </div>
 
   <!-- Admin Controller Script (CSP Compliant) -->
-  <script src="/js/admin.js?v=3.0"></script>
+  <script src="/js/admin.js?v=3.1"></script>
 </body>
 </html>
