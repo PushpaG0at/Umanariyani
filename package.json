@@ -17,6 +17,7 @@
     "check:env": "node scripts/check-env.js",
     "sync:db-products": "node scripts/harmonize-db-products.js",
     "sync:compliant-products": "node scripts/sync-compliant-products.js",
+    "generate:upload-webp": "node scripts/generate-upload-webp.js",
     "migrate": "node scripts/migrate-schema.js",
     "seed": "node scripts/seed-initial-data.js",
     "lint": "node scripts/audit-final-csp.js",

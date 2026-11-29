@@ -37,6 +37,7 @@ const {
   checkAndIncrementDailySms
 } = require('./services/otpSecurityService');
 const { SECURE_UPLOAD_DIR, validateAllUploadedFiles } = require('./services/uploadValidator');
+const { generateWebpForUploadedFiles } = require('./services/webpGenerator');
 const {
   INDIAN_STATES_AND_UTS,
   normalizeIndianPhone,
@@ -1734,6 +1735,7 @@ const handleCreateProduct = async (req, res) => {
       if (!valResult.valid) {
         return res.status(400).json({ success: false, message: valResult.reason });
       }
+      await generateWebpForUploadedFiles(req.files);
       const mediaPaths = req.files.map(f => `/uploads/${f.filename}`);
       finalImage = mediaPaths[0];
       finalGallery = mediaPaths;
@@ -1935,6 +1937,7 @@ const handleUpdateProduct = async (req, res) => {
       if (!valResult.valid) {
         return res.status(400).json({ success: false, message: valResult.reason });
       }
+      await generateWebpForUploadedFiles(req.files);
       const newUploads = req.files.map(f => `/uploads/${f.filename}`);
       if (action === 'replace') {
         finalImage = newUploads[0];

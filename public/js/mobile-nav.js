@@ -41,12 +41,13 @@
       const sizes = attrs.sizes || '(max-width: 480px) 46vw, (max-width: 960px) 32vw, 320px';
       const idAttr = attrs.id ? ` id="${escapeAttr(attrs.id)}"` : '';
 
-      const m = normalized.match(/^\/images\/([a-z0-9_-]+)\.(jpe?g|png)$/i);
-      const isQr = m && /qr/i.test(m[1]);
+      const cleanUrl = normalized.split('?')[0].split('#')[0];
+      const m = cleanUrl.match(/^(\/(?:images|uploads)\/.+?)\.(jpe?g|png)$/i);
+      const base = m ? m[1] : '';
+      const isQr = Boolean(m && (/qr/i.test(base) || /-(400w|800w)$/i.test(base)));
       if (m && !isQr) {
-        const base = m[1];
-        const srcset = `/images/${base}-400w.webp 400w, /images/${base}-800w.webp 800w`;
-        return `<picture><source type="image/webp" srcset="${srcset}" sizes="${escapeAttr(sizes)}"><img${idAttr} src="${escapeAttr(normalized)}" alt="${escapeAttr(alt)}"${cls}${width}${height}${loading}${fetchPrio}${decoding}></picture>`;
+        const srcset = `${base}-400w.webp 400w, ${base}-800w.webp 800w`;
+        return `<picture data-webp-fallback="1"><source type="image/webp" srcset="${escapeAttr(srcset)}" sizes="${escapeAttr(sizes)}"><img${idAttr} src="${escapeAttr(normalized)}" alt="${escapeAttr(alt)}"${cls}${width}${height}${loading}${fetchPrio}${decoding}></picture>`;
       }
       return `<img${idAttr} src="${escapeAttr(normalized)}" alt="${escapeAttr(alt)}"${cls}${width}${height}${loading}${fetchPrio}${decoding}>`;
     }
@@ -222,6 +223,19 @@
     const drawerBadge = document.getElementById('mobileDrawerCartCount');
     if (drawerBadge) drawerBadge.textContent = String(count);
   }
+
+  document.addEventListener('error', (event) => {
+    const img = event.target;
+    if (!img || img.tagName !== 'IMG' || img.dataset.webpFallbackApplied === '1') return;
+    const picture = img.closest('picture[data-webp-fallback]');
+    if (!picture) return;
+    const sources = picture.querySelectorAll('source[type="image/webp"]');
+    if (sources.length === 0) return;
+    img.dataset.webpFallbackApplied = '1';
+    sources.forEach((s) => s.remove());
+    const fallbackSrc = img.getAttribute('src');
+    if (fallbackSrc) img.src = fallbackSrc;
+  }, true);
 
   function initMobileNav() {
     buildMobileDrawer();
