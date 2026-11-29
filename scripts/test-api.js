@@ -236,13 +236,21 @@ async function runTests() {
     }
   });
 
-  // 5. Auth Two-Step OTP Verification Flow
+  // 5. Auth Two-Step OTP Verification Flow (self-provisioned ephemeral test customer; does not depend on seed users)
   let authCookie = '';
+  const ephemeralCustomerEmail = `api_customer_${Date.now()}@umanarayni-test.com`;
+  const ephemeralCustomerPassword = 'Ayurveda_Test_Pass_2026!';
+  const ephemeralCustomerId = `usr_api_test_${Date.now()}`;
+  const hashedCustPwd = await bcrypt.hash(ephemeralCustomerPassword, 10);
+  await db.query(`
+    INSERT INTO users (id, name, email, password, role, is_verified, joinedDate)
+    VALUES (?, 'API Test Customer', ?, ?, 'user', TRUE, NOW())
+  `, [ephemeralCustomerId, ephemeralCustomerEmail, hashedCustPwd]);
 
   await test('POST /api/auth/login validates credentials and triggers Step 1 OTP dispatch', async () => {
     const res = await request('POST', '/api/auth/login', {
-      email: 'pushpendra@example.com',
-      password: 'ayurveda_pass'
+      email: ephemeralCustomerEmail,
+      password: ephemeralCustomerPassword
     });
     if ((res.status === 200 && res.data.success && res.data.requireOtp) || (res.data && res.data.retryAfter)) {
       // Step 1 passed (either fresh OTP dispatched or rate-limit cooldown enforced)
@@ -259,10 +267,10 @@ async function runTests() {
     const testOtp = '753190';
     const hashedOtp = await bcrypt.hash(testOtp, 10);
     const expiry = new Date(Date.now() + 5 * 60 * 1000);
-    await db.saveUserOtp('pushpendra@example.com', hashedOtp, expiry);
+    await db.saveUserOtp(ephemeralCustomerEmail, hashedOtp, expiry);
 
     const res = await request('POST', '/api/verify-otp', {
-      identifier: 'pushpendra@example.com',
+      identifier: ephemeralCustomerEmail,
       otp: testOtp
     });
     if (res.status !== 200 || !res.data.success || !res.data.user) {
@@ -283,7 +291,7 @@ async function runTests() {
 
   await test('POST /api/resend-otp respects cooldown rate limiter or dispatches fresh OTP', async () => {
     const res = await request('POST', '/api/resend-otp', {
-      identifier: 'pushpendra@example.com'
+      identifier: ephemeralCustomerEmail
     });
     if (res.status === 200 && res.data.success) {
       // Fresh OTP dispatched
@@ -636,6 +644,9 @@ async function runTests() {
       throw new Error(`Expected 409 Conflict with duplicate: true for repeated UTR, got ${dupRes.status}`);
     }
   });
+
+  // Clean up ephemeral test customer created above
+  await db.query('DELETE FROM users WHERE id = ?', [ephemeralCustomerId]).catch(() => {});
 
   console.log(`\n==================================================`);
   console.log(`RESULTS: ${passed} Passed, ${failed} Failed`);
