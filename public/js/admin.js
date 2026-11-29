@@ -224,12 +224,14 @@ async function loadCatalogProducts() {
             ${escapeHtml(herbs + extraHerbs) || 'Classical herbs'}
           </td>
           <td style="text-align: right; white-space: nowrap;">
-            <button type="button" class="btn-edit-prod" data-action="edit-product" data-id="${escapeHtml(p.id)}">
-              <i class="fa-solid fa-pen-to-square"></i> Edit
-            </button>
-            <button type="button" class="btn-delete-prod" data-action="delete-product" data-id="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">
-              <i class="fa-solid fa-trash-can"></i> Delete
-            </button>
+            <div class="admin-row-actions">
+              <button type="button" class="btn-edit-prod" data-action="edit-product" data-id="${escapeHtml(p.id)}">
+                <i class="fa-solid fa-pen-to-square"></i> Edit
+              </button>
+              <button type="button" class="btn-delete-prod" data-action="delete-product" data-id="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">
+                <i class="fa-solid fa-trash-can"></i> Delete
+              </button>
+            </div>
           </td>
         </tr>
       `;
@@ -382,12 +384,14 @@ async function loadPendingUtrOrders() {
           <td><code style="background:#F3F4F6; padding:3px 8px; border-radius:4px; font-weight:700; color:#1F2937;">${escapeHtml(o.transactionId || 'None')}</code></td>
           <td><span style="font-size:0.82rem; color:#6B7280;">${ageText}</span></td>
           <td style="text-align: right;">
-            <button type="button" class="btn-approve-utr" data-action="reconcile-approve" data-id="${o.id}">
-              <i class="fa-solid fa-check"></i> Approve
-            </button>
-            <button type="button" class="btn-reject-utr" data-action="reconcile-reject" data-id="${o.id}">
-              <i class="fa-solid fa-xmark"></i> Reject
-            </button>
+            <div class="admin-row-actions">
+              <button type="button" class="btn-approve-utr" data-action="reconcile-approve" data-id="${o.id}">
+                <i class="fa-solid fa-check"></i> Approve
+              </button>
+              <button type="button" class="btn-reject-utr" data-action="reconcile-reject" data-id="${o.id}">
+                <i class="fa-solid fa-xmark"></i> Reject
+              </button>
+            </div>
           </td>
         </tr>
       `;
