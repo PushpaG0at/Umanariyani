@@ -964,3 +964,68 @@ textarea {
     gap: 14px;
   }
 }
+
+/* ==========================================================================
+   FLOATING ACTION CONTROLS & SAFE-AREA BOTTOM PADDING
+   ========================================================================== */
+.main-footer {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 768px) {
+  .whatsapp-popup-teaser {
+    display: none !important;
+  }
+
+  .whatsapp-floating-bubble {
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    right: 14px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(16px);
+    transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
+    z-index: 980;
+  }
+
+  .whatsapp-floating-bubble.fab-visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .whatsapp-floating-bubble.fab-hidden,
+  body.keyboard-open .whatsapp-floating-bubble,
+  body.ai-sheet-open .whatsapp-floating-bubble {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: translateY(20px) !important;
+  }
+
+  .whatsapp-main-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    font-size: 1.35rem;
+    box-shadow: 0 6px 18px rgba(13, 40, 24, 0.28);
+  }
+
+  .whatsapp-modal {
+    left: 12px;
+    right: 12px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: calc(100dvh - 88px);
+    z-index: 1220;
+  }
+
+  .whatsapp-modal .close-modal-btn,
+  .whatsapp-modal .wa-send-btn,
+  .whatsapp-modal .quick-q-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

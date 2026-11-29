@@ -437,15 +437,20 @@ window.toggleWishlist = function(event, productId) {
   if (btn) toggleWishlistBtn(btn, productId);
 };
 
-// Quick AI trigger for a specific product
+// Quick AI trigger for a specific product (opens full-dvh bottom sheet directly)
 window.openAiForProduct = function(event, prodName, prodId) {
   if (event && event.stopPropagation) event.stopPropagation();
+  const promptText = `Tell me about the key benefits and herbs in ${prodName}`;
+  if (typeof window.openAiFloatingSheet === 'function') {
+    window.openAiFloatingSheet(promptText);
+    return;
+  }
   const sanctuary = document.getElementById('aiSanctuarySection');
   if (sanctuary) {
     sanctuary.scrollIntoView({ behavior: 'smooth' });
     const input = document.getElementById('aiInputField');
     if (input) {
-      input.value = `Tell me about the key benefits and herbs in ${prodName}`;
+      input.value = promptText;
       setTimeout(() => {
         const sendBtn = document.getElementById('aiSendBtn');
         if (sendBtn) sendBtn.click();
@@ -539,12 +544,58 @@ function updateUserDisplay(activeCount, totalCount) {
    WHATSAPP CONSULTATION DRAWER (+918641033514)
    ========================================================================== */
 function setupWhatsAppWidget() {
+  const bubble = document.querySelector('.whatsapp-floating-bubble');
   const toggleBtn = document.getElementById('whatsappFloatingBtn');
   const teaser = document.getElementById('whatsappTeaser');
   const modal = document.getElementById('whatsappModal');
   const closeBtn = document.getElementById('btnCloseWaModal');
   const sendBtn = document.getElementById('btnWaSend');
   const input = document.getElementById('waInput');
+
+  // Scroll-direction & virtual-keyboard auto-hide for compact corner FAB
+  if (bubble) {
+    let lastY = window.scrollY || 0;
+    window.addEventListener('scroll', () => {
+      const curY = window.scrollY || 0;
+      const modalOpen = modal && modal.classList.contains('active');
+      if (modalOpen) return;
+      if (curY < 160) {
+        bubble.classList.remove('fab-visible');
+        bubble.classList.remove('fab-hidden');
+      } else if (curY > lastY + 8) {
+        bubble.classList.add('fab-hidden');
+        bubble.classList.remove('fab-visible');
+      } else if (curY < lastY - 8) {
+        bubble.classList.remove('fab-hidden');
+        bubble.classList.add('fab-visible');
+      }
+      lastY = curY;
+    }, { passive: true });
+
+    const baselineH = window.innerHeight;
+    document.addEventListener('focusin', (e) => {
+      if (e.target && e.target.matches('input, textarea, select')) {
+        document.body.classList.add('keyboard-open');
+      }
+    });
+    document.addEventListener('focusout', () => {
+      setTimeout(() => {
+        const active = document.activeElement;
+        if (!active || !active.matches('input, textarea, select')) {
+          document.body.classList.remove('keyboard-open');
+        }
+      }, 150);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        if (window.visualViewport.height < baselineH * 0.78) {
+          document.body.classList.add('keyboard-open');
+        } else {
+          document.body.classList.remove('keyboard-open');
+        }
+      });
+    }
+  }
 
   if (!modal) return;
 

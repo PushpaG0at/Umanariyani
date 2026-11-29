@@ -121,6 +121,10 @@
           <span class="mobile-drawer-link-left"><i class="fa-solid fa-headset"></i> Contact Us</span>
           <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
         </a>
+        <a href="/index.html#aiSanctuarySection" class="mobile-drawer-link" data-action="open-ai-sheet">
+          <span class="mobile-drawer-link-left"><i class="fa-solid fa-wand-magic-sparkles"></i> Ask AI Vaidya</span>
+          <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+        </a>
 
         <div class="mobile-drawer-section-label">Policies &amp; Support</div>
         <a href="/shipping.html" class="mobile-drawer-link">
@@ -185,7 +189,12 @@
         return;
       }
       if (e.target.closest('#mobileNavDrawer a')) {
+        const link = e.target.closest('#mobileNavDrawer a');
         closeDrawer();
+        if (link && link.getAttribute('data-action') === 'open-ai-sheet' && typeof window.openAiFloatingSheet === 'function') {
+          e.preventDefault();
+          window.openAiFloatingSheet();
+        }
       }
     });
 
