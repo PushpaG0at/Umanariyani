@@ -14,25 +14,73 @@
   <link rel="stylesheet" href="/css/mobile-system.css?v=3.0">
   <script src="/js/mobile-nav.js?v=3.0" defer></script>
   <style>
+    .cart-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      max-width: 1040px;
+      margin: 18px auto -12px;
+      padding: 10px 14px;
+      background: #FFF;
+      border-radius: 14px;
+      border: 1px solid var(--border-light);
+      box-shadow: var(--shadow-subtle);
+    }
+    .stepper-step {
+      flex: 1 1 0;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.9rem;
+      border-radius: 10px;
+      cursor: pointer;
+      padding: 6px 8px;
+      text-decoration: none;
+    }
+    .stepper-step.active {
+      background: #E8F5E9;
+      color: var(--green-primary);
+    }
+    .stepper-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--green-primary);
+      color: #FFF;
+      font-size: 0.78rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
     .cart-wrapper {
       max-width: 1040px;
-      margin: 40px auto 80px;
+      margin: 28px auto 80px;
       display: grid;
-      grid-template-columns: 1fr 340px;
-      gap: 32px;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 28px;
       align-items: start;
     }
     .cart-items-card, .order-summary-card, .delivery-address-card {
       background: #FFF;
-      border-radius: var(--radius-lg);
-      padding: 28px;
+      border-radius: var(--radius-ui-lg, 16px);
+      padding: 24px;
       border: 1px solid var(--border-light);
       box-shadow: var(--shadow-card);
+      min-width: 0;
     }
     .cart-left-col {
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 20px;
+      min-width: 0;
     }
     .delivery-address-card {
       border: 1px solid var(--green-sage);
@@ -53,24 +101,26 @@
     }
     .addr-form-group {
       margin-bottom: 14px;
+      min-width: 0;
     }
     .addr-label {
       display: block;
-      font-size: 0.82rem;
+      font-size: 0.88rem;
       font-weight: 600;
-      color: var(--text-dark);
-      margin-bottom: 5px;
+      color: var(--text-main);
+      margin-bottom: 6px;
     }
     .addr-req {
-      color: #C0392B;
+      color: #B91C1C;
       font-weight: 700;
     }
     .addr-input {
       width: 100%;
+      min-height: 44px;
       padding: 10px 14px;
-      border: 1px solid #CBD5E0;
-      border-radius: 8px;
-      font-size: 0.92rem;
+      border: 1px solid #94A3B8;
+      border-radius: 12px;
+      font-size: 16px;
       box-sizing: border-box;
       outline: none;
       transition: all 0.2s ease;
@@ -78,22 +128,22 @@
     }
     .addr-input:focus {
       border-color: var(--green-primary);
-      box-shadow: 0 0 0 3px rgba(30, 77, 43, 0.12);
+      box-shadow: 0 0 0 3px rgba(30, 77, 43, 0.14);
     }
     .addr-input.field-invalid {
       border-color: #DC2626 !important;
       background: #FEF2F2 !important;
     }
     .field-error-msg {
-      font-size: 0.74rem;
-      color: #DC2626;
+      font-size: 0.8rem;
+      color: #B91C1C;
       margin-top: 4px;
       min-height: 16px;
       display: none;
     }
     .saved-addr-card {
-      border: 1px solid #E2E8F0;
-      border-radius: 10px;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
       padding: 12px 14px;
       background: #F9FCF9;
       cursor: pointer;
@@ -111,56 +161,216 @@
       border: 2px solid var(--green-primary);
       background: #EAF4EE;
     }
-    .qr-address-preview-box {
-      background: #F4F9F5;
-      border: 1px solid #C8E6C9;
+    /* Custom 44x44 accessible checkbox/radio controls without oversized visual glyph */
+    .a11y-check-input {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 44px;
+      height: 44px;
+      padding: 12px;
+      margin: -8px 0 -8px -10px;
+      background: transparent;
+      background-clip: content-box;
+      border: none;
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .a11y-check-input::before {
+      content: '';
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 2px solid var(--green-primary);
+      border-radius: 5px;
+      background: #FFF;
+      box-sizing: border-box;
+    }
+    .a11y-check-input[type="radio"]::before {
+      border-radius: 50%;
+    }
+    .a11y-check-input:checked::before {
+      background: var(--green-primary);
+      box-shadow: inset 0 0 0 3px #FFF;
+    }
+    .cart-item-row {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 14px 0;
+      border-bottom: 1px solid #EFEFEF;
+    }
+    .cart-item-img {
+      width: 76px;
+      height: 76px;
+      object-fit: contain;
+      background: #F8FAF8;
       border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
+      padding: 4px;
+    }
+    .cart-qty-ctrl {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .qty-btn {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      background: #F0F2F2;
+      border: 1px solid #CBD5E1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.05rem;
+      cursor: pointer;
+    }
+    .cart-remove-btn {
+      min-height: 44px;
+      padding: 6px 12px;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      border-radius: 10px;
+      color: #B91C1C;
       font-size: 0.84rem;
-      color: #1B4332;
-      line-height: 1.45;
+      font-weight: 600;
+      cursor: pointer;
     }
     .btn-pay-disabled {
       opacity: 0.55 !important;
       cursor: not-allowed !important;
       filter: grayscale(0.5);
     }
-    .cart-item-row {
-      display: grid;
-      grid-template-columns: 80px 1fr auto;
-      gap: 16px;
-      align-items: center;
-      padding: 18px 0;
-      border-bottom: 1px solid #EFEFEF;
+    .qr-address-preview-box {
+      background: #F4F9F5;
+      border: 1px solid #C8E6C9;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+      color: #1B4332;
+      line-height: 1.45;
     }
-    .cart-item-img {
-      width: 80px;
-      height: 80px;
-      object-fit: contain;
-      background: #F8FAF8;
-      border-radius: 8px;
-      padding: 4px;
-    }
-    .cart-qty-ctrl {
+    /* Selectable Payment Method Cards */
+    .payment-methods-group {
       display: flex;
-      align-items: center;
+      flex-direction: column;
       gap: 8px;
-      margin-top: 8px;
+      margin-bottom: 14px;
     }
-    .qty-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      background: #F0F2F2;
-      border: 1px solid #D5D9D9;
+    .pay-method-card {
       display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 54px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1.5px solid #CBD5E1;
+      background: #FFFFFF;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+    }
+    .pay-method-card.active {
+      border-color: var(--green-primary);
+      background: #F0F7F2;
+      box-shadow: 0 2px 8px rgba(27, 67, 50, 0.1);
+    }
+    .pay-method-card i {
+      font-size: 1.25rem;
+      color: var(--green-primary);
+      width: 24px;
+      text-align: center;
+    }
+    .summary-toggle-btn {
+      display: none;
+      width: 100%;
+      min-height: 44px;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-weight: 700;
+      color: var(--green-primary);
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+    .cart-sticky-pay-bar {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid #CBD5E1;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+      z-index: 950;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    body.keyboard-open .cart-sticky-pay-bar {
+      display: none !important;
+    }
+    .btn-upi-intent {
+      display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #5F259F;
+      color: #FFFFFF;
       font-weight: 700;
+      text-decoration: none;
+      margin-bottom: 8px;
+    }
+    .btn-copy-upi {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.12);
+      color: #FFFFFF;
+      font-weight: 600;
+      cursor: pointer;
     }
     @media (max-width: 850px) {
-      .cart-wrapper { grid-template-columns: 1fr; }
+      .cart-wrapper {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        margin: 16px auto 32px;
+      }
+      .cart-items-card, .order-summary-card, .delivery-address-card {
+        padding: 16px;
+      }
+      .summary-toggle-btn {
+        display: flex;
+      }
+      .summary-details-collapse {
+        display: none;
+      }
+      .summary-details-collapse.open {
+        display: block;
+      }
+      .cart-sticky-pay-bar {
+        display: flex;
+      }
+      body {
+        padding-bottom: calc(82px + env(safe-area-inset-bottom));
+      }
     }
 
     /* ==================== UPI QR CODE PAYMENT MODAL STYLES ==================== */
@@ -168,8 +378,8 @@
       position: fixed;
       top: 0;
       left: 0;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100dvh;
       background: rgba(10, 25, 18, 0.78);
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
@@ -177,16 +387,16 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 12px;
       overflow-y: auto;
       box-sizing: border-box;
     }
     .qr-modal-card {
       background: #FFFFFF;
-      border-radius: 18px;
+      border-radius: 16px;
       max-width: 520px;
       width: 100%;
-      max-height: 92vh;
+      max-height: 94dvh;
       overflow-y: auto;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
       border: 1px solid var(--green-sage);
@@ -218,13 +428,13 @@
     .qr-close-btn {
       background: #ECECEC;
       border: none;
-      width: 32px;
-      height: 32px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       cursor: pointer;
-      font-size: 1.3rem;
+      font-size: 1.4rem;
       line-height: 1;
-      color: #555;
+      color: #333;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -436,6 +646,19 @@
   </header>
 
   <main class="container">
+    <!-- Checkout Stepper (Cart -> Address -> Pay) -->
+    <nav class="cart-stepper" id="checkoutStepper" aria-label="Checkout steps">
+      <a href="#cartItemsSection" class="stepper-step active" data-step="1">
+        <span class="stepper-num">1</span> <span>Cart</span>
+      </a>
+      <a href="#deliveryAddressCard" class="stepper-step" data-step="2">
+        <span class="stepper-num">2</span> <span>Address</span>
+      </a>
+      <a href="#orderSummaryCard" class="stepper-step" data-step="3">
+        <span class="stepper-num">3</span> <span>Pay</span>
+      </a>
+    </nav>
+
     <!-- Payment Failure Alert Banner (Visible when redirected with payment error) -->
     <div id="paymentAlertBanner" style="display:none; max-width:1040px; margin:24px auto -16px; background:#FDEDEC; color:#922B21; border:1px solid #F5B7B1; border-radius:12px; padding:14px 20px; font-size:0.95rem; align-items:center; gap:12px;">
       <i class="fa-solid fa-triangle-exclamation" style="font-size:1.3rem;"></i>
@@ -446,8 +669,8 @@
       <!-- Left Column: Items List + Delivery Address -->
       <div class="cart-left-col">
         <!-- Items List -->
-        <div class="cart-items-card">
-          <h2 style="font-size:1.6rem; color:var(--green-primary); font-family:'Playfair Display', serif; margin-bottom:16px;">
+        <div class="cart-items-card" id="cartItemsSection">
+          <h2 style="font-size:1.4rem; color:var(--green-primary); font-family:'Playfair Display', serif; margin-bottom:14px;">
             Shopping Cart (<span id="cartTotalItemsCount">0</span> items)
           </h2>
 
@@ -483,7 +706,7 @@
               <label style="font-size:0.85rem; font-weight:700; color:var(--green-primary); display:flex; align-items:center; gap:6px;">
                 <i class="fa-solid fa-bookmark" style="color:var(--gold-secondary);"></i> Saved Addresses
               </label>
-              <button type="button" id="btnAddNewAddress" style="background:transparent; border:1px dashed var(--green-primary); color:var(--green-primary); padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+              <button type="button" id="btnAddNewAddress" style="background:transparent; border:1px dashed var(--green-primary); color:var(--green-primary); min-height:44px; padding:6px 12px; border-radius:10px; font-size:0.84rem; font-weight:600; cursor:pointer;">
                 <i class="fa-solid fa-plus"></i> Add New Address
               </button>
             </div>
@@ -500,28 +723,28 @@
             <div class="addr-grid-2">
               <div class="addr-form-group">
                 <label for="addrFullName" class="addr-label">Full Name <span class="addr-req">*</span></label>
-                <input type="text" id="addrFullName" class="addr-input" placeholder="e.g. Rajesh Kumar" autocomplete="name" required />
+                <input type="text" id="addrFullName" class="addr-input" placeholder="e.g. Rajesh Kumar" autocomplete="name" aria-describedby="err_addrFullName" required />
                 <div class="field-error-msg" id="err_addrFullName"></div>
               </div>
               <div class="addr-form-group">
                 <label for="addrPhone" class="addr-label">Mobile Number (10 Digits) <span class="addr-req">*</span></label>
                 <div style="position:relative;">
-                  <span style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:0.88rem; color:#6B7280; font-weight:600;">+91</span>
-                  <input type="tel" id="addrPhone" class="addr-input" style="padding-left:46px;" placeholder="9876543210" autocomplete="tel" maxlength="14" required />
+                  <span style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:0.95rem; color:#4B5563; font-weight:600;">+91</span>
+                  <input type="tel" id="addrPhone" class="addr-input" inputmode="numeric" style="padding-left:48px;" placeholder="9876543210" autocomplete="tel-national" maxlength="14" aria-describedby="err_addrPhone" required />
                 </div>
                 <div class="field-error-msg" id="err_addrPhone"></div>
               </div>
             </div>
 
             <div class="addr-form-group">
-              <label for="addrEmail" class="addr-label">Email Address (for invoice & courier tracking) <span class="addr-req">*</span></label>
-              <input type="email" id="addrEmail" class="addr-input" placeholder="e.g. rajesh.kumar@example.com" autocomplete="email" required />
+              <label for="addrEmail" class="addr-label">Email Address (for invoice &amp; courier tracking) <span class="addr-req">*</span></label>
+              <input type="email" id="addrEmail" class="addr-input" inputmode="email" placeholder="e.g. rajesh.kumar@example.com" autocomplete="email" aria-describedby="err_addrEmail" required />
               <div class="field-error-msg" id="err_addrEmail"></div>
             </div>
 
             <div class="addr-form-group">
-              <label for="addrLine1" class="addr-label">Flat, House no., Building, Company, Apartment <span class="addr-req">*</span></label>
-              <input type="text" id="addrLine1" class="addr-input" placeholder="e.g. Flat 402, Tulsi Heights, 12th Main Road" autocomplete="address-line1" required />
+              <label for="addrLine1" class="addr-label">Flat, House no., Building, Apartment <span class="addr-req">*</span></label>
+              <input type="text" id="addrLine1" class="addr-input" placeholder="e.g. Flat 402, Tulsi Heights, 12th Main Road" autocomplete="address-line1" aria-describedby="err_addrLine1" required />
               <div class="field-error-msg" id="err_addrLine1"></div>
             </div>
 
@@ -541,8 +764,8 @@
             <div class="addr-grid-3">
               <div class="addr-form-group">
                 <label for="addrPincode" class="addr-label">PIN Code (6 Digits) <span class="addr-req">*</span></label>
-                <input type="text" id="addrPincode" class="addr-input" placeholder="e.g. 560038" autocomplete="postal-code" maxlength="6" required />
-                <div id="pincodeServiceabilityStatus" style="font-size:0.75rem; margin-top:4px; display:none;"></div>
+                <input type="text" id="addrPincode" class="addr-input" inputmode="numeric" pattern="[0-9]{6}" placeholder="e.g. 560038" autocomplete="postal-code" maxlength="6" aria-describedby="err_addrPincode" required />
+                <div id="pincodeServiceabilityStatus" style="font-size:0.78rem; margin-top:4px; display:none;"></div>
                 <div class="field-error-msg" id="err_addrPincode"></div>
               </div>
               <div class="addr-form-group">
@@ -596,9 +819,9 @@
             </div>
 
             <!-- Save Address Checkbox -->
-            <div id="saveAddressCheckboxRow" style="margin-top:8px; display:flex; align-items:center; gap:8px;">
-              <input type="checkbox" id="chkSaveAddress" checked style="accent-color:var(--green-primary); width:16px; height:16px; cursor:pointer;" />
-              <label for="chkSaveAddress" style="font-size:0.82rem; color:var(--text-dark); cursor:pointer;">
+            <div id="saveAddressCheckboxRow" style="margin-top:8px; display:flex; align-items:center; gap:6px;">
+              <input type="checkbox" id="chkSaveAddress" class="a11y-check-input" checked />
+              <label for="chkSaveAddress" style="font-size:0.88rem; color:var(--text-main); cursor:pointer; min-height:44px; display:inline-flex; align-items:center;">
                 Save this address for faster checkout on future orders
               </label>
             </div>
@@ -607,70 +830,98 @@
       </div>
 
       <!-- Order Summary & Checkout -->
-      <div class="order-summary-card">
-        <h3 style="font-size:1.25rem; color:var(--green-primary); margin-bottom:18px;">Order Summary</h3>
+      <div class="order-summary-card" id="orderSummaryCard">
+        <h3 style="font-size:1.25rem; color:var(--green-primary); margin-bottom:14px;">Order Summary</h3>
 
-        <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:0.9rem;">
-          <span style="color:var(--text-muted);">Items Total (M.R.P):</span>
-          <span id="summaryMrp">₹0</span>
-        </div>
+        <button type="button" class="summary-toggle-btn" id="btnToggleSummaryBreakdown" aria-expanded="false" aria-controls="summaryDetailsCollapse">
+          <span>Price &amp; Discount Breakdown</span>
+          <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+        </button>
 
-        <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:0.9rem; color:#007600;">
-          <span>Ayurvedic Discount:</span>
-          <span id="summaryDiscount">-₹0</span>
-        </div>
+        <div class="summary-details-collapse" id="summaryDetailsCollapse">
+          <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:0.9rem;">
+            <span style="color:var(--text-muted);">Items Total (M.R.P):</span>
+            <span id="summaryMrp">₹0</span>
+          </div>
 
-        <div id="summaryCouponRow" style="display:none; justify-content:space-between; margin-bottom:10px; font-size:0.9rem; color:#007600;">
-          <span>Coupon (<span id="appliedCouponCode"></span>):</span>
-          <span id="summaryCouponDiscount">-₹0</span>
-        </div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:0.9rem; color:#007600;">
+            <span>Ayurvedic Discount:</span>
+            <span id="summaryDiscount">-₹0</span>
+          </div>
 
-        <div style="display:flex; justify-content:space-between; margin-bottom:14px; font-size:0.9rem;">
-          <span style="color:var(--text-muted);">Delivery Charge:</span>
-          <span id="summaryShipping" style="color:#007600; font-weight:700;">FREE</span>
+          <div id="summaryCouponRow" style="display:none; justify-content:space-between; margin-bottom:10px; font-size:0.9rem; color:#007600;">
+            <span>Coupon (<span id="appliedCouponCode"></span>):</span>
+            <span id="summaryCouponDiscount">-₹0</span>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; margin-bottom:14px; font-size:0.9rem;">
+            <span style="color:var(--text-muted);">Delivery Charge:</span>
+            <span id="summaryShipping" style="color:#007600; font-weight:700;">FREE</span>
+          </div>
+          <div id="shippingThresholdHint" style="display:none; font-size:0.8rem; color:#92400E; background:#FFFBEB; border:1px solid #FDE68A; border-radius:8px; padding:8px 10px; margin:-4px 0 12px;"></div>
         </div>
-        <div id="shippingThresholdHint" style="display:none; font-size:0.78rem; color:#92400E; background:#FFFBEB; border:1px solid #FDE68A; border-radius:6px; padding:6px 10px; margin:-6px 0 14px;"></div>
 
         <!-- Promo Code Input Box -->
         <div style="margin-bottom:16px;">
-          <label style="display:block; font-size:0.8rem; font-weight:600; color:var(--text-dark); margin-bottom:6px;">
-            <i class="fa-solid fa-ticket" style="color:var(--gold-secondary);"></i> Have a Promo Code?
+          <label for="promoCodeInput" style="display:block; font-size:0.84rem; font-weight:600; color:var(--text-main); margin-bottom:6px;">
+            <i class="fa-solid fa-ticket" style="color:var(--gold-deep);"></i> Have a Promo Code?
           </label>
           <div style="display:flex; gap:8px;">
-            <input type="text" id="promoCodeInput" placeholder="e.g. AYUR10, WELCOME50" style="flex:1; padding:8px 12px; border:1px solid #CCC; border-radius:6px; font-size:0.85rem; text-transform:uppercase;">
-            <button type="button" id="btnApplyPromo" style="padding:8px 14px; background:var(--green-primary); color:#FFF; border:none; border-radius:6px; font-size:0.85rem; font-weight:600; cursor:pointer;">Apply</button>
+            <input type="text" id="promoCodeInput" placeholder="e.g. AYUR10, WELCOME50" style="flex:1; min-height:44px; padding:8px 12px; border:1px solid #94A3B8; border-radius:10px; font-size:16px; text-transform:uppercase;">
+            <button type="button" id="btnApplyPromo" style="min-height:44px; padding:8px 16px; background:var(--green-primary); color:#FFF; border:none; border-radius:10px; font-size:0.9rem; font-weight:700; cursor:pointer;">Apply</button>
           </div>
-          <div id="promoCodeStatus" style="font-size:0.8rem; margin-top:6px; display:none;"></div>
+          <div id="promoCodeStatus" style="font-size:0.82rem; margin-top:6px; display:none;"></div>
         </div>
 
-        <div style="background:#F2F8F4; padding:10px; border-radius:8px; border:1px dashed var(--green-sage); margin-bottom:16px; font-size:0.8rem; color:var(--green-primary);">
-          <i class="fa-solid fa-gift"></i> <strong>Special Gift:</strong> Free Handcrafted Neem Wood Comb included!
-        </div>
-
-        <div style="border-top:1px solid #DDD; padding-top:14px; display:flex; justify-content:space-between; margin-bottom:16px; font-size:1.2rem; font-weight:800; color:var(--green-primary);">
+        <div style="border-top:1px solid #DDD; padding-top:14px; display:flex; justify-content:space-between; margin-bottom:16px; font-size:1.25rem; font-weight:800; color:var(--green-primary);">
           <span>Total Payable:</span>
           <span id="summaryTotal">₹0</span>
         </div>
 
         <!-- Address Missing Alert Notice -->
-        <div id="checkoutAddressNotice" style="background:#FFFBEB; border:1px solid #FCD34D; color:#92400E; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:0.82rem; display:flex; align-items:center; gap:8px;">
+        <div id="checkoutAddressNotice" style="background:#FFFBEB; border:1px solid #FCD34D; color:#92400E; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:0.86rem; display:flex; align-items:center; gap:8px;">
           <i class="fa-solid fa-circle-info" style="font-size:1.1rem; flex-shrink:0;"></i>
-          <span>Please fill in your delivery address on the left to proceed to payment.</span>
+          <span>Please fill in your delivery address to proceed to payment.</span>
+        </div>
+
+        <!-- Selectable Payment Method Cards -->
+        <div class="payment-methods-group" id="paymentMethodSelector" role="radiogroup" aria-label="Select Payment Method">
+          <button type="button" class="pay-method-card active" data-pay-method="upi_qr" aria-checked="true" role="radio">
+            <i class="fa-solid fa-qrcode"></i>
+            <div>
+              <div style="font-weight:700; color:var(--green-primary); font-size:0.95rem;">UPI QR / UPI App</div>
+              <div style="font-size:0.78rem; color:var(--text-muted);">PhonePe, Google Pay, Paytm &bull; Zero Fee</div>
+            </div>
+          </button>
+          <button type="button" class="pay-method-card" id="payCardPhonePe" data-pay-method="phonepe" aria-checked="false" role="radio" style="display:none;">
+            <i class="fa-solid fa-shield-halved"></i>
+            <div>
+              <div style="font-weight:700; color:var(--green-primary); font-size:0.95rem;">PhonePe Gateway</div>
+              <div style="font-size:0.78rem; color:var(--text-muted);">Cards, NetBanking &amp; UPI Instant Redirect</div>
+            </div>
+          </button>
+          <button type="button" class="pay-method-card" data-pay-method="whatsapp" aria-checked="false" role="radio">
+            <i class="fa-brands fa-whatsapp"></i>
+            <div>
+              <div style="font-weight:700; color:var(--green-primary); font-size:0.95rem;">Order via WhatsApp</div>
+              <div style="font-size:0.78rem; color:var(--text-muted);">Confirm directly with +91 8641033514</div>
+            </div>
+          </button>
         </div>
 
         <!-- Primary Checkout: Scan & Pay with UPI QR Code (PhonePe, GPay, Paytm) -->
-        <button id="btnProceedPayment" class="btn-amazon-buy btn-pay-disabled" style="margin-bottom:10px;">
-          <i class="fa-solid fa-qrcode"></i> Scan & Pay via UPI / PhonePe QR
+        <button type="button" id="btnProceedPayment" class="btn-amazon-buy btn-pay-disabled" style="min-height:48px; margin-bottom:10px; border-radius:12px;">
+          <i class="fa-solid fa-qrcode"></i> Scan &amp; Pay via UPI QR
         </button>
 
         <!-- Secondary Checkout: PhonePe Standard Gateway Redirect (hidden unless PHONEPE_ENABLED=true) -->
-        <button id="btnProceedPhonePeHosted" class="btn-amazon-whatsapp btn-pay-disabled" disabled style="display:none; margin-bottom:10px; background:#F8FAF8; color:var(--green-primary); border:1px solid var(--green-sage);">
+        <button type="button" id="btnProceedPhonePeHosted" class="btn-amazon-whatsapp btn-pay-disabled" disabled style="display:none; min-height:46px; margin-bottom:10px; background:#F8FAF8; color:var(--green-primary); border:1px solid var(--green-sage); border-radius:12px;">
           <i class="fa-solid fa-arrow-up-right-from-square"></i> PhonePe Gateway Redirect
         </button>
 
         <!-- WhatsApp Direct Order Button -->
-        <button id="btnCheckoutWhatsApp" class="btn-amazon-whatsapp btn-pay-disabled" style="margin-bottom:16px;">
-          <i class="fa-brands fa-whatsapp" style="font-size:1.3rem;"></i>
+        <button type="button" id="btnCheckoutWhatsApp" class="btn-amazon-whatsapp btn-pay-disabled" style="min-height:46px; margin-bottom:14px; border-radius:12px;">
+          <i class="fa-brands fa-whatsapp" style="font-size:1.25rem;"></i>
           <span>Order via WhatsApp (+91 8641033514)</span>
         </button>
 
@@ -723,6 +974,17 @@
             <div class="qr-merchant-info">
               <span class="qr-merchant-name"><i class="fa-solid fa-circle-check" style="color:#2ECC71;"></i> Pushpendra Singh (PhonePe Verified)</span>
               <span class="qr-apps-tagline">Scan with PhonePe, Google Pay, Paytm, CRED or any BHIM UPI App</span>
+              <div id="upiDirectActions" style="display:none; margin-top:12px;">
+                <a id="upiIntentLink" href="#" class="btn-upi-intent">
+                  <i class="fa-solid fa-mobile-screen-button"></i> Pay with UPI App
+                </a>
+                <div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;">
+                  <span id="upiVpaDisplay" style="color:#E2E8F0; font-family:monospace; font-size:0.86rem;"></span>
+                  <button type="button" id="btnCopyUpiId" class="btn-copy-upi">
+                    <i class="fa-regular fa-copy"></i> Copy UPI ID
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -745,10 +1007,10 @@
           <!-- Delivery Destination Preview in QR Modal -->
           <div class="qr-address-preview-box">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <strong style="color:var(--green-primary); font-size:0.86rem;">
+              <strong style="color:var(--green-primary); font-size:0.88rem;">
                 <i class="fa-solid fa-truck-fast"></i> Delivering To:
               </strong>
-              <button type="button" id="btnQrChangeAddress" style="background:none; border:none; color:#007600; font-size:0.75rem; text-decoration:underline; cursor:pointer;">
+              <button type="button" id="btnQrChangeAddress" style="background:none; border:none; color:#007600; min-height:44px; font-size:0.84rem; text-decoration:underline; cursor:pointer; padding:4px 8px;">
                 Change Address
               </button>
             </div>
@@ -808,11 +1070,22 @@
     </div>
   </main>
 
+  <!-- Sticky Mobile Pay / Total Bar -->
+  <div class="cart-sticky-pay-bar" id="cartStickyPayBar">
+    <div>
+      <span style="font-size:0.75rem; color:var(--text-muted); display:block;">Total Payable</span>
+      <span id="stickyCartTotal" style="font-size:1.25rem; font-weight:800; color:var(--green-primary);">₹0</span>
+    </div>
+    <button type="button" id="btnStickyPay" class="btn-amazon-buy" style="width:auto; min-width:170px; min-height:44px; margin:0; padding:10px 18px; border-radius:12px;">
+      Continue to Pay &rarr;
+    </button>
+  </div>
+
   <!-- Footer with Legal & Policy Links -->
-  <footer class="main-footer" style="margin-top:60px; padding:30px 0; border-top:1px solid rgba(27,67,50,0.1); background:#fbf7ee; text-align:center; font-size:0.85rem; color:#4a5568;">
+  <footer class="main-footer" style="margin-top:60px; padding:30px 0 calc(84px + env(safe-area-inset-bottom)); border-top:1px solid rgba(27,67,50,0.1); background:#fbf7ee; text-align:center; font-size:0.85rem; color:#4a5568;">
     <div class="container">
       <p style="margin-bottom:8px;">&copy; 2026 UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ &bull; Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, MP - 462022.</p>
-      <p>
+      <p class="footer-bottom-links">
         <a href="/privacy.html" style="color:var(--green-primary); margin:0 8px; text-decoration:none;">Privacy Policy</a> &bull;
         <a href="/terms.html" style="color:var(--green-primary); margin:0 8px; text-decoration:none;">Terms of Service</a> &bull;
         <a href="/shipping.html" style="color:var(--green-primary); margin:0 8px; text-decoration:none;">Shipping Policy</a> &bull;
@@ -823,7 +1096,7 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="/js/cart.js?v=2.5"></script>
+  <script src="/js/cart.js?v=3.0"></script>
 
 </body>
 </html>

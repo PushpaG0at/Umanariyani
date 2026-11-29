@@ -12,6 +12,22 @@ const WHATSAPP_NO = "918641033514";
     let isPhonePeGatewayEnabled = false;
     let freeShippingThreshold = 999;
     let standardShippingFee = 100;
+    let merchantUpiId = '';
+    let selectedPayMethod = 'upi_qr';
+
+    function updateStepperUI(addressValid) {
+      const steps = document.querySelectorAll('#checkoutStepper .stepper-step');
+      if (!steps.length) return;
+      const cart = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
+      let currentStep = 1;
+      if (cart.length > 0) {
+        currentStep = addressValid ? 3 : 2;
+      }
+      steps.forEach((s) => {
+        const num = Number(s.getAttribute('data-step')) || 1;
+        s.classList.toggle('active', num <= currentStep);
+      });
+    }
 
     // Delivery Address Validation & Field Management
     const addrFields = {
@@ -187,6 +203,7 @@ const WHATSAPP_NO = "918641033514";
         firstInvalidInput.focus();
         firstInvalidInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
+      updateStepperUI(isValid);
 
       return {
         valid: isValid,
@@ -307,7 +324,7 @@ const WHATSAPP_NO = "918641033514";
               </div>
             </div>
             <div style="text-align:right;">
-              <input type="radio" name="selectedSavedAddr" value="${addr.id}" ${isSelected ? 'checked' : ''} style="accent-color:var(--green-primary); width:18px; height:18px;" />
+              <input type="radio" class="a11y-check-input" name="selectedSavedAddr" value="${addr.id}" aria-label="Deliver to ${escapeHtml(addr.full_name)}" ${isSelected ? 'checked' : ''} />
             </div>
           </div>
         `;
@@ -433,45 +450,63 @@ const WHATSAPP_NO = "918641033514";
       const container = document.getElementById('cartItemsContainer');
       const emptyMsg = document.getElementById('emptyCartMsg');
       const totalCountEl = document.getElementById('cartTotalItemsCount');
+      const stickyBar = document.getElementById('cartStickyPayBar');
 
-      const totalQty = cart.reduce((s, i) => s + i.quantity, 0);
+      const totalQty = cart.reduce((s, i) => s + (Number(i.quantity ?? i.qty ?? 1) || 0), 0);
       totalCountEl.textContent = totalQty;
+
+      const headerBadge = document.getElementById('cartBadgeCount');
+      if (headerBadge) {
+        headerBadge.textContent = String(totalQty);
+        headerBadge.style.display = totalQty > 0 ? 'flex' : 'none';
+      }
+      const drawerBadge = document.getElementById('mobileDrawerCartCount');
+      if (drawerBadge) drawerBadge.textContent = String(totalQty);
 
       if (cart.length === 0) {
         container.style.display = 'none';
         emptyMsg.style.display = 'block';
+        if (stickyBar) stickyBar.style.display = 'none';
         updateTotals(0, 0);
+        updateStepperUI(false);
         return;
       }
 
       container.style.display = 'block';
       emptyMsg.style.display = 'none';
+      if (stickyBar) stickyBar.style.display = '';
 
       let totalMrp = 0;
       let totalPayable = 0;
 
       container.innerHTML = cart.map(item => {
-        const itemTotal = item.price * item.quantity;
-        const itemMrpTotal = (item.mrp || Math.round(item.price * 1.3)) * item.quantity;
+        const qty = Number(item.quantity ?? item.qty ?? 1) || 1;
+        const unitPrice = Number(item.price) || 0;
+        const unitMrp = Number(item.mrp) || unitPrice;
+        const itemTotal = unitPrice * qty;
+        const itemMrpTotal = unitMrp * qty;
         totalMrp += itemMrpTotal;
         totalPayable += itemTotal;
+        const picHtml = window.UM_IMG
+          ? window.UM_IMG.pictureHtml(item.image, item.name, { className: 'cart-item-img', width: 76, height: 76, sizes: '76px', loading: 'lazy' })
+          : `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="cart-item-img" width="76" height="76">`;
 
         return `
           <div class="cart-item-row">
-            <img src="${item.image}" alt="${item.name}" class="cart-item-img">
-            <div>
-              <h4 style="font-size:1rem; color:var(--green-primary); margin-bottom:4px;">${item.name}</h4>
-              <span style="font-size:0.8rem; color:var(--text-muted);">${item.volume || '200 ml'} &bull; In Stock</span>
+            ${picHtml}
+            <div style="min-width:0;">
+              <h4 style="font-size:1rem; color:var(--green-primary); margin-bottom:4px;">${escapeHtml(item.name)}</h4>
+              <span style="font-size:0.84rem; color:var(--text-muted);">${escapeHtml(item.volume || '200 ml')} &bull; In Stock</span>
               <div class="cart-qty-ctrl">
-                <button type="button" class="qty-btn" data-action="qty-dec" data-id="${item.id}">-</button>
-                <span style="font-weight:700; font-size:0.9rem;">${item.quantity}</span>
-                <button type="button" class="qty-btn" data-action="qty-inc" data-id="${item.id}">+</button>
-                <button type="button" class="cart-remove-btn" data-action="remove" data-id="${item.id}" style="margin-left:12px; background:none; border:none; color:#C0392B; font-size:0.8rem; text-decoration:underline; cursor:pointer;">Remove</button>
+                <button type="button" class="qty-btn" data-action="qty-dec" data-id="${escapeHtml(item.id)}" aria-label="Decrease quantity of ${escapeHtml(item.name)}">-</button>
+                <span style="font-weight:700; font-size:0.95rem; min-width:20px; text-align:center;">${qty}</span>
+                <button type="button" class="qty-btn" data-action="qty-inc" data-id="${escapeHtml(item.id)}" aria-label="Increase quantity of ${escapeHtml(item.name)}">+</button>
+                <button type="button" class="cart-remove-btn" data-action="remove" data-id="${escapeHtml(item.id)}">Remove</button>
               </div>
             </div>
             <div style="text-align:right;">
               <div style="font-size:1.15rem; font-weight:800; color:var(--text-main);">₹${itemTotal}</div>
-              <div style="font-size:0.8rem; color:var(--text-muted); text-decoration:line-through;">₹${itemMrpTotal}</div>
+              ${itemMrpTotal > itemTotal ? `<div style="font-size:0.82rem; color:var(--text-muted); text-decoration:line-through;">₹${itemMrpTotal}</div>` : ''}
             </div>
           </div>
         `;
@@ -566,6 +601,8 @@ const WHATSAPP_NO = "918641033514";
       }
 
       document.getElementById('summaryTotal').textContent = `₹${finalPayable}`;
+      const stickyTotal = document.getElementById('stickyCartTotal');
+      if (stickyTotal) stickyTotal.textContent = `₹${finalPayable}`;
       const modalAmt = document.getElementById('qrModalPayableAmount');
       const stepAmt = document.getElementById('qrModalStepAmount');
       if (modalAmt) modalAmt.textContent = `₹${finalPayable}`;
@@ -639,6 +676,21 @@ const WHATSAPP_NO = "918641033514";
       const stepAmt = document.getElementById('qrModalStepAmount');
       if (modalAmt) modalAmt.textContent = `₹${currentPayableTotal}`;
       if (stepAmt) stepAmt.textContent = `₹${currentPayableTotal}`;
+
+      // Configure optional UPI app deep link & copyable VPA when configured on the page/config
+      const upiBlock = document.getElementById('upiDirectActions');
+      const upiLink = document.getElementById('upiIntentLink');
+      const upiVpaEl = document.getElementById('upiVpaDisplay');
+      const qrImgEl = document.getElementById('qrDisplayImage');
+      const activeVpa = merchantUpiId || (qrImgEl && qrImgEl.getAttribute('data-upi-vpa')) || window.UMANARAYNI_UPI_ID || '';
+      if (upiBlock && upiLink && activeVpa) {
+        const upiUrl = `upi://pay?pa=${encodeURIComponent(activeVpa)}&pn=${encodeURIComponent('Pushpendra Singh')}&am=${encodeURIComponent(String(currentPayableTotal))}&cu=INR&tn=${encodeURIComponent('UMANARAYNI Order')}`;
+        upiLink.href = upiUrl;
+        if (upiVpaEl) upiVpaEl.textContent = activeVpa;
+        upiBlock.style.display = 'block';
+      } else if (upiBlock) {
+        upiBlock.style.display = 'none';
+      }
 
       const modal = document.getElementById('qrPaymentModal');
       if (modal) modal.style.display = 'flex';
@@ -844,7 +896,8 @@ const WHATSAPP_NO = "918641033514";
       let cart = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
       const item = cart.find(i => i.id === id);
       if (item) {
-        item.quantity += delta;
+        const cur = Number(item.quantity ?? item.qty ?? 1) || 1;
+        item.quantity = cur + delta;
         if (item.quantity <= 0) {
           cart = cart.filter(i => i.id !== id);
         }
@@ -976,6 +1029,7 @@ const WHATSAPP_NO = "918641033514";
             cartTurnstileWidgetId = window.turnstile.render('#cartTurnstile', {
               sitekey: siteKey,
               appearance: 'interaction-only',
+              size: window.innerWidth < 360 ? 'compact' : 'normal',
               theme: 'light',
               callback: (token) => {
                 currentCartTurnstileToken = token;
@@ -1009,10 +1063,14 @@ const WHATSAPP_NO = "918641033514";
 
     async function loadCheckoutConfig() {
       const btnPhonePe = document.getElementById('btnProceedPhonePeHosted');
+      const payCardPhonePe = document.getElementById('payCardPhonePe');
       try {
         const res = await fetch('/api/config');
         const cfg = await res.json();
         isPhonePeGatewayEnabled = Boolean(cfg && cfg.phonepeEnabled === true);
+        if (cfg && cfg.upiId) {
+          merchantUpiId = String(cfg.upiId).trim();
+        }
         if (cfg && Number.isFinite(Number(cfg.freeShippingThreshold))) {
           freeShippingThreshold = Number(cfg.freeShippingThreshold);
         }
@@ -1021,7 +1079,7 @@ const WHATSAPP_NO = "918641033514";
         }
         const topBanner = document.getElementById('topShippingBanner');
         if (topBanner) {
-          topBanner.textContent = `🌿 100% Herbal Formulations • Free Delivery Above ₹${freeShippingThreshold}`;
+          topBanner.textContent = `Pure Herbal Care • Free Delivery Above ₹${freeShippingThreshold}`;
         }
         const ruleBadge = document.getElementById('deliveryRuleBadge');
         if (ruleBadge) {
@@ -1031,9 +1089,11 @@ const WHATSAPP_NO = "918641033514";
           if (isPhonePeGatewayEnabled) {
             btnPhonePe.style.display = '';
             btnPhonePe.disabled = false;
+            if (payCardPhonePe) payCardPhonePe.style.display = 'flex';
           } else {
             btnPhonePe.style.display = 'none';
             btnPhonePe.disabled = true;
+            if (payCardPhonePe) payCardPhonePe.style.display = 'none';
           }
         }
         loadCart();
@@ -1043,8 +1103,76 @@ const WHATSAPP_NO = "918641033514";
           btnPhonePe.style.display = 'none';
           btnPhonePe.disabled = true;
         }
+        if (payCardPhonePe) payCardPhonePe.style.display = 'none';
       }
     }
+
+    // Wire collapsible mobile summary, payment method selector, sticky bar & copy UPI ID
+    const summaryToggleBtn = document.getElementById('btnToggleSummaryBreakdown');
+    const summaryCollapse = document.getElementById('summaryDetailsCollapse');
+    if (summaryToggleBtn && summaryCollapse) {
+      summaryToggleBtn.addEventListener('click', () => {
+        const nextOpen = !summaryCollapse.classList.contains('open');
+        summaryCollapse.classList.toggle('open', nextOpen);
+        summaryToggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      });
+    }
+
+    document.querySelectorAll('#paymentMethodSelector .pay-method-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        selectedPayMethod = card.getAttribute('data-pay-method') || 'upi_qr';
+        document.querySelectorAll('#paymentMethodSelector .pay-method-card').forEach((c) => {
+          const isSel = c === card;
+          c.classList.toggle('active', isSel);
+          c.setAttribute('aria-checked', isSel ? 'true' : 'false');
+        });
+      });
+    });
+
+    const btnStickyPay = document.getElementById('btnStickyPay');
+    if (btnStickyPay) {
+      btnStickyPay.addEventListener('click', () => {
+        const addrCheck = validateAddressForm(true);
+        if (!addrCheck.valid) return;
+        if (selectedPayMethod === 'phonepe' && isPhonePeGatewayEnabled) {
+          document.getElementById('btnProceedPhonePeHosted')?.click();
+        } else if (selectedPayMethod === 'whatsapp') {
+          document.getElementById('btnCheckoutWhatsApp')?.click();
+        } else {
+          document.getElementById('btnProceedPayment')?.click();
+        }
+      });
+    }
+
+    const btnCopyUpi = document.getElementById('btnCopyUpiId');
+    if (btnCopyUpi) {
+      btnCopyUpi.addEventListener('click', async () => {
+        const vpaText = document.getElementById('upiVpaDisplay')?.textContent?.trim();
+        if (!vpaText) return;
+        try {
+          await navigator.clipboard.writeText(vpaText);
+          btnCopyUpi.innerHTML = '<i class="fa-solid fa-check"></i> Copied';
+          setTimeout(() => {
+            btnCopyUpi.innerHTML = '<i class="fa-regular fa-copy"></i> Copy UPI ID';
+          }, 2000);
+        } catch (_) {}
+      });
+    }
+
+    // Hide sticky bar when typing inside inputs
+    document.addEventListener('focusin', (e) => {
+      if (e.target && e.target.matches('input, textarea, select')) {
+        document.body.classList.add('keyboard-open');
+      }
+    });
+    document.addEventListener('focusout', () => {
+      setTimeout(() => {
+        const a = document.activeElement;
+        if (!a || !a.matches('input, textarea, select')) {
+          document.body.classList.remove('keyboard-open');
+        }
+      }, 150);
+    });
 
     loadCheckoutConfig();
     checkBotVerificationStatus();
