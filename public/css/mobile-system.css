@@ -1,0 +1,545 @@
+/* ==========================================================================
+   UMANARAYNI AYURVEDA — MOBILE-FIRST DESIGN SYSTEM & SHARED NAVIGATION
+   Defines spacing/type/color/contrast tokens, accessible focus & tap targets,
+   safe-area support, sticky 56px mobile header, and responsive slide-out drawer.
+   ========================================================================== */
+
+:root {
+  /* Core Spacing Scale (4/8/12/16/24/32) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Consistent Radii (12-16px UI surfaces) */
+  --radius-ui-sm: 12px;
+  --radius-ui-md: 14px;
+  --radius-ui-lg: 16px;
+
+  /* Typography Scale */
+  --font-base-px: 16px;
+  --font-title-mobile: 1rem;
+  --font-price-mobile: 1.125rem;
+  --tap-min: 44px;
+  --tap-gap: 8px;
+
+  /* WCAG AA Contrast-Safe Overrides (>= 4.5:1 on white & light mint surfaces) */
+  --gold-deep: #7A5C1E;
+  --gold-badge-bg: #725418;
+  --text-muted: #43594F;
+  --text-light: #566B61;
+  --green-sage: #2D6A4F;
+}
+
+/* Prevent horizontal overflow without breaking position:sticky */
+html {
+  font-size: 16px;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-x: clip;
+  touch-action: manipulation;
+  color: var(--text-main);
+}
+
+/* Global accessible focus ring & touch response */
+:where(a, button, summary, [role="button"], input:not([type="hidden"]), select, textarea) {
+  touch-action: manipulation;
+}
+
+:where(a, button, summary, [role="button"], input:not([type="hidden"]), select, textarea):focus-visible {
+  outline: 3px solid var(--green-primary);
+  outline-offset: 2px;
+}
+
+/* Stop iOS Safari input zoom (ensure >= 16px on all form controls) */
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),
+select,
+textarea {
+  font-size: max(16px, 1rem);
+}
+
+/* Ensure contrast on gold pills/badges over light backgrounds */
+.product-badge-flag {
+  background: linear-gradient(135deg, #6E5015, #8A6824);
+  color: #FFFFFF;
+}
+
+.section-tag,
+.product-card-category,
+.ratings-count {
+  color: var(--green-forest);
+}
+
+.hero-badge span,
+.hero-badge i {
+  color: var(--green-primary);
+}
+
+.top-nav .brand-title,
+.brand-name {
+  color: var(--green-primary);
+}
+
+.brand-tagline {
+  color: var(--gold-deep);
+}
+
+.btn-signin {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-icon {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.top-whatsapp-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Hamburger button hidden on wide desktop (>960px), visible on tablet/phone */
+.mobile-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-light);
+  color: var(--green-primary);
+  font-size: 1.15rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.mobile-menu-toggle:hover {
+  background: var(--green-subtle);
+}
+
+/* Screen reader helper for compact icon buttons */
+.mobile-icon-label {
+  display: inline;
+}
+
+/* ==========================================================================
+   SINGLE-LINE CONFIG ANNOUNCEMENT BAR
+   ========================================================================== */
+.top-bar {
+  background: linear-gradient(90deg, var(--green-deep), var(--green-primary));
+  color: #FFFFFF;
+  font-size: 0.8rem;
+  padding: 0 12px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.top-bar-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  min-height: 36px;
+}
+
+.top-bar-announcement {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+/* ==========================================================================
+   MOBILE NAVIGATION DRAWER & BACKDROP (100dvh + SAFE AREAS)
+   ========================================================================== */
+.mobile-nav-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 40, 24, 0.56);
+  backdrop-filter: blur(4px);
+  z-index: 1090;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.mobile-nav-backdrop.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.mobile-nav-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 88vw);
+  height: 100dvh;
+  background: #FFFFFF;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -12px 0 36px rgba(13, 40, 24, 0.24);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.25s ease, visibility 0.25s ease;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.mobile-nav-drawer.active {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+.mobile-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-surface-alt);
+}
+
+.mobile-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mobile-drawer-brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold-primary);
+}
+
+.mobile-drawer-title {
+  font-family: 'Cinzel', serif;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--green-primary);
+  letter-spacing: 0.8px;
+}
+
+.mobile-drawer-close {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border-light);
+  background: #FFFFFF;
+  color: var(--green-primary);
+  font-size: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mobile-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobile-drawer-section-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+  margin: 12px 0 4px;
+}
+
+.mobile-drawer-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-light);
+  color: var(--text-main);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mobile-drawer-link-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-drawer-link i {
+  color: var(--green-primary);
+  width: 18px;
+  text-align: center;
+}
+
+.mobile-drawer-badge {
+  background: var(--green-primary);
+  color: #FFFFFF;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 9999px;
+}
+
+.mobile-drawer-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-surface-alt);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mobile-drawer-helpline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.mobile-drawer-helpline.call {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  color: var(--green-primary);
+}
+
+.mobile-drawer-helpline.wa {
+  background: #0B5E46;
+  color: #FFFFFF;
+}
+
+/* Mobile inline search strip under sticky header (where #mobileSearchStrip is placed) */
+.mobile-search-strip {
+  display: none;
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--border-light);
+  padding: 8px 12px;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS (<= 960px TABLET, <= 768px PHONE, <= 480px COMPACT)
+   ========================================================================== */
+@media (max-width: 960px) {
+  .mobile-menu-toggle {
+    display: inline-flex;
+  }
+
+  .nav-links,
+  .search-bar-wrap,
+  .nav-actions .btn-back-to-store {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 0 12px;
+  }
+
+  /* Strict 1-line announcement bar on mobile */
+  .top-bar {
+    padding: 0 12px;
+    min-height: 34px;
+    font-size: 0.75rem;
+  }
+
+  .top-bar-inner {
+    justify-content: center;
+    min-height: 34px;
+  }
+
+  .top-bar-left {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .top-bar-left .ayush-badge {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .top-bar-left .live-users-pill,
+  .top-bar-right {
+    display: none;
+  }
+
+  /* 56px Sticky Header — never overflows or clips right icons */
+  .main-header,
+  .top-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .main-header .nav-wrapper,
+  .top-nav .nav-container {
+    height: 56px;
+    padding: 0 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .main-header .container.nav-wrapper {
+    padding: 0 12px;
+  }
+
+  .brand-link,
+  .top-nav .brand-logo {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+
+  .brand-logo-img {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .brand-text-block {
+    min-width: 0;
+  }
+
+  .brand-name,
+  .top-nav .brand-title {
+    font-size: 1.05rem;
+    letter-spacing: 0.8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* Compact icon buttons (>= 44x44px) so Cart icon never clips off screen */
+  .nav-actions .btn-signin {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .nav-actions .btn-signin span:not(.user-avatar-chip):not(.sr-only) {
+    display: none;
+  }
+
+  .nav-actions .btn-icon {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .nav-actions .btn-icon .badge-count {
+    top: 2px;
+    right: 2px;
+  }
+
+  .top-nav .nav-links {
+    display: none !important;
+  }
+
+  .top-nav .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobile-search-strip {
+    display: block;
+  }
+
+  .mobile-search-strip .search-bar-wrap {
+    display: block;
+    width: 100%;
+  }
+
+  .mobile-search-strip .search-input,
+  .mobile-search-strip .search-input:focus {
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  /* Footer links at least 44px tap targets on mobile */
+  .footer-links-list a,
+  .footer-bottom-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  .floating-back-btn {
+    position: static;
+    width: fit-content;
+    margin: 4px 0 6px;
+    min-height: 44px;
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-tagline {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .floating-leaf {
+    display: none !important;
+  }
+}
