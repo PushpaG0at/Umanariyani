@@ -1,0 +1,539 @@
+/**
+ * UMANARAYNI AYURVEDA — Comprehensive Mobile-First UI, Layout, A11y & Performance Audit
+ * Drives local Google Chrome via DevTools Protocol (CDP) across desktop, tablet, and phone viewports.
+ * Usage:
+ *   node scripts/audit-mobile-ui.js --phase=before
+ *   node scripts/audit-mobile-ui.js --phase=after
+ */
+
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+const CHROME_CANDIDATES = [
+  process.env.CHROME_PATH,
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
+].filter(Boolean);
+
+const WIDTHS = [320, 360, 390, 412, 768, 1024];
+const MOBILE_HEIGHT = 844;
+const TABLET_HEIGHT = 1024;
+const DESKTOP_HEIGHT = 900;
+
+function parseArgs() {
+  const args = { phase: 'before', url: process.env.AUDIT_BASE_URL || '' };
+  for (const arg of process.argv.slice(2)) {
+    if (arg.startsWith('--phase=')) args.phase = arg.slice(8).replace(/[^a-z0-9_-]/gi, '');
+    if (arg.startsWith('--url=')) args.url = arg.slice(6);
+  }
+  return args;
+}
+
+function findChrome() {
+  for (const p of CHROME_CANDIDATES) {
+    if (fs.existsSync(p)) return p;
+  }
+  throw new Error('No Chrome/Edge executable found on this machine.');
+}
+
+function waitForHttp(url, timeoutMs = 15000) {
+  const started = Date.now();
+  return new Promise((resolve, reject) => {
+    const attempt = () => {
+      http.get(url, (res) => {
+        let body = '';
+        res.on('data', (d) => (body += d));
+        res.on('end', () => resolve({ status: res.statusCode, body }));
+      }).on('error', () => {
+        if (Date.now() - started > timeoutMs) {
+          return reject(new Error(`Timeout waiting for ${url}`));
+        }
+        setTimeout(attempt, 250);
+      });
+    };
+    attempt();
+  });
+}
+
+function httpGetJson(url) {
+  return new Promise((resolve, reject) => {
+    http.get(url, (res) => {
+      let body = '';
+      res.on('data', (d) => (body += d));
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(body));
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }).on('error', reject);
+  });
+}
+
+class CDPClient {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+  }
+
+  connect() {
+    return new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', () => resolve());
+      this.ws.addEventListener('error', (err) => reject(err));
+      this.ws.addEventListener('message', (event) => {
+        const msg = JSON.parse(event.data.toString());
+        if (msg.id && this.pending.has(msg.id)) {
+          const { resolve: res, reject: rej } = this.pending.get(msg.id);
+          this.pending.delete(msg.id);
+          if (msg.error) rej(new Error(`${msg.error.message} (${msg.error.code})`));
+          else res(msg.result);
+        } else if (msg.method && this.listeners.has(msg.method)) {
+          for (const cb of this.listeners.get(msg.method)) cb(msg.params || {});
+        }
+      });
+    });
+  }
+
+  on(method, cb) {
+    if (!this.listeners.has(method)) this.listeners.set(method, []);
+    this.listeners.get(method).push(cb);
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async eval(expression) {
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true
+    });
+    if (res.exceptionDetails) {
+      throw new Error(res.exceptionDetails.text || 'Runtime evaluation error');
+    }
+    return res.result ? res.result.value : undefined;
+  }
+
+  close() {
+    try { this.ws.close(); } catch (_) {}
+  }
+}
+
+async function seedTestCartBeforeNav(cdp, firstProduct) {
+  if (!firstProduct) return;
+  await cdp.eval(`(() => {
+    try {
+      localStorage.setItem('umanarayani_cart', JSON.stringify([{
+        id: ${JSON.stringify(firstProduct.id)},
+        name: ${JSON.stringify(firstProduct.name)},
+        price: ${Number(firstProduct.price) || 649},
+        mrp: ${Number(firstProduct.mrp) || Number(firstProduct.price) || 849},
+        image: ${JSON.stringify(firstProduct.image || '/images/hair-oil.jpg')},
+        volume: ${JSON.stringify(firstProduct.volume || '200 ml')},
+        quantity: 1
+      }]));
+    } catch (_) {}
+  })()`);
+}
+
+async function collectPageMetrics(cdp, slug, width) {
+  return await cdp.eval(`(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const docEl = document.documentElement;
+    const scrollW = docEl.scrollWidth;
+    const overflowPx = Math.max(0, scrollW - vw);
+
+    // Find overflowing elements if any
+    const overflowEls = [];
+    if (overflowPx > 0) {
+      document.querySelectorAll('body *').forEach((el) => {
+        const st = getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden') return;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && (r.right > vw + 1 || r.left < -1)) {
+          overflowEls.push({
+            tag: el.tagName.toLowerCase(),
+            id: el.id || '',
+            cls: (el.className || '').toString().slice(0, 60),
+            right: Math.round(r.right),
+            left: Math.round(r.left)
+          });
+        }
+      });
+    }
+
+    const isVisible = (el) => {
+      if (!el) return false;
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+
+    // Tap targets check (strict 44x44 for controls/buttons/inputs; prose inline links reported separately)
+    const smallControls = [];
+    const smallInlineLinks = [];
+    const clippedControls = [];
+    const selector = 'a, button, input:not([type="hidden"]), select, textarea, [role="button"]';
+    document.querySelectorAll(selector).forEach((el) => {
+      if (!isVisible(el)) return;
+      const r = el.getBoundingClientRect();
+      const inHorizontalTrack = Boolean(el.closest('.category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-track'));
+      if (!inHorizontalTrack && (r.right > vw + 1 || r.left < -1)) {
+        clippedControls.push({
+          tag: el.tagName.toLowerCase(),
+          id: el.id || '',
+          cls: (el.className || '').toString().slice(0, 45),
+          left: Math.round(r.left),
+          right: Math.round(r.right)
+        });
+      }
+      if (r.right <= 0 || r.left >= vw) return;
+      const w = Math.round(r.width * 10) / 10;
+      const h = Math.round(r.height * 10) / 10;
+      if (w < 43.5 || h < 43.5) {
+        const isInlineProseLink = el.tagName === 'A' && el.closest('p, li, footer, .policy-section, .breadcrumb-list, .amazon-rating-bar');
+        const info = {
+          tag: el.tagName.toLowerCase(),
+          id: el.id || '',
+          cls: (el.className || '').toString().slice(0, 50),
+          text: (el.innerText || el.value || el.getAttribute('aria-label') || el.title || '').trim().slice(0, 30),
+          w,
+          h
+        };
+        if (isInlineProseLink) smallInlineLinks.push(info);
+        else smallControls.push(info);
+      }
+    });
+
+    // Fixed element overlap check against visible key content/inputs/CTAs currently in viewport
+    const fixedEls = [];
+    document.querySelectorAll('body *').forEach((el) => {
+      if (!isVisible(el)) return;
+      const st = getComputedStyle(el);
+      if (st.position === 'fixed') {
+        const r = el.getBoundingClientRect();
+        // Exclude full-viewport backdrops (already transparent/hidden or modal overlays)
+        if (r.width >= vw - 2 && r.height >= vh - 2) return;
+        fixedEls.push({ el, r, id: el.id || '', cls: (el.className || '').toString().slice(0, 50) });
+      }
+    });
+
+    const overlapHits = [];
+    const keyTargets = document.querySelectorAll('button, a, input:not([type="hidden"]), select, textarea, h1, h2, .price-current, .deal-price');
+    for (const fx of fixedEls) {
+      keyTargets.forEach((target) => {
+        if (fx.el === target || fx.el.contains(target) || target.contains(fx.el)) return;
+        if (!isVisible(target)) return;
+        const tr = target.getBoundingClientRect();
+        // Check only targets currently in initial viewport
+        if (tr.bottom <= 0 || tr.top >= vh) return;
+        const ix = Math.max(0, Math.min(fx.r.right, tr.right) - Math.max(fx.r.left, tr.left));
+        const iy = Math.max(0, Math.min(fx.r.bottom, tr.bottom) - Math.max(fx.r.top, tr.top));
+        if (ix > 4 && iy > 4) {
+          overlapHits.push({
+            fixed: fx.id || fx.cls || fx.el.tagName,
+            covered: target.id || (target.className || '').toString().slice(0, 40) || target.tagName,
+            text: (target.innerText || '').trim().slice(0, 25),
+            area: Math.round(ix * iy)
+          });
+        }
+      });
+    }
+
+    // Inputs < 16px check (causes iOS Safari zoom)
+    const smallFontInputs = [];
+    document.querySelectorAll('input:not([type="hidden"]), select, textarea').forEach((el) => {
+      if (!isVisible(el)) return;
+      const fs = parseFloat(getComputedStyle(el).fontSize);
+      if (fs < 16) {
+        smallFontInputs.push({ id: el.id || '', type: el.type || el.tagName.toLowerCase(), fontSize: fs });
+      }
+    });
+
+    // Broken or oversized unsized images check
+    const brokenImgs = [];
+    const unsizedImgs = [];
+    document.querySelectorAll('img').forEach((img) => {
+      if (!isVisible(img)) return;
+      if (!img.complete || img.naturalWidth === 0) {
+        brokenImgs.push(img.getAttribute('src') || img.id || 'unknown');
+      }
+      if (!img.getAttribute('width') || !img.getAttribute('height')) {
+        unsizedImgs.push((img.getAttribute('src') || '').slice(-32));
+      }
+    });
+
+    // Fonts metrics
+    const bodyFontSize = parseFloat(getComputedStyle(document.body).fontSize);
+    const navTiming = performance.getEntriesByType('navigation')[0];
+    const resources = performance.getEntriesByType('resource');
+    const totalTransferBytes = resources.reduce((sum, r) => sum + (r.transferSize || 0), 0) + (navTiming?.transferSize || 0);
+    const imageBytes = resources.filter(r => r.initiatorType === 'img' || /\.(png|jpe?g|webp|gif|svg)/i.test(r.name)).reduce((s, r) => s + (r.transferSize || 0), 0);
+
+    return {
+      slug: ${JSON.stringify(slug)},
+      width: ${width},
+      vw,
+      scrollW,
+      overflowPx,
+      overflowSample: overflowEls.slice(0, 5),
+      smallControlsCount: smallControls.length,
+      smallControlsSample: smallControls.slice(0, 8),
+      clippedControlsCount: clippedControls.length,
+      clippedSample: clippedControls.slice(0, 5),
+      smallInlineLinksCount: smallInlineLinks.length,
+      fixedOverlapCount: overlapHits.length,
+      overlapSample: overlapHits.slice(0, 5),
+      smallFontInputs,
+      brokenImgs,
+      unsizedImgCount: unsizedImgs.length,
+      bodyFontSize,
+      cls: window.__auditCLS ?? null,
+      lcpMs: window.__auditLCP ?? null,
+      dclMs: navTiming ? Math.round(navTiming.domContentLoadedEventEnd) : null,
+      loadMs: navTiming ? Math.round(navTiming.loadEventEnd) : null,
+      totalTransferKB: Math.round(totalTransferBytes / 1024),
+      imageTransferKB: Math.round(imageBytes / 1024)
+    };
+  })()`);
+}
+
+async function inspectQrImage(cdp, baseUrl) {
+  try {
+    await cdp.send('Page.navigate', { url: `${baseUrl}/cart.html` });
+    await new Promise((r) => setTimeout(r, 900));
+    const decoded = await cdp.eval(`(async () => {
+      if (typeof BarcodeDetector === 'undefined') return { supported: false };
+      try {
+        const img = document.getElementById('qrDisplayImage');
+        if (!img || !img.complete) return { supported: true, error: 'img not ready' };
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        const codes = await detector.detect(img);
+        return { supported: true, codes: codes.map(c => c.rawValue) };
+      } catch (e) {
+        return { supported: true, error: e.message };
+      }
+    })()`);
+    return decoded;
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
+async function run() {
+  const args = parseArgs();
+  const outDir = path.join(ROOT_DIR, 'screenshots-audit', args.phase);
+  fs.mkdirSync(outDir, { recursive: true });
+
+  let serverProc = null;
+  let baseUrl = args.url;
+
+  if (!baseUrl) {
+    const port = 3199;
+    baseUrl = `http://127.0.0.1:${port}`;
+    serverProc = spawn(process.execPath, ['server.js'], {
+      cwd: ROOT_DIR,
+      env: { ...process.env, PORT: String(port), PHONEPE_ENABLED: 'false' },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    let serverErr = '';
+    serverProc.stderr.on('data', (d) => (serverErr += d.toString()));
+    try {
+      await waitForHttp(`${baseUrl}/api/health`, 15000);
+    } catch (err) {
+      if (serverProc) serverProc.kill();
+      throw new Error(`Failed to start local server: ${err.message}\n${serverErr}`);
+    }
+  }
+
+  let firstProduct = { id: 'ayurvedic-hair-oil', name: 'UMANARAYNI AYURVEDIC HAIR OIL', price: 649, image: '/images/hair-oil.jpg', volume: '200 ml' };
+  try {
+    const prodRes = await httpGetJson(`${baseUrl}/api/products`);
+    if (prodRes && Array.isArray(prodRes.products) && prodRes.products.length > 0) {
+      firstProduct = prodRes.products[0];
+    }
+  } catch (_) {}
+
+  const pages = [
+    { slug: 'home', path: '/index.html' },
+    { slug: 'product', path: `/product.html?id=${encodeURIComponent(firstProduct.id)}` },
+    { slug: 'cart', path: '/cart.html' },
+    { slug: 'signin', path: '/signin.html' },
+    { slug: 'success', path: '/success.html' },
+    { slug: 'contact', path: '/contact.html' },
+    { slug: 'privacy', path: '/privacy.html' },
+    { slug: 'terms', path: '/terms.html' },
+    { slug: 'shipping', path: '/shipping.html' },
+    { slug: 'refund', path: '/refund.html' },
+    { slug: 'admin', path: '/admin.html' }
+  ];
+
+  const chromePath = findChrome();
+  const userDataDir = fs.mkdtempSync(path.join(ROOT_DIR, 'screenshots-audit', `.chrome-${args.phase}-`));
+  const chromeProc = spawn(chromePath, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    'about:blank'
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+  let cdpWsUrl = '';
+  try {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Chrome DevTools startup timeout')), 15000);
+      const onData = (chunk) => {
+        const text = chunk.toString();
+        const m = text.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) {
+          clearTimeout(timeout);
+          cdpWsUrl = m[1];
+          resolve();
+        }
+      };
+      chromeProc.stderr.on('data', onData);
+      chromeProc.stdout.on('data', onData);
+    });
+
+    const pagesList = await httpGetJson(cdpWsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'));
+    const tab = pagesList.find((t) => t.type === 'page') || pagesList[0];
+    const cdp = new CDPClient(tab.webSocketDebuggerUrl);
+    await cdp.connect();
+
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('DOM.enable');
+    await cdp.send('Audits.enable');
+    await cdp.send('Performance.enable');
+
+    const cspIssues = [];
+    const runtimeErrors = [];
+    cdp.on('Audits.issueAdded', (params) => {
+      const code = params.issue?.code;
+      if (code === 'ContentSecurityPolicyIssue') {
+        cspIssues.push(params.issue.details?.contentSecurityPolicyIssueDetails || {});
+      }
+    });
+    cdp.on('Runtime.exceptionThrown', (params) => {
+      runtimeErrors.push(params.exceptionDetails?.text || 'Uncaught exception');
+    });
+
+    // Inject CLS & LCP observers before every document load
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        window.__auditCLS = 0;
+        window.__auditLCP = null;
+        try {
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              if (!entry.hadRecentInput) window.__auditCLS += entry.value;
+            }
+          }).observe({ type: 'layout-shift', buffered: true });
+        } catch (_) {}
+        try {
+          new PerformanceObserver((list) => {
+            const entries = list.getEntries();
+            const last = entries[entries.length - 1];
+            if (last) window.__auditLCP = Math.round(last.startTime);
+          }).observe({ type: 'largest-contentful-paint', buffered: true });
+        } catch (_) {}
+      })()`
+    });
+
+    // First decode PhonePe QR if BarcodeDetector is supported (so we never guess UPI VPA!)
+    const qrDecoded = await inspectQrImage(cdp, baseUrl);
+    console.log('[QR Decode Check]', JSON.stringify(qrDecoded));
+
+    const results = [];
+    const screenshotPages = new Set(['home', 'product', 'cart', 'signin', 'contact', 'admin']);
+    const screenshotWidths = new Set([360, 390, 768]);
+
+    for (const width of WIDTHS) {
+      const isMobile = width <= 480;
+      const height = isMobile ? MOBILE_HEIGHT : (width <= 768 ? TABLET_HEIGHT : DESKTOP_HEIGHT);
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: isMobile ? 2 : 1,
+        mobile: isMobile,
+        screenWidth: width,
+        screenHeight: height
+      });
+
+      for (const p of pages) {
+        await cdp.send('Page.navigate', { url: `${baseUrl}${p.path}` });
+        await new Promise((r) => setTimeout(r, 1200));
+
+        if (p.slug === 'cart') {
+          await seedTestCartBeforeNav(cdp, firstProduct);
+          await cdp.send('Page.reload', { ignoreCache: false });
+          await new Promise((r) => setTimeout(r, 1100));
+        }
+
+        const metrics = await collectPageMetrics(cdp, p.slug, width);
+        results.push(metrics);
+
+        if (screenshotPages.has(p.slug) && screenshotWidths.has(width)) {
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          const shotPath = path.join(outDir, `${p.slug}-${width}.png`);
+          fs.writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
+        }
+      }
+    }
+
+    const summary = {
+      phase: args.phase,
+      timestamp: new Date().toISOString(),
+      qrDecoded,
+      cspIssueCount: cspIssues.length,
+      cspIssues: cspIssues.slice(0, 10),
+      runtimeErrorCount: runtimeErrors.length,
+      runtimeErrors: runtimeErrors.slice(0, 10),
+      results
+    };
+
+    fs.writeFileSync(path.join(ROOT_DIR, 'screenshots-audit', `audit-${args.phase}.json`), JSON.stringify(summary, null, 2));
+
+    console.log(`\n=== AUDIT SUMMARY (${args.phase.toUpperCase()}) ===`);
+    console.log(`CSP Issues: ${cspIssues.length} | Runtime Errors: ${runtimeErrors.length}`);
+    for (const r of results) {
+      if (r.overflowPx > 0 || r.clippedControlsCount > 0 || r.fixedOverlapCount > 0 || (r.width <= 412 && r.smallControlsCount > 0) || r.smallFontInputs.length > 0 || r.brokenImgs.length > 0) {
+        console.log(
+          `[${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px clipped=${r.clippedControlsCount} smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} smallInputs=${r.smallFontInputs.length} brokenImgs=${r.brokenImgs.length} LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
+        );
+      } else {
+        console.log(
+          `[PASS ${r.slug} @ ${r.width}px] overflow=0 clipped=0 smallBtns=${r.smallControlsCount} overlap=0 LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
+        );
+      }
+    }
+
+    cdp.close();
+  } finally {
+    try { chromeProc.kill(); } catch (_) {}
+    if (serverProc) {
+      try { serverProc.kill(); } catch (_) {}
+    }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) {}
+  }
+}
+
+run().catch((err) => {
+  console.error('Audit failed:', err);
+  process.exit(1);
+});
