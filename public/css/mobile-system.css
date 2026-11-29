@@ -1058,7 +1058,7 @@ body:not(.scroll-past-hero) .whatsapp-floating-bubble,
    FLOATING ACTION CONTROLS & SAFE-AREA BOTTOM PADDING
    ========================================================================== */
 .main-footer {
-  padding-bottom: calc(116px + env(safe-area-inset-bottom)) !important;
+  padding-bottom: calc(156px + env(safe-area-inset-bottom)) !important;
 }
 
 @media (min-width: 769px) {
