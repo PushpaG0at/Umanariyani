@@ -529,6 +529,24 @@ const orderLimiter = rateLimit({
   }
 });
 
+// Dedicated Review Submission Limiter (anti-spam / flood protection per verified customer or IP)
+const REVIEW_RATE_LIMIT_MAX = parseInt(process.env.REVIEW_RATE_LIMIT_MAX || '10', 10);
+const reviewLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: REVIEW_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { keyGeneratorIpFallback: false },
+  keyGenerator: (req) => {
+    return req.user?.id ? `rev_${req.user.id}` : req.ip;
+  },
+  message: {
+    success: false,
+    code: 'REVIEW_RATE_LIMIT',
+    message: 'Too many review submissions. Please wait 15 minutes before submitting another review.'
+  }
+});
+
 app.use('/api/', globalApiLimiter);
 
 // Public configuration endpoint (serves Turnstile Site Key & safe checkout flags dynamically to client)
@@ -1573,13 +1591,19 @@ function formatProduct(p) {
     }
   };
 
+  const count = Math.max(0, Number(p.ratingCount) || 0);
+  const rawRating = Number(p.rating);
+  const ratingVal = count > 0 && Number.isFinite(rawRating) && rawRating > 0
+    ? Number(rawRating.toFixed(2))
+    : 0;
+
   return {
     ...p,
     price: Number(p.price),
     mrp: p.mrp != null ? Number(p.mrp) : undefined,
     discountPercent: Number(p.discountPercent) || 0,
-    rating: Number(p.rating) || 5.0,
-    ratingCount: Number(p.ratingCount) || 0,
+    rating: ratingVal,
+    ratingCount: count,
     stockCount: Number(p.stockCount) || 0,
     inStock: Boolean(p.inStock),
     gallery: parseJsonField(p.gallery, [p.image || "images/ayurvedic_herbs_circle.jpg"]),
@@ -1614,10 +1638,125 @@ function formatHerb(h) {
 function formatReview(r) {
   if (!r) return null;
   return {
-    ...r,
-    rating: Number(r.rating) || 5,
-    helpfulCount: Number(r.helpfulCount) || 0,
+    id: r.id,
+    productId: r.productId,
+    author: r.author,
+    location: r.location || 'India',
+    rating: Number(r.rating) || 0,
+    date: r.date,
+    title: r.title || '',
+    body: r.body,
     verifiedPurchase: Boolean(r.verifiedPurchase),
+    helpfulCount: Number(r.helpfulCount) || 0,
+    status: r.status || 'pending',
+    created_at: r.created_at
+  };
+}
+
+function formatAdminReview(r) {
+  if (!r) return null;
+  return {
+    ...formatReview(r),
+    userId: r.userId || null,
+    orderId: r.orderId || null,
+    productName: r.productName || r.productId,
+    moderatedBy: r.moderatedBy || null,
+    moderatedAt: r.moderatedAt || null,
+    moderationNote: r.moderationNote || null
+  };
+}
+
+function stripSocialProofBadge(badge) {
+  if (!badge || typeof badge !== 'string') return '';
+  const trimmed = badge.trim().slice(0, 50);
+  if (/bestseller|amazon'?s choice|top rated|most popular|#1/i.test(trimmed)) {
+    return '';
+  }
+  return trimmed;
+}
+
+async function getApprovedReviewAggregatesMap() {
+  const [rows] = await db.query(
+    "SELECT productId, COUNT(*) AS approvedCount, COALESCE(ROUND(AVG(rating), 2), 0) AS approvedAvg FROM reviews WHERE status = 'approved' GROUP BY productId"
+  );
+  const map = new Map();
+  for (const row of rows) {
+    const count = Number(row.approvedCount) || 0;
+    const avg = count > 0 ? Number(Number(row.approvedAvg).toFixed(2)) : 0;
+    map.set(row.productId, { rating: avg, ratingCount: count });
+  }
+  return map;
+}
+
+function parseOrderItemsSafe(items) {
+  if (Array.isArray(items)) return items;
+  if (typeof items === 'string') {
+    try {
+      const parsed = JSON.parse(items);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/**
+ * Returns paid/delivered orders belonging to the authenticated user that contain productId
+ * and do NOT yet have a review for (orderId, productId). Enforces 1 review per order item.
+ */
+async function getVerifiedReviewEligibility(user, productId) {
+  if (!user || !user.id || !productId) {
+    return { eligibleOrders: [], alreadyReviewedOrderIds: [], matchedOrderCount: 0 };
+  }
+
+  const userEmail = (user.email || '').trim().toLowerCase();
+  const [orderRows] = await db.query(
+    `SELECT id, userId, customerEmail, city, state, paymentStatus, orderStatus, items, created_at
+     FROM orders
+     WHERE (userId = ? OR (userId IS NULL AND ? <> '' AND LOWER(customerEmail) = LOWER(?)))
+       AND (LOWER(COALESCE(paymentStatus, '')) = 'paid' OR LOWER(COALESCE(orderStatus, '')) = 'delivered')
+       AND LOWER(COALESCE(orderStatus, '')) NOT IN ('cancelled', 'failed', 'expired')
+       AND LOWER(COALESCE(paymentStatus, '')) NOT IN ('failed', 'refunded', 'refund required', 'refund pending', 'cancelled', 'expired')
+     ORDER BY created_at DESC`,
+    [String(user.id), userEmail, userEmail]
+  );
+
+  const matchingOrders = [];
+  for (const ord of orderRows) {
+    const items = parseOrderItemsSafe(ord.items);
+    const hasProduct = items.some((it) => it && String(it.id || it.productId || '') === String(productId));
+    if (hasProduct) {
+      matchingOrders.push(ord);
+    }
+  }
+
+  if (matchingOrders.length === 0) {
+    return { eligibleOrders: [], alreadyReviewedOrderIds: [], matchedOrderCount: 0 };
+  }
+
+  const orderIds = matchingOrders.map((o) => o.id);
+  const [existingRevs] = await db.query(
+    'SELECT orderId FROM reviews WHERE productId = ? AND orderId IN (?)',
+    [productId, orderIds]
+  );
+  const reviewedSet = new Set(existingRevs.map((r) => String(r.orderId)));
+
+  const eligibleOrders = matchingOrders
+    .filter((o) => !reviewedSet.has(String(o.id)))
+    .map((o) => ({
+      orderId: o.id,
+      city: o.city || '',
+      state: o.state || '',
+      paymentStatus: o.paymentStatus,
+      orderStatus: o.orderStatus,
+      createdAt: o.created_at
+    }));
+
+  return {
+    eligibleOrders,
+    alreadyReviewedOrderIds: Array.from(reviewedSet),
+    matchedOrderCount: matchingOrders.length
   };
 }
 
@@ -1664,7 +1803,11 @@ app.get('/api/products', async (req, res) => {
     }
 
     const [rows] = await db.query(query, params);
-    const products = rows.map(formatProduct);
+    const aggMap = await getApprovedReviewAggregatesMap();
+    const products = rows.map(row => {
+      const stats = aggMap.get(row.id) || { rating: 0, ratingCount: 0 };
+      return formatProduct({ ...row, rating: stats.rating, ratingCount: stats.ratingCount });
+    });
 
     res.json({
       success: true,
@@ -1689,9 +1832,16 @@ app.get('/api/products/:id', async (req, res) => {
       });
     }
 
+    const [aggRows] = await db.query(
+      "SELECT COUNT(*) AS approvedCount, COALESCE(ROUND(AVG(rating), 2), 0) AS approvedAvg FROM reviews WHERE productId = ? AND status = 'approved'",
+      [req.params.id]
+    );
+    const approvedCount = Number(aggRows[0]?.approvedCount || 0);
+    const approvedAvg = approvedCount > 0 ? Number(Number(aggRows[0].approvedAvg).toFixed(2)) : 0;
+
     res.json({
       success: true,
-      product: formatProduct(rows[0])
+      product: formatProduct({ ...rows[0], rating: approvedAvg, ratingCount: approvedCount })
     });
   } catch (err) {
     console.error('Error fetching product by ID from MySQL:', err);
@@ -1794,9 +1944,9 @@ const handleCreateProduct = async (req, res) => {
       price: Number(price),
       mrp: calculatedMrp,
       discountPercent,
-      rating: 5.0,
-      ratingCount: 1,
-      badge: "New Launch",
+      rating: 0,
+      ratingCount: 0,
+      badge: stripSocialProofBadge(req.body.badge),
       volume: volume || "200 ml",
       image: finalImage,
       gallery: finalGallery,
@@ -2032,7 +2182,7 @@ const handleUpdateProduct = async (req, res) => {
       JSON.stringify(Array.isArray(finalGallery) ? finalGallery : [finalImage]),
       inStock !== undefined ? (inStock === 'true' || inStock === true || inStock === 1 || inStock === '1') : current.inStock,
       stockCount !== undefined && stockCount !== '' ? Number(stockCount) : current.stockCount,
-      badge !== undefined ? badge : null,
+      badge !== undefined ? stripSocialProofBadge(badge) : null,
       shortDescription !== undefined ? shortDescription : null,
       description !== undefined ? description : null,
       JSON.stringify(Array.isArray(parsedBenefits) ? parsedBenefits : []),
@@ -2043,6 +2193,12 @@ const handleUpdateProduct = async (req, res) => {
     ]);
 
     const [updated] = await db.query('SELECT * FROM products WHERE id = ?', [id]);
+    const [aggRows] = await db.query(
+      "SELECT COUNT(*) AS approvedCount, COALESCE(ROUND(AVG(rating), 2), 0) AS approvedAvg FROM reviews WHERE productId = ? AND status = 'approved'",
+      [id]
+    );
+    const approvedCount = Number(aggRows[0]?.approvedCount || 0);
+    const approvedAvg = approvedCount > 0 ? Number(Number(aggRows[0].approvedAvg).toFixed(2)) : 0;
 
     await db.recordAdminAuditLog({
       adminId: req.user?.id,
@@ -2057,7 +2213,7 @@ const handleUpdateProduct = async (req, res) => {
     res.json({
       success: true,
       message: 'Product updated successfully in MySQL',
-      product: formatProduct(updated[0])
+      product: formatProduct({ ...updated[0], rating: approvedAvg, ratingCount: approvedCount })
     });
   } catch (err) {
     console.error('Error updating product in MySQL:', err);
@@ -2194,11 +2350,48 @@ app.get('/api/users/stream', (req, res) => {
   });
 });
 
-// 7. Reviews API
+// 7. Reviews API (Strictly verified purchase + admin moderation + rate limiting)
+app.get('/api/reviews/:productId/eligibility', authenticateToken(false), async (req, res) => {
+  try {
+    const { productId } = req.params;
+    const [prodRows] = await db.query('SELECT id FROM products WHERE id = ?', [productId]);
+    if (prodRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    if (!req.user || !req.user.id) {
+      return res.json({
+        success: true,
+        authenticated: false,
+        eligible: false,
+        eligibleOrders: [],
+        alreadyReviewedCount: 0
+      });
+    }
+
+    const [userRows] = await db.query('SELECT id, name, email FROM users WHERE id = ?', [req.user.id]);
+    const effectiveUser = userRows[0] || { id: req.user.id, name: req.user.name || '', email: req.user.email || '' };
+    const eligibility = await getVerifiedReviewEligibility(effectiveUser, productId);
+
+    return res.json({
+      success: true,
+      authenticated: true,
+      eligible: eligibility.eligibleOrders.length > 0,
+      eligibleOrders: eligibility.eligibleOrders,
+      alreadyReviewedCount: eligibility.alreadyReviewedOrderIds.length,
+      matchedOrderCount: eligibility.matchedOrderCount,
+      userName: effectiveUser.name || ''
+    });
+  } catch (err) {
+    console.error('Error checking review eligibility:', err);
+    res.status(500).json({ success: false, message: 'Could not verify review eligibility' });
+  }
+});
+
 app.get('/api/reviews/:productId', async (req, res) => {
   try {
     const [rows] = await db.query(
-      'SELECT * FROM reviews WHERE productId = ? ORDER BY created_at DESC',
+      "SELECT * FROM reviews WHERE productId = ? AND status = 'approved' ORDER BY created_at DESC",
       [req.params.productId]
     );
 
@@ -2213,62 +2406,122 @@ app.get('/api/reviews/:productId', async (req, res) => {
   }
 });
 
-app.post('/api/reviews/:productId', async (req, res) => {
+app.post('/api/reviews/:productId', authenticateToken(true), reviewLimiter, async (req, res) => {
   try {
-    const { author, rating, title, body, location } = req.body;
-    if (!author || !rating || !body) {
-      return res.status(400).json({ success: false, message: 'Author, rating, and review text are required' });
+    const productId = req.params.productId;
+    const [prodRows] = await db.query('SELECT id, name FROM products WHERE id = ?', [productId]);
+    if (prodRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
     }
 
-    const productId = req.params.productId;
+    const parsedRating = Number(req.body.rating);
+    if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Rating must be a whole number from 1 to 5'
+      });
+    }
+
+    const cleanBody = String(req.body.body || '').trim();
+    if (cleanBody.length < 10 || cleanBody.length > 2000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Review text must be between 10 and 2000 characters'
+      });
+    }
+
+    const [userRows] = await db.query('SELECT id, name, email FROM users WHERE id = ?', [req.user.id]);
+    const effectiveUser = userRows[0] || { id: req.user.id, name: req.user.name || '', email: req.user.email || '' };
+    const cleanAuthor = String(req.body.author || effectiveUser.name || '').trim().slice(0, 80);
+    if (cleanAuthor.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: 'Reviewer display name must be at least 2 characters'
+      });
+    }
+
+    const eligibility = await getVerifiedReviewEligibility(effectiveUser, productId);
+    const requestedOrderId = req.body.orderId ? String(req.body.orderId).trim() : null;
+
+    if (requestedOrderId && eligibility.alreadyReviewedOrderIds.includes(requestedOrderId)) {
+      return res.status(409).json({
+        success: false,
+        code: 'REVIEW_ALREADY_EXISTS',
+        message: 'A review has already been submitted for this order item.'
+      });
+    }
+
+    const chosenOrder = requestedOrderId
+      ? eligibility.eligibleOrders.find((o) => String(o.orderId) === requestedOrderId)
+      : eligibility.eligibleOrders[0];
+
+    if (!chosenOrder) {
+      const msg = eligibility.matchedOrderCount > 0 && eligibility.eligibleOrders.length === 0
+        ? 'You have already submitted reviews for all your paid/delivered orders of this product.'
+        : 'Only customers with a paid or delivered order for this product can submit a review.';
+      const statusCode = eligibility.matchedOrderCount > 0 && eligibility.eligibleOrders.length === 0 ? 409 : 403;
+      return res.status(statusCode).json({
+        success: false,
+        code: statusCode === 409 ? 'REVIEW_ALREADY_EXISTS' : 'VERIFIED_PURCHASE_REQUIRED',
+        message: msg
+      });
+    }
+
+    const cleanTitle = String(req.body.title || '').trim().slice(0, 150) || 'Customer Review';
+    const orderLocation = [chosenOrder.city, chosenOrder.state].filter(Boolean).join(', ');
+    const cleanLocation = String(req.body.location || orderLocation || 'India').trim().slice(0, 100) || 'India';
+
     const newReview = {
-      id: `rev_${Date.now()}`,
+      id: `rev_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
       productId,
-      author,
-      location: location || "India",
-      rating: Number(rating),
+      userId: String(req.user.id),
+      orderId: String(chosenOrder.orderId),
+      author: cleanAuthor,
+      location: cleanLocation,
+      rating: parsedRating,
       date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
-      title: title || "Verified Customer Review",
-      body,
+      title: cleanTitle,
+      body: cleanBody,
       verifiedPurchase: true,
-      helpfulCount: 0
+      helpfulCount: 0,
+      status: 'pending'
     };
 
-    await db.query(`
-      INSERT INTO reviews (id, productId, author, location, rating, date, title, body, verifiedPurchase, helpfulCount)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
-      newReview.id,
-      newReview.productId,
-      newReview.author,
-      newReview.location,
-      newReview.rating,
-      newReview.date,
-      newReview.title,
-      newReview.body,
-      newReview.verifiedPurchase,
-      newReview.helpfulCount
-    ]);
-
-    // Recalculate average rating & count for the product
     try {
-      const [stats] = await db.query(
-        'SELECT AVG(rating) AS avgRating, COUNT(*) AS countReviews FROM reviews WHERE productId = ?',
-        [productId]
-      );
-      if (stats.length > 0 && stats[0].countReviews > 0) {
-        const avg = Number(stats[0].avgRating).toFixed(1);
-        const count = Number(stats[0].countReviews);
-        await db.query('UPDATE products SET rating = ?, ratingCount = ? WHERE id = ?', [avg, count, productId]);
+      await db.query(`
+        INSERT INTO reviews (id, productId, userId, orderId, author, location, rating, date, title, body, verifiedPurchase, helpfulCount, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        newReview.id,
+        newReview.productId,
+        newReview.userId,
+        newReview.orderId,
+        newReview.author,
+        newReview.location,
+        newReview.rating,
+        newReview.date,
+        newReview.title,
+        newReview.body,
+        newReview.verifiedPurchase,
+        newReview.helpfulCount,
+        newReview.status
+      ]);
+    } catch (insertErr) {
+      if (insertErr.code === 'ER_DUP_ENTRY' || insertErr.errno === 1062) {
+        return res.status(409).json({
+          success: false,
+          code: 'REVIEW_ALREADY_EXISTS',
+          message: 'A review has already been submitted for this order item.'
+        });
       }
-    } catch (e) {
-      console.warn('Could not update product rating aggregate:', e.message);
+      throw insertErr;
     }
 
     res.status(201).json({
       success: true,
-      message: 'Review posted successfully',
-      review: newReview
+      pendingModeration: true,
+      message: 'Thank you! Your verified review has been submitted and is awaiting moderation approval.',
+      review: formatReview(newReview)
     });
   } catch (err) {
     console.error('Error posting review to MySQL:', err);
@@ -4879,6 +5132,168 @@ app.post('/api/admin/orders/:id/status', authenticateToken(false), requireAdmin,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
+ * Admin Review Moderation Queue: list reviews by status without allowing rating/count editing.
+ */
+app.get('/api/admin/reviews', authenticateToken(false), requireAdmin, async (req, res) => {
+  try {
+    const statusFilter = String(req.query.status || 'all').toLowerCase();
+    const allowedFilters = ['pending', 'approved', 'rejected', 'all'];
+    if (!allowedFilters.includes(statusFilter)) {
+      return res.status(400).json({ success: false, message: 'Invalid status filter' });
+    }
+
+    let query = `
+      SELECT r.*, p.name AS productName
+      FROM reviews r
+      LEFT JOIN products p ON r.productId = p.id
+    `;
+    const params = [];
+    if (statusFilter !== 'all') {
+      query += ' WHERE r.status = ?';
+      params.push(statusFilter);
+    }
+    query += " ORDER BY FIELD(r.status, 'pending', 'approved', 'rejected'), r.created_at DESC LIMIT 200";
+
+    const [rows] = await db.query(query, params);
+    const [countRows] = await db.query(
+      'SELECT status, COUNT(*) AS cnt FROM reviews GROUP BY status'
+    );
+    const counts = { pending: 0, approved: 0, rejected: 0 };
+    for (const c of countRows) {
+      if (c.status in counts) counts[c.status] = Number(c.cnt) || 0;
+    }
+
+    res.json({
+      success: true,
+      counts,
+      reviews: rows.map(formatAdminReview)
+    });
+  } catch (err) {
+    console.error('Error fetching admin reviews:', err);
+    res.status(500).json({ success: false, message: 'Database error fetching reviews for moderation' });
+  }
+});
+
+/**
+ * Admin Review Moderation Action: approve or reject only (cannot edit ratings/counts).
+ * Logs immutable audit entry and recalculates product rating strictly from approved reviews.
+ */
+async function handleModerateReview(req, res) {
+  const { reviewId } = req.params;
+  const { action, note } = req.body || {};
+  const adminEmail = (req.user && req.user.email) || 'admin';
+
+  if (req.body && (req.body.rating !== undefined || req.body.ratingCount !== undefined || req.body.helpfulCount !== undefined || req.body.verifiedPurchase !== undefined)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Administrators cannot edit review ratings, counts, or verified-purchase flags; only approve or reject is permitted.'
+    });
+  }
+
+  if (!['approve', 'reject'].includes(action)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid moderation action. Must be "approve" or "reject".'
+    });
+  }
+
+  const newStatus = action === 'approve' ? 'approved' : 'rejected';
+  const cleanNote = note ? String(note).trim().slice(0, 500) : null;
+
+  const conn = await db.pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const [existingRows] = await conn.query('SELECT * FROM reviews WHERE id = ? FOR UPDATE', [reviewId]);
+    if (existingRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Review not found' });
+    }
+
+    const review = existingRows[0];
+    if (action === 'approve' && (!review.verifiedPurchase || !review.orderId)) {
+      await conn.rollback();
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot approve an unverified review that is not linked to a paid or delivered order.'
+      });
+    }
+
+    await conn.query(
+      'UPDATE reviews SET status = ?, moderatedBy = ?, moderatedAt = NOW(), moderationNote = ? WHERE id = ?',
+      [newStatus, adminEmail, cleanNote, reviewId]
+    );
+
+    const newAggregate = await db.recalculateProductRating(review.productId, conn);
+    await conn.commit();
+
+    await db.recordAdminAuditLog({
+      adminId: req.user?.id,
+      adminEmail,
+      action: action === 'approve' ? 'REVIEW_APPROVE' : 'REVIEW_REJECT',
+      resourceType: 'review',
+      resourceId: reviewId,
+      details: {
+        productId: review.productId,
+        orderId: review.orderId || null,
+        previousStatus: review.status,
+        newStatus,
+        rating: Number(review.rating),
+        note: cleanNote,
+        recalculatedProductRating: newAggregate.rating,
+        recalculatedRatingCount: newAggregate.ratingCount
+      },
+      req
+    });
+
+    const [updatedRows] = await db.query('SELECT r.*, p.name AS productName FROM reviews r LEFT JOIN products p ON r.productId = p.id WHERE r.id = ?', [reviewId]);
+
+    res.json({
+      success: true,
+      message: `Review ${reviewId} has been ${newStatus}.`,
+      review: formatAdminReview(updatedRows[0] || { ...review, status: newStatus }),
+      aggregate: newAggregate
+    });
+  } catch (err) {
+    await conn.rollback();
+    console.error('Error moderating review:', err);
+    res.status(500).json({ success: false, message: 'Database error moderating review' });
+  } finally {
+    conn.release();
+  }
+}
+
+app.post('/api/admin/reviews/:reviewId/moderate', authenticateToken(false), requireAdmin, handleModerateReview);
+app.patch('/api/admin/reviews/:reviewId', authenticateToken(false), requireAdmin, handleModerateReview);
+
+/**
+ * Admin Audit Log Viewer (defaults to review moderation logs or specified resourceType).
+ */
+app.get('/api/admin/audit-logs', authenticateToken(false), requireAdmin, async (req, res) => {
+  try {
+    const resourceType = req.query.resourceType ? String(req.query.resourceType).trim() : '';
+    let sql = 'SELECT id, admin_id, admin_email, action, resource_type, resource_id, details, created_at FROM admin_audit_logs';
+    const params = [];
+    if (resourceType) {
+      sql += ' WHERE resource_type = ?';
+      params.push(resourceType);
+    }
+    sql += ' ORDER BY created_at DESC LIMIT 100';
+
+    const [rows] = await db.query(sql, params);
+    const logs = rows.map(row => ({
+      ...row,
+      details: typeof row.details === 'string' ? (() => { try { return JSON.parse(row.details); } catch { return row.details; } })() : row.details
+    }));
+
+    res.json({ success: true, logs });
+  } catch (err) {
+    console.error('Error fetching admin audit logs:', err);
+    res.status(500).json({ success: false, message: 'Database error fetching audit logs' });
   }
 });
 
