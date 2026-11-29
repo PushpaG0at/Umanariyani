@@ -317,7 +317,7 @@ function renderProductsGrid(products) {
                 <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <span class="desktop-only-label">WhatsApp</span>
               </a>
               <button type="button" class="btn-card-ai" data-product-id="${escapeHtml(product.id)}" data-product-name="${escapeHtml(product.name)}" title="Ask AI Vaidya about ${escapeHtml(product.name)}" aria-label="Ask AI Vaidya about ${escapeHtml(product.name)}">
-                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> <span class="desktop-only-label">AI</span>
+                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> <span>AI</span>
               </button>
             </div>
           </div>

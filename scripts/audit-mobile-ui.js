@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const CHROME_CANDIDATES = [
@@ -25,10 +25,15 @@ const TABLET_HEIGHT = 1024;
 const DESKTOP_HEIGHT = 900;
 
 function parseArgs() {
-  const args = { phase: 'before', url: process.env.AUDIT_BASE_URL || '' };
+  const args = { phase: 'before', url: process.env.AUDIT_BASE_URL || '', cold: false, widths: WIDTHS };
   for (const arg of process.argv.slice(2)) {
     if (arg.startsWith('--phase=')) args.phase = arg.slice(8).replace(/[^a-z0-9_-]/gi, '');
     if (arg.startsWith('--url=')) args.url = arg.slice(6);
+    if (arg === '--cold') args.cold = true;
+    if (arg.startsWith('--widths=')) {
+      const parsed = arg.slice(9).split(',').map((n) => parseInt(n.trim(), 10)).filter((n) => Number.isFinite(n) && n >= 280);
+      if (parsed.length > 0) args.widths = parsed;
+    }
   }
   return args;
 }
@@ -106,10 +111,17 @@ class CDPClient {
     this.listeners.get(method).push(cb);
   }
 
-  send(method, params = {}) {
+  send(method, params = {}, timeoutMs = 15000) {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`CDP timeout after ${timeoutMs}ms on ${method}`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (val) => { clearTimeout(timer); resolve(val); },
+        reject: (err) => { clearTimeout(timer); reject(err); }
+      });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
@@ -190,6 +202,7 @@ async function collectPageMetrics(cdp, slug, width) {
     const selector = 'a, button, input:not([type="hidden"]), select, textarea, [role="button"]';
     document.querySelectorAll(selector).forEach((el) => {
       if (!isVisible(el)) return;
+      if (el.classList.contains('file-input-hidden')) return;
       const r = el.getBoundingClientRect();
       const inHorizontalTrack = Boolean(el.closest('.category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-track'));
       if (!inHorizontalTrack && (r.right > vw + 1 || r.left < -1)) {
@@ -226,8 +239,9 @@ async function collectPageMetrics(cdp, slug, width) {
       const st = getComputedStyle(el);
       if (st.position === 'fixed') {
         const r = el.getBoundingClientRect();
-        // Exclude full-viewport backdrops (already transparent/hidden or modal overlays)
-        if (r.width >= vw - 2 && r.height >= vh - 2) return;
+        // Exclude full-viewport backdrops (accounts for desktop/tablet scrollbar width)
+        const cw = docEl.clientWidth || vw;
+        if (r.width >= cw - 2 && r.height >= vh - 2) return;
         fixedEls.push({ el, r, id: el.id || '', cls: (el.className || '').toString().slice(0, 50) });
       }
     });
@@ -269,7 +283,9 @@ async function collectPageMetrics(cdp, slug, width) {
     const unsizedImgs = [];
     document.querySelectorAll('img').forEach((img) => {
       if (!isVisible(img)) return;
-      if (!img.complete || img.naturalWidth === 0) {
+      const r = img.getBoundingClientRect();
+      const isLazyOffscreen = img.getAttribute('loading') === 'lazy' && (r.top > vh * 1.1 || r.left >= vw || r.right <= 0);
+      if ((img.complete && img.naturalWidth === 0) || (!isLazyOffscreen && (!img.complete || img.naturalWidth === 0))) {
         brokenImgs.push(img.getAttribute('src') || img.id || 'unknown');
       }
       if (!img.getAttribute('width') || !img.getAttribute('height')) {
@@ -350,8 +366,9 @@ async function run() {
       env: { ...process.env, PORT: String(port), PHONEPE_ENABLED: 'false' },
       stdio: ['ignore', 'pipe', 'pipe']
     });
+    serverProc.stdout.resume();
     let serverErr = '';
-    serverProc.stderr.on('data', (d) => (serverErr += d.toString()));
+    serverProc.stderr.on('data', (d) => { serverErr += d.toString(); if (serverErr.length > 8192) serverErr = serverErr.slice(-8192); });
     try {
       await waitForHttp(`${baseUrl}/api/health`, 15000);
     } catch (err) {
@@ -383,117 +400,151 @@ async function run() {
   ];
 
   const chromePath = findChrome();
-  const userDataDir = fs.mkdtempSync(path.join(ROOT_DIR, 'screenshots-audit', `.chrome-${args.phase}-`));
-  const chromeProc = spawn(chromePath, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-sandbox',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    'about:blank'
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const cspIssues = [];
+  const runtimeErrors = [];
 
-  let cdpWsUrl = '';
-  try {
-    await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Chrome DevTools startup timeout')), 15000);
-      const onData = (chunk) => {
-        const text = chunk.toString();
-        const m = text.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) {
-          clearTimeout(timeout);
-          cdpWsUrl = m[1];
-          resolve();
-        }
-      };
-      chromeProc.stderr.on('data', onData);
-      chromeProc.stdout.on('data', onData);
-    });
+  async function withFreshChrome(tag, fn) {
+    const userDataDir = fs.mkdtempSync(path.join(ROOT_DIR, 'screenshots-audit', `.chrome-${args.phase}-${tag}-`));
+    const chromeProc = spawn(chromePath, [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--mute-audio',
+      '--disable-background-networking',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      'about:blank'
+    ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
-    const pagesList = await httpGetJson(cdpWsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'));
-    const tab = pagesList.find((t) => t.type === 'page') || pagesList[0];
-    const cdp = new CDPClient(tab.webSocketDebuggerUrl);
-    await cdp.connect();
+    let cdpWsUrl = '';
+    let cdp = null;
+    try {
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Chrome DevTools startup timeout')), 15000);
+        const onData = (chunk) => {
+          const text = chunk.toString();
+          const m = text.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+          if (m) {
+            clearTimeout(timeout);
+            cdpWsUrl = m[1];
+            resolve();
+          }
+        };
+        chromeProc.stderr.on('data', onData);
+        chromeProc.stdout.on('data', onData);
+      });
 
-    await cdp.send('Page.enable');
-    await cdp.send('Runtime.enable');
-    await cdp.send('DOM.enable');
-    await cdp.send('Audits.enable');
-    await cdp.send('Performance.enable');
-
-    const cspIssues = [];
-    const runtimeErrors = [];
-    cdp.on('Audits.issueAdded', (params) => {
-      const code = params.issue?.code;
-      if (code === 'ContentSecurityPolicyIssue') {
-        cspIssues.push(params.issue.details?.contentSecurityPolicyIssueDetails || {});
+      const pagesList = await httpGetJson(cdpWsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'));
+      const tab = pagesList.find((t) => t.type === 'page') || pagesList[0];
+      cdp = new CDPClient(tab.webSocketDebuggerUrl);
+      await cdp.connect();
+      await cdp.send('Page.enable');
+      await cdp.send('Runtime.enable');
+      await cdp.send('Audits.enable');
+      await cdp.send('Performance.enable');
+      if (args.cold) {
+        await cdp.send('Network.enable');
+        await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
       }
-    });
-    cdp.on('Runtime.exceptionThrown', (params) => {
-      runtimeErrors.push(params.exceptionDetails?.text || 'Uncaught exception');
-    });
+      cdp.on('Audits.issueAdded', (params) => {
+        const code = params.issue?.code;
+        if (code === 'ContentSecurityPolicyIssue') {
+          cspIssues.push(params.issue.details?.contentSecurityPolicyIssueDetails || {});
+        }
+      });
+      cdp.on('Runtime.exceptionThrown', (params) => {
+        runtimeErrors.push(params.exceptionDetails?.text || 'Uncaught exception');
+      });
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `(() => {
+          window.__auditCLS = 0;
+          window.__auditLCP = null;
+          try {
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) {
+                if (!entry.hadRecentInput) window.__auditCLS += entry.value;
+              }
+            }).observe({ type: 'layout-shift', buffered: true });
+          } catch (_) {}
+          try {
+            new PerformanceObserver((list) => {
+              const entries = list.getEntries();
+              const last = entries[entries.length - 1];
+              if (last) window.__auditLCP = Math.round(last.startTime);
+            }).observe({ type: 'largest-contentful-paint', buffered: true });
+          } catch (_) {}
+        })()`
+      });
 
-    // Inject CLS & LCP observers before every document load
-    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: `(() => {
-        window.__auditCLS = 0;
-        window.__auditLCP = null;
-        try {
-          new PerformanceObserver((list) => {
-            for (const entry of list.getEntries()) {
-              if (!entry.hadRecentInput) window.__auditCLS += entry.value;
-            }
-          }).observe({ type: 'layout-shift', buffered: true });
-        } catch (_) {}
-        try {
-          new PerformanceObserver((list) => {
-            const entries = list.getEntries();
-            const last = entries[entries.length - 1];
-            if (last) window.__auditLCP = Math.round(last.startTime);
-          }).observe({ type: 'largest-contentful-paint', buffered: true });
-        } catch (_) {}
-      })()`
-    });
+      return await fn(cdp);
+    } finally {
+      if (cdp) {
+        try { await cdp.send('Browser.close', {}, 2000); } catch (_) {}
+        cdp.close();
+      }
+      try { chromeProc.stderr.destroy(); chromeProc.stdout.destroy(); } catch (_) {}
+      if (process.platform === 'win32' && chromeProc.pid) {
+        try { execFileSync('taskkill', ['/PID', String(chromeProc.pid), '/T', '/F'], { stdio: 'ignore' }); } catch (_) {}
+      } else {
+        try { chromeProc.kill('SIGKILL'); } catch (_) {}
+      }
+      await new Promise((r) => setTimeout(r, 100));
+      try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) {}
+    }
+  }
 
+  try {
     // First decode PhonePe QR if BarcodeDetector is supported (so we never guess UPI VPA!)
-    const qrDecoded = await inspectQrImage(cdp, baseUrl);
+    const qrDecoded = await withFreshChrome('qr', (cdp) => inspectQrImage(cdp, baseUrl));
     console.log('[QR Decode Check]', JSON.stringify(qrDecoded));
 
     const results = [];
     const screenshotPages = new Set(['home', 'product', 'cart', 'signin', 'contact', 'admin']);
     const screenshotWidths = new Set([360, 390, 768]);
 
-    for (const width of WIDTHS) {
-      const isMobile = width <= 480;
-      const height = isMobile ? MOBILE_HEIGHT : (width <= 768 ? TABLET_HEIGHT : DESKTOP_HEIGHT);
-      await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width,
-        height,
-        deviceScaleFactor: isMobile ? 2 : 1,
-        mobile: isMobile,
-        screenWidth: width,
-        screenHeight: height
+    for (const width of args.widths) {
+      await withFreshChrome(`w${width}`, async (cdp) => {
+        const isMobile = width <= 480;
+        const height = isMobile ? MOBILE_HEIGHT : (width <= 768 ? TABLET_HEIGHT : DESKTOP_HEIGHT);
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: isMobile ? 2 : 1,
+          mobile: isMobile,
+          screenWidth: width,
+          screenHeight: height
+        });
+
+        const tStart = Date.now();
+        for (const p of pages) {
+          console.log(`[nav +${Math.round((Date.now() - tStart) / 1000)}s] ${width}px ${p.slug}`);
+          const targetUrl = `${baseUrl}${p.path}`;
+          try {
+            await cdp.send('Page.navigate', { url: targetUrl }, 25000);
+          } catch (navErr) {
+            console.warn(`[retry nav] ${width}px ${p.slug}: ${navErr.message}`);
+            await cdp.send('Page.navigate', { url: 'about:blank' }, 5000).catch(() => {});
+            await cdp.send('Page.navigate', { url: targetUrl }, 25000);
+          }
+          await new Promise((r) => setTimeout(r, 1000));
+
+          if (p.slug === 'cart') {
+            await seedTestCartBeforeNav(cdp, firstProduct);
+            await cdp.send('Page.reload', { ignoreCache: Boolean(args.cold) });
+            await new Promise((r) => setTimeout(r, 900));
+          }
+
+          const metrics = await collectPageMetrics(cdp, p.slug, width);
+          results.push(metrics);
+
+          if (!args.cold && screenshotPages.has(p.slug) && screenshotWidths.has(width)) {
+            const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+            const shotPath = path.join(outDir, `${p.slug}-${width}.png`);
+            fs.writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
+          }
+        }
+        console.log(`[Audit progress] completed viewport ${width}px (${results.length} checks so far)`);
       });
-
-      for (const p of pages) {
-        await cdp.send('Page.navigate', { url: `${baseUrl}${p.path}` });
-        await new Promise((r) => setTimeout(r, 1200));
-
-        if (p.slug === 'cart') {
-          await seedTestCartBeforeNav(cdp, firstProduct);
-          await cdp.send('Page.reload', { ignoreCache: false });
-          await new Promise((r) => setTimeout(r, 1100));
-        }
-
-        const metrics = await collectPageMetrics(cdp, p.slug, width);
-        results.push(metrics);
-
-        if (screenshotPages.has(p.slug) && screenshotWidths.has(width)) {
-          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
-          const shotPath = path.join(outDir, `${p.slug}-${width}.png`);
-          fs.writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
-        }
-      }
     }
 
     const summary = {
@@ -507,7 +558,8 @@ async function run() {
       results
     };
 
-    fs.writeFileSync(path.join(ROOT_DIR, 'screenshots-audit', `audit-${args.phase}.json`), JSON.stringify(summary, null, 2));
+    const outJson = path.join(ROOT_DIR, 'screenshots-audit', args.cold ? `audit-${args.phase}-cold.json` : `audit-${args.phase}.json`);
+    fs.writeFileSync(outJson, JSON.stringify(summary, null, 2));
 
     console.log(`\n=== AUDIT SUMMARY (${args.phase.toUpperCase()}) ===`);
     console.log(`CSP Issues: ${cspIssues.length} | Runtime Errors: ${runtimeErrors.length}`);
@@ -522,18 +574,18 @@ async function run() {
         );
       }
     }
-
-    cdp.close();
   } finally {
-    try { chromeProc.kill(); } catch (_) {}
     if (serverProc) {
-      try { serverProc.kill(); } catch (_) {}
+      if (process.platform === 'win32' && serverProc.pid) {
+        try { execFileSync('taskkill', ['/PID', String(serverProc.pid), '/T', '/F'], { stdio: 'ignore' }); } catch (_) {}
+      } else {
+        try { serverProc.kill(); } catch (_) {}
+      }
     }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) {}
   }
 }
 
-run().catch((err) => {
+run().then(() => process.exit(0)).catch((err) => {
   console.error('Audit failed:', err);
   process.exit(1);
 });

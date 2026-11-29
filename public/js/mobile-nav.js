@@ -227,6 +227,11 @@
     buildMobileDrawer();
     syncHeaderCartAndUser();
     syncAnnouncementFromConfig();
+    const onScrollHero = () => {
+      document.body.classList.toggle('scroll-past-hero', (window.scrollY || 0) >= 160);
+    };
+    window.addEventListener('scroll', onScrollHero, { passive: true });
+    onScrollHero();
   }
 
   if (document.readyState === 'loading') {

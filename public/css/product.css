@@ -102,8 +102,10 @@
 /* Main Image & Loupe Zoom Lens */
 .main-image-stage {
   flex-grow: 1;
+  width: 100%;
+  height: auto;
   aspect-ratio: 1 / 1;
-  height: 460px;
+  max-height: 460px;
   border: 1px solid #E7E7E7;
   border-radius: 12px;
   position: relative;
@@ -1059,7 +1061,26 @@ body.keyboard-open .mobile-sticky-action-bar {
   display: none !important;
 }
 
+@media (min-width: 768px) {
+  .product-info-col {
+    min-height: 600px;
+  }
+  .gallery-thumbs-col {
+    min-height: 280px;
+  }
+}
+
 @media (max-width: 1080px) {
+  .product-detail-wrapper {
+    min-height: 520px;
+  }
+  .product-nav-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .product-tab-btn {
+    padding: 12px 16px;
+  }
   .product-detail-grid {
     grid-template-columns: 380px minmax(0, 1fr);
     gap: 24px;
@@ -1079,6 +1100,18 @@ body.keyboard-open .mobile-sticky-action-bar {
     align-items: flex-start !important;
     gap: 6px;
   }
+  .amazon-breadcrumbs > .container > div:first-child {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 6px;
+    width: 100%;
+  }
+  .breadcrumb-back-pill {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    margin-right: 0;
+  }
   .breadcrumb-list {
     flex-wrap: wrap;
     row-gap: 4px;
@@ -1092,8 +1125,18 @@ body.keyboard-open .mobile-sticky-action-bar {
     padding: 12px 0 24px;
   }
   .product-detail-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+  }
+  .product-info-col,
+  .amazon-buy-box,
+  .product-gallery-container {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .pincode-input {
+    min-width: 0;
+    flex: 1 1 auto;
   }
   .product-gallery-container {
     flex-direction: column-reverse;
@@ -1101,11 +1144,7 @@ body.keyboard-open .mobile-sticky-action-bar {
     gap: 10px;
   }
   .gallery-thumbs-col {
-    flex-direction: row;
-    width: 100%;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 8px;
+    display: none;
   }
   .main-image-stage {
     height: auto;
