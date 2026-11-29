@@ -23,6 +23,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const askAiBtn = document.getElementById('btnAskAiAboutProduct');
   if (askAiBtn) {
     askAiBtn.addEventListener('click', () => {
+      if (window.innerWidth <= 767 && typeof window.openAiFloatingSheet === 'function') {
+        const title = currentProduct ? currentProduct.name : 'this formulation';
+        window.openAiFloatingSheet(`Tell me how to use ${title} and its key botanical benefits.`);
+        return;
+      }
       const aiTabBtn = document.querySelector('[data-target="tabAiConsultant"]');
       if (aiTabBtn) {
         aiTabBtn.click();
@@ -34,6 +39,21 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // Hide sticky mobile action bar when typing inside inputs
+  document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.matches('input, textarea, select')) {
+      document.body.classList.add('keyboard-open');
+    }
+  });
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (!a || !a.matches('input, textarea, select')) {
+        document.body.classList.remove('keyboard-open');
+      }
+    }, 150);
+  });
 
   // Attach back button listeners without inline onclick
   document.querySelectorAll('#floatingBackBtn, .btn-back-to-store, .breadcrumb-back-pill').forEach(btn => {
@@ -59,6 +79,10 @@ async function loadShippingConfig() {
     if (resultMsg && !document.getElementById('pincodeInput')?.value) {
       resultMsg.innerHTML = `<span class="delivery-free">Free Delivery Above ₹${freeShippingThreshold}</span> (₹${standardShippingFee} standard shipping below ₹${freeShippingThreshold}).`;
     }
+    const deliveryFeeRule = document.getElementById('tabDeliveryFeeRule');
+    if (deliveryFeeRule) {
+      deliveryFeeRule.textContent = `Free standard delivery on orders ₹${freeShippingThreshold} and above; ₹${standardShippingFee} flat fee below ₹${freeShippingThreshold}.`;
+    }
   } catch (_) {}
 }
 
@@ -80,6 +104,7 @@ async function loadProductDetails(productId) {
     currentProduct = data.product;
     renderProductPage(currentProduct);
     loadReviews(productId);
+    loadRelatedProducts(currentProduct);
   } catch (err) {
     console.error("Error loading product:", err);
   }
@@ -97,31 +122,147 @@ function renderProductPage(p) {
   document.getElementById('productTitle').textContent = p.name;
   document.getElementById('productSubtitle').textContent = p.subtitle || '';
 
-  // Rating Stars
-  const starsHtml = '★'.repeat(Math.floor(p.rating)) + (p.rating % 1 !== 0 ? '½' : '');
-  document.getElementById('starRatingText').textContent = p.rating;
-  document.getElementById('starsContainer').textContent = starsHtml;
-  document.getElementById('ratingsCountLink').textContent = `${p.ratingCount || 100} ratings`;
+  // Rating Stars (strictly data-driven; hide bar if absent)
+  const ratingBar = document.getElementById('amazonRatingBar');
+  const rScore = Number(p.rating);
+  const rCount = Number(p.ratingCount);
+  if (ratingBar) {
+    if (Number.isFinite(rScore) && rScore > 0 && Number.isFinite(rCount) && rCount > 0) {
+      ratingBar.style.display = 'flex';
+      const starsHtml = '★'.repeat(Math.floor(rScore)) + (rScore % 1 !== 0 ? '½' : '');
+      document.getElementById('starRatingText').textContent = rScore.toFixed(1);
+      document.getElementById('starsContainer').textContent = starsHtml;
+      document.getElementById('ratingsCountLink').textContent = `${rCount} ratings`;
+      const badgeEl = document.getElementById('productChoiceBadge');
+      if (badgeEl) {
+        if (p.badge) {
+          badgeEl.style.display = 'inline-block';
+          badgeEl.textContent = p.badge;
+        } else {
+          badgeEl.style.display = 'none';
+        }
+      }
+    } else {
+      ratingBar.style.display = 'none';
+    }
+  }
 
-  // Price & MRP
-  document.getElementById('dealDiscount').textContent = `-${p.discountPercent}%`;
-  document.getElementById('dealPrice').textContent = p.price;
-  document.getElementById('mrpPrice').textContent = `₹${p.mrp}`;
-  document.getElementById('savingsAmount').textContent = `₹${p.mrp - p.price} (${p.discountPercent}%)`;
-  document.getElementById('buyBoxPrice').textContent = `₹${p.price}.00`;
+  // Price & MRP (data-driven; only show discount when mrp > price)
+  const priceNum = Number(p.price);
+  const mrpNum = Number(p.mrp);
+  const hasDiscount = Number.isFinite(mrpNum) && mrpNum > priceNum;
+  const discPct = hasDiscount ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
 
-  // Gallery
+  const dealFlag = document.getElementById('dealFlagBadge');
+  const dealDiscEl = document.getElementById('dealDiscount');
+  const mrpLine = document.getElementById('mrpLine');
+  const mrpPriceEl = document.getElementById('mrpPrice');
+  const savEl = document.getElementById('savingsAmount');
+
+  document.getElementById('dealPrice').textContent = priceNum;
+  document.getElementById('buyBoxPrice').textContent = `₹${priceNum}.00`;
+
+  if (hasDiscount && discPct > 0) {
+    if (dealFlag) dealFlag.style.display = 'inline-block';
+    if (dealDiscEl) dealDiscEl.textContent = `-${discPct}%`;
+    if (mrpLine) mrpLine.style.display = 'block';
+    if (mrpPriceEl) mrpPriceEl.textContent = `₹${mrpNum}`;
+    if (savEl) savEl.textContent = ` • You Save: ₹${mrpNum - priceNum} (${discPct}%)`;
+  } else {
+    if (dealFlag) dealFlag.style.display = 'none';
+    if (dealDiscEl) dealDiscEl.textContent = '';
+    if (mrpLine) mrpLine.style.display = 'none';
+    if (savEl) savEl.textContent = '';
+  }
+
+  // Gallery (Desktop Zoom Stage + Mobile Scroll-Snap Slides & Dots + Video Poster Support)
   const mainImg = document.getElementById('mainStageImg');
   mainImg.src = p.image;
   mainImg.alt = p.name;
 
   const thumbsCol = document.getElementById('galleryThumbsCol');
   const galleryImgs = p.gallery && p.gallery.length ? p.gallery : [p.image];
-  thumbsCol.innerHTML = galleryImgs.map((img, idx) => `
-    <div class="thumb-item ${idx === 0 ? 'active' : ''}" data-img="${img}">
-      <img src="${img}" alt="${p.name} view ${idx + 1}">
-    </div>
-  `).join('');
+  thumbsCol.innerHTML = galleryImgs.map((img, idx) => {
+    const thumbPic = window.UM_IMG
+      ? window.UM_IMG.pictureHtml(img, `${p.name} view ${idx + 1}`, { width: 58, height: 58, sizes: '58px', loading: 'lazy' })
+      : `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)} view ${idx + 1}" width="58" height="58" loading="lazy">`;
+    return `<button type="button" class="thumb-item ${idx === 0 ? 'active' : ''}" data-img="${escapeHtml(img)}" data-idx="${idx}" aria-label="View image ${idx + 1} of ${galleryImgs.length}">${thumbPic}</button>`;
+  }).join('');
+
+  const swipeSlides = document.getElementById('gallerySwipeSlides');
+  const dotsWrap = document.getElementById('galleryDots');
+
+  if (swipeSlides && dotsWrap) {
+    swipeSlides.innerHTML = galleryImgs.map((mediaUrl, idx) => {
+      const isVideo = /\.(mp4|webm|ogg)$/i.test(mediaUrl);
+      if (isVideo) {
+        return `
+          <div class="gallery-swipe-slide" data-idx="${idx}">
+            <div class="gallery-video-poster-card">
+              <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)} video preview" width="400" height="400">
+              <button type="button" class="gallery-video-play-btn" data-video-src="${escapeHtml(mediaUrl)}" aria-label="Play product video">
+                <i class="fa-solid fa-play"></i> Play Video
+              </button>
+            </div>
+          </div>
+        `;
+      }
+      const slidePic = window.UM_IMG
+        ? window.UM_IMG.pictureHtml(mediaUrl, `${p.name} view ${idx + 1}`, {
+            width: 400,
+            height: 400,
+            sizes: '(max-width: 767px) 92vw, 460px',
+            fetchpriority: idx === 0 ? 'high' : undefined,
+            loading: idx > 0 ? 'lazy' : undefined
+          })
+        : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(p.name)} view ${idx + 1}" width="400" height="400"${idx > 0 ? ' loading="lazy"' : ''}>`;
+      return `<div class="gallery-swipe-slide" data-idx="${idx}">${slidePic}</div>`;
+    }).join('');
+
+    if (galleryImgs.length > 1) {
+      dotsWrap.innerHTML = galleryImgs.map((_, idx) => `
+        <button type="button" class="gallery-dot-btn ${idx === 0 ? 'active' : ''}" data-idx="${idx}" aria-label="Show slide ${idx + 1}"></button>
+      `).join('');
+    } else {
+      dotsWrap.innerHTML = '';
+    }
+
+    const syncActiveSlide = (idx) => {
+      dotsWrap.querySelectorAll('.gallery-dot-btn').forEach((d, i) => d.classList.toggle('active', i === idx));
+      thumbsCol.querySelectorAll('.thumb-item').forEach((t, i) => t.classList.toggle('active', i === idx));
+      if (galleryImgs[idx] && !/\.(mp4|webm|ogg)$/i.test(galleryImgs[idx])) {
+        mainImg.src = galleryImgs[idx];
+      }
+    };
+
+    let scrollTimer;
+    swipeSlides.addEventListener('scroll', () => {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        const w = swipeSlides.clientWidth || 1;
+        const idx = Math.max(0, Math.min(galleryImgs.length - 1, Math.round(swipeSlides.scrollLeft / w)));
+        syncActiveSlide(idx);
+      }, 60);
+    }, { passive: true });
+
+    dotsWrap.addEventListener('click', (e) => {
+      const dot = e.target.closest('.gallery-dot-btn');
+      if (!dot) return;
+      const idx = Number(dot.getAttribute('data-idx')) || 0;
+      swipeSlides.scrollTo({ left: idx * swipeSlides.clientWidth, behavior: 'smooth' });
+      syncActiveSlide(idx);
+    });
+
+    swipeSlides.addEventListener('click', (e) => {
+      const playBtn = e.target.closest('.gallery-video-play-btn');
+      if (!playBtn) return;
+      const vSrc = playBtn.getAttribute('data-video-src');
+      const card = playBtn.closest('.gallery-video-poster-card');
+      if (vSrc && card) {
+        card.innerHTML = `<video src="${escapeHtml(vSrc)}" controls autoplay playsinline style="width:100%; height:100%; max-height:100%; border-radius:10px;"></video>`;
+      }
+    });
+  }
 
   if (!thumbsCol.dataset.eventsBound) {
     thumbsCol.dataset.eventsBound = 'true';
@@ -129,7 +270,12 @@ function renderProductPage(p) {
       const item = e.target.closest('.thumb-item');
       if (item) {
         const imgUrl = item.getAttribute('data-img');
+        const idx = Number(item.getAttribute('data-idx')) || 0;
         if (imgUrl) switchGalleryImage(imgUrl, item);
+        if (swipeSlides && window.innerWidth <= 767) {
+          swipeSlides.scrollTo({ left: idx * swipeSlides.clientWidth, behavior: 'smooth' });
+          dotsWrap?.querySelectorAll('.gallery-dot-btn').forEach((d, i) => d.classList.toggle('active', i === idx));
+        }
       }
     });
   }
@@ -334,20 +480,75 @@ function setupPincodeChecker() {
 }
 
 /* ==========================================================================
-   TABS SWITCHER
+   TABS & MOBILE ACCORDIONS SWITCHER
    ========================================================================== */
 function setupTabs() {
   const tabs = document.querySelectorAll('.product-tab-btn');
   tabs.forEach(tab => {
     tab.addEventListener('click', () => {
       tabs.forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.tab-content-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-content-panel').forEach(p => {
+        p.classList.remove('active');
+        p.classList.remove('accordion-open');
+      });
 
       tab.classList.add('active');
-      const targetPanel = document.getElementById(tab.getAttribute('data-target'));
-      if (targetPanel) targetPanel.classList.add('active');
+      const targetId = tab.getAttribute('data-target');
+      const targetPanel = document.getElementById(targetId);
+      if (targetPanel) {
+        targetPanel.classList.add('active');
+        targetPanel.classList.add('accordion-open');
+      }
+      document.querySelectorAll('.mobile-accordion-trigger').forEach(btn => {
+        btn.setAttribute('aria-expanded', btn.getAttribute('data-acc-target') === targetId ? 'true' : 'false');
+      });
     });
   });
+
+  const accTriggers = document.querySelectorAll('.mobile-accordion-trigger');
+  accTriggers.forEach(trigger => {
+    trigger.addEventListener('click', () => {
+      const targetId = trigger.getAttribute('data-acc-target');
+      const panel = document.getElementById(targetId);
+      if (!panel) return;
+      const isOpen = panel.classList.contains('accordion-open');
+      panel.classList.toggle('accordion-open', !isOpen);
+      trigger.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+    });
+  });
+}
+
+async function loadRelatedProducts(current) {
+  const section = document.getElementById('relatedProductsSection');
+  const grid = document.getElementById('relatedProductsGrid');
+  if (!section || !grid || !current) return;
+
+  try {
+    const res = await fetch('/api/products');
+    const data = await res.json();
+    if (!data.success || !Array.isArray(data.products)) return;
+
+    const others = data.products.filter(p => p.id !== current.id);
+    const sameCategory = others.filter(p => p.categorySlug === current.categorySlug || p.category === current.category);
+    const remaining = others.filter(p => !sameCategory.includes(p));
+    const list = [...sameCategory, ...remaining].slice(0, 4);
+
+    if (list.length === 0) return;
+
+    grid.innerHTML = list.map(p => {
+      const pic = window.UM_IMG
+        ? window.UM_IMG.pictureHtml(p.image, p.name, { width: 240, height: 240, sizes: '46vw', loading: 'lazy' })
+        : `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" width="240" height="240" loading="lazy">`;
+      return `
+        <a href="product.html?id=${encodeURIComponent(p.id)}" class="related-card">
+          <div class="related-card-img-wrap">${pic}</div>
+          <div class="related-card-name">${escapeHtml(p.name)}</div>
+          <div class="related-card-price">₹${escapeHtml(p.price)}</div>
+        </a>
+      `;
+    }).join('');
+    section.style.display = 'block';
+  } catch (_) {}
 }
 
 /* ==========================================================================
@@ -385,8 +586,45 @@ function handleBuyNow(product) {
 }
 
 /* ==========================================================================
-   CUSTOMER REVIEWS & RATING SUBMISSION
+   CUSTOMER REVIEWS & RATING SUBMISSION (Data-Driven Only)
    ========================================================================== */
+function renderDynamicReviewBreakdown(reviews) {
+  const box = document.getElementById('ratingOverviewBox');
+  if (!box) return;
+  if (!Array.isArray(reviews) || reviews.length === 0) {
+    box.innerHTML = `
+      <div class="big-rating-number" style="font-size:1.4rem; color:#43594F;">No ratings yet</div>
+      <div style="font-size:0.88rem; color:#43594F; margin-top:6px;">Be the first to share your honest experience below.</div>
+    `;
+    return;
+  }
+  const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  let sum = 0;
+  for (const r of reviews) {
+    const val = Math.max(1, Math.min(5, Math.round(Number(r.rating) || 5)));
+    counts[val]++;
+    sum += val;
+  }
+  const total = reviews.length;
+  const avg = (sum / total).toFixed(1);
+  const fullStars = '★'.repeat(Math.round(sum / total));
+  box.innerHTML = `
+    <div class="big-rating-number">${avg}</div>
+    <div style="color:#FFA41C; font-size:1.2rem; margin-bottom:4px;">${fullStars}</div>
+    <div style="font-size:0.85rem; color:#43594F; margin-bottom:16px;">Based on ${total} customer review${total === 1 ? '' : 's'}</div>
+    ${[5, 4, 3, 2, 1].map(star => {
+      const pct = Math.round((counts[star] / total) * 100);
+      return `
+        <div class="rating-bar-row">
+          <span>${star} star</span>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          <span>${pct}%</span>
+        </div>
+      `;
+    }).join('')}
+  `;
+}
+
 async function loadReviews(productId) {
   const container = document.getElementById('customerReviewsContainer');
   if (!container) return;
@@ -394,9 +632,11 @@ async function loadReviews(productId) {
   try {
     const res = await fetch(`/api/reviews/${productId}`);
     const data = await res.json();
+    const reviews = (data.success && Array.isArray(data.reviews)) ? data.reviews : [];
+    renderDynamicReviewBreakdown(reviews);
 
-    if (data.success && data.reviews && data.reviews.length) {
-      container.innerHTML = data.reviews.map(r => `
+    if (reviews.length) {
+      container.innerHTML = reviews.map(r => `
         <div class="customer-review-item">
           <div class="review-author-line">
             <div class="review-avatar-circ">${escapeHtml(r.author ? r.author.charAt(0) : 'U')}</div>
@@ -412,7 +652,7 @@ async function loadReviews(productId) {
         </div>
       `).join('');
     } else {
-      container.innerHTML = `<p style="color:#565959; font-size:0.9rem;">No reviews yet. Be the first to review this Ayurvedic preparation!</p>`;
+      container.innerHTML = `<p style="color:#43594F; font-size:0.92rem;">No reviews yet. Be the first to review this Ayurvedic preparation!</p>`;
     }
   } catch (err) {
     console.error("Error loading reviews:", err);
@@ -519,11 +759,14 @@ function updateProductUserDisplay(activeCount, totalCount) {
 
 function updateCartBadge() {
   const badge = document.getElementById('cartBadgeCount');
-  if (!badge) return;
   const cart = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
-  const count = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
-  badge.textContent = count;
-  badge.style.display = count > 0 ? 'flex' : 'none';
+  const count = cart.reduce((sum, item) => sum + (Number(item.quantity ?? item.qty ?? 1) || 0), 0);
+  if (badge) {
+    badge.textContent = count;
+    badge.style.display = count > 0 ? 'flex' : 'none';
+  }
+  const drawerBadge = document.getElementById('mobileDrawerCartCount');
+  if (drawerBadge) drawerBadge.textContent = String(count);
 }
 
 function showToast(message) {
