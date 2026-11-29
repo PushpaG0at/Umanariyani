@@ -183,6 +183,21 @@ function runEnvCheck() {
     }
   }
 
+  // 5. Optional Direct UPI Intent Configuration
+  console.log('\n5. Direct UPI App Intent Configuration (Optional):');
+  const upiVpa = (process.env.UPI_VPA || '').trim();
+  const upiPayeeName = (process.env.UPI_PAYEE_NAME || '').trim();
+  if (!upiVpa) {
+    console.log('   ℹ️  UPI_VPA: NOT SET (optional; direct upi:// intent & Copy UPI ID remain hidden).');
+  } else if (/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(upiVpa)) {
+    console.log('   ✅ UPI_VPA: CONFIGURED (valid handle format).');
+  } else {
+    console.log('   ❌ UPI_VPA: INVALID FORMAT (must match handle@bank).');
+    missingVars.push('UPI_VPA (invalid format)');
+    hasErrors = true;
+  }
+  console.log(`   ${upiPayeeName ? '✅' : 'ℹ️ '} UPI_PAYEE_NAME: ${upiPayeeName ? 'CONFIGURED' : 'NOT SET (optional)'}`);
+
   console.log('\n================================================================');
   if (hasErrors) {
     console.error('❌ ENVIRONMENT AUDIT FAILED');

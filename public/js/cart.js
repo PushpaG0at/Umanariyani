@@ -13,6 +13,7 @@ const WHATSAPP_NO = "918641033514";
     let freeShippingThreshold = 999;
     let standardShippingFee = 100;
     let merchantUpiId = '';
+    let merchantUpiPayeeName = '';
     let selectedPayMethod = 'upi_qr';
 
     function updateStepperUI(addressValid) {
@@ -683,8 +684,9 @@ const WHATSAPP_NO = "918641033514";
       const upiVpaEl = document.getElementById('upiVpaDisplay');
       const qrImgEl = document.getElementById('qrDisplayImage');
       const activeVpa = merchantUpiId || (qrImgEl && qrImgEl.getAttribute('data-upi-vpa')) || window.UMANARAYNI_UPI_ID || '';
+      const activePayee = merchantUpiPayeeName || (qrImgEl && qrImgEl.getAttribute('data-upi-payee')) || 'UMANARAYNI';
       if (upiBlock && upiLink && activeVpa) {
-        const upiUrl = `upi://pay?pa=${encodeURIComponent(activeVpa)}&pn=${encodeURIComponent('Pushpendra Singh')}&am=${encodeURIComponent(String(currentPayableTotal))}&cu=INR&tn=${encodeURIComponent('UMANARAYNI Order')}`;
+        const upiUrl = `upi://pay?pa=${encodeURIComponent(activeVpa)}&pn=${encodeURIComponent(activePayee)}&am=${encodeURIComponent(String(currentPayableTotal))}&cu=INR&tn=${encodeURIComponent('UMANARAYNI Order')}`;
         upiLink.href = upiUrl;
         if (upiVpaEl) upiVpaEl.textContent = activeVpa;
         upiBlock.style.display = 'block';
@@ -1068,9 +1070,9 @@ const WHATSAPP_NO = "918641033514";
         const res = await fetch('/api/config');
         const cfg = await res.json();
         isPhonePeGatewayEnabled = Boolean(cfg && cfg.phonepeEnabled === true);
-        if (cfg && cfg.upiId) {
-          merchantUpiId = String(cfg.upiId).trim();
-        }
+        const rawVpa = cfg && (cfg.upiVpa || cfg.upiId) ? String(cfg.upiVpa || cfg.upiId).trim() : '';
+        merchantUpiId = rawVpa;
+        merchantUpiPayeeName = (cfg && cfg.upiPayeeName) ? String(cfg.upiPayeeName).trim() : '';
         if (cfg && Number.isFinite(Number(cfg.freeShippingThreshold))) {
           freeShippingThreshold = Number(cfg.freeShippingThreshold);
         }

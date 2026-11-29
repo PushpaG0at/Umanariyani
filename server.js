@@ -534,14 +534,24 @@ app.use('/api/', globalApiLimiter);
 // Public configuration endpoint (serves Turnstile Site Key & safe checkout flags dynamically to client)
 app.get(['/api/config', '/api/checkout/config'], (req, res) => {
   const shippingConfig = getShippingConfig();
-  res.json({
+  const upiVpa = (process.env.UPI_VPA || '').trim();
+  const upiPayeeName = (process.env.UPI_PAYEE_NAME || '').trim();
+  const payload = {
     success: true,
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '1x00000000000000000000AA',
     env: process.env.NODE_ENV || 'development',
     phonepeEnabled: paymentGateway.isEnabled(),
     freeShippingThreshold: shippingConfig.freeShippingThreshold,
     shippingFee: shippingConfig.shippingFee
-  });
+  };
+  if (upiVpa) {
+    payload.upiVpa = upiVpa;
+    payload.upiId = upiVpa;
+  }
+  if (upiPayeeName) {
+    payload.upiPayeeName = upiPayeeName;
+  }
+  res.json(payload);
 });
 
 // ==================== 4. TURNSTILE BOT VERIFICATION HELPER ====================
