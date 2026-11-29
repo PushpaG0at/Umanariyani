@@ -131,19 +131,29 @@ textarea {
 .store-brand-link,
 .ai-tab-btn,
 .ai-quick-chip,
-.btn-back-to-store {
+.btn-back-to-store,
+.top-nav .nav-links a {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
 }
 
-@media (max-width: 1180px) {
-  body:not(.scroll-past-hero) .ai-floating-assistant-btn {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transform: translateY(12px);
-  }
+.search-input,
+#globalSearchInput {
+  min-height: 44px;
+}
+
+.floating-back-btn {
+  display: none !important;
+}
+
+body:not(.scroll-past-hero) .ai-floating-assistant-btn,
+body:not(.scroll-past-hero) .whatsapp-floating-bubble,
+.whatsapp-floating-bubble.fab-hidden {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translateY(14px);
 }
 
 .direct-wa-btn {
@@ -819,6 +829,12 @@ textarea {
   gap: 10px;
 }
 
+@media (min-width: 769px) {
+  .product-skeleton-card {
+    min-height: 560px;
+  }
+}
+
 .skeleton-box {
   border-radius: 12px;
   background: linear-gradient(90deg, #EAF2EC 25%, #F4FAF6 50%, #EAF2EC 75%);
@@ -1042,7 +1058,14 @@ textarea {
    FLOATING ACTION CONTROLS & SAFE-AREA BOTTOM PADDING
    ========================================================================== */
 .main-footer {
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  padding-bottom: calc(116px + env(safe-area-inset-bottom)) !important;
+}
+
+@media (min-width: 769px) {
+  .ai-floating-assistant-btn {
+    bottom: 24px;
+    right: 96px;
+  }
 }
 
 @media (max-width: 768px) {

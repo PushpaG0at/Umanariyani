@@ -19,7 +19,7 @@ const CHROME_CANDIDATES = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 ].filter(Boolean);
 
-const WIDTHS = [320, 360, 390, 412, 768, 1024];
+const WIDTHS = [320, 360, 390, 412, 768, 1024, 1280, 1440, 1920];
 const MOBILE_HEIGHT = 844;
 const TABLET_HEIGHT = 1024;
 const DESKTOP_HEIGHT = 900;
@@ -328,6 +328,57 @@ async function collectPageMetrics(cdp, slug, width) {
   })()`);
 }
 
+async function collectBottomClearance(cdp) {
+  await cdp.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  await new Promise((r) => setTimeout(r, 140));
+  return await cdp.eval(`(() => {
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const docEl = document.documentElement;
+    const cw = docEl.clientWidth || vw;
+    const isVisible = (el) => {
+      if (!el) return false;
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const fixedBottomBars = [];
+    document.querySelectorAll('body *').forEach((el) => {
+      if (!isVisible(el)) return;
+      const st = getComputedStyle(el);
+      if (st.position === 'fixed') {
+        const r = el.getBoundingClientRect();
+        if (r.width >= cw - 2 && r.height >= vh - 2) return;
+        if (r.bottom >= vh - 120 && r.top >= vh * 0.5) {
+          fixedBottomBars.push({ el, r, id: el.id || (el.className || '').toString().slice(0, 40) });
+        }
+      }
+    });
+    if (fixedBottomBars.length === 0) return { bottomCoveredCount: 0, bottomCoveredSample: [] };
+    const hits = [];
+    const checkNodes = document.querySelectorAll('footer a, footer span, footer p, main > *:last-child, .policy-container a, .policy-container details:last-of-type, .order-summary-card button, .order-summary-card p:last-child, .admin-card:last-child');
+    for (const fx of fixedBottomBars) {
+      checkNodes.forEach((node) => {
+        if (fx.el === node || fx.el.contains(node) || node.contains(fx.el)) return;
+        if (!isVisible(node)) return;
+        const tr = node.getBoundingClientRect();
+        if (tr.height <= 0 || tr.bottom <= fx.r.top + 2 || tr.top >= vh) return;
+        const ix = Math.max(0, Math.min(fx.r.right, tr.right) - Math.max(fx.r.left, tr.left));
+        if (ix > 4) {
+          hits.push({
+            bar: fx.id,
+            covered: node.id || (node.className || '').toString().slice(0, 35) || node.tagName,
+            text: (node.innerText || '').trim().slice(0, 28),
+            overlapPx: Math.round(tr.bottom - fx.r.top)
+          });
+        }
+      });
+    }
+    return { bottomCoveredCount: hits.length, bottomCoveredSample: hits.slice(0, 5) };
+  })()`);
+}
+
 async function inspectQrImage(cdp, baseUrl) {
   try {
     await cdp.send('Page.navigate', { url: `${baseUrl}/cart.html` });
@@ -500,12 +551,12 @@ async function run() {
 
     const results = [];
     const screenshotPages = new Set(['home', 'product', 'cart', 'signin', 'contact', 'admin']);
-    const screenshotWidths = new Set([360, 390, 768]);
+    const screenshotWidths = new Set([360, 390, 768, 1280, 1440]);
 
     for (const width of args.widths) {
       await withFreshChrome(`w${width}`, async (cdp) => {
         const isMobile = width <= 480;
-        const height = isMobile ? MOBILE_HEIGHT : (width <= 768 ? TABLET_HEIGHT : DESKTOP_HEIGHT);
+        const height = isMobile ? MOBILE_HEIGHT : (width <= 768 ? TABLET_HEIGHT : (width >= 1920 ? 1080 : (width >= 1280 ? 800 : DESKTOP_HEIGHT)));
         await cdp.send('Emulation.setDeviceMetricsOverride', {
           width,
           height,
@@ -535,13 +586,17 @@ async function run() {
           }
 
           const metrics = await collectPageMetrics(cdp, p.slug, width);
-          results.push(metrics);
 
           if (!args.cold && screenshotPages.has(p.slug) && screenshotWidths.has(width)) {
             const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
             const shotPath = path.join(outDir, `${p.slug}-${width}.png`);
             fs.writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
           }
+
+          const bottomCheck = await collectBottomClearance(cdp);
+          metrics.bottomCoveredCount = bottomCheck.bottomCoveredCount;
+          metrics.bottomCoveredSample = bottomCheck.bottomCoveredSample;
+          results.push(metrics);
         }
         console.log(`[Audit progress] completed viewport ${width}px (${results.length} checks so far)`);
       });
@@ -564,13 +619,13 @@ async function run() {
     console.log(`\n=== AUDIT SUMMARY (${args.phase.toUpperCase()}) ===`);
     console.log(`CSP Issues: ${cspIssues.length} | Runtime Errors: ${runtimeErrors.length}`);
     for (const r of results) {
-      if (r.overflowPx > 0 || r.clippedControlsCount > 0 || r.fixedOverlapCount > 0 || (r.width <= 412 && r.smallControlsCount > 0) || r.smallFontInputs.length > 0 || r.brokenImgs.length > 0) {
+      if (r.overflowPx > 0 || r.clippedControlsCount > 0 || r.fixedOverlapCount > 0 || r.bottomCoveredCount > 0 || (r.width <= 412 && r.smallControlsCount > 0) || r.smallFontInputs.length > 0 || r.brokenImgs.length > 0) {
         console.log(
-          `[${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px clipped=${r.clippedControlsCount} smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} smallInputs=${r.smallFontInputs.length} brokenImgs=${r.brokenImgs.length} LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
+          `[${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px clipped=${r.clippedControlsCount} smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} smallInputs=${r.smallFontInputs.length} brokenImgs=${r.brokenImgs.length} LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
         );
       } else {
         console.log(
-          `[PASS ${r.slug} @ ${r.width}px] overflow=0 clipped=0 smallBtns=${r.smallControlsCount} overlap=0 LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
+          `[PASS ${r.slug} @ ${r.width}px] overflow=0 clipped=0 smallBtns=${r.smallControlsCount} overlap=0 botCov=0 LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
         );
       }
     }
