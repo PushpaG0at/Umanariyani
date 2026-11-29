@@ -59,7 +59,101 @@ let allProducts = [];
 /* ==========================================================================
    PRODUCT CATALOG LOADER & SMOOTH POP INTERACTION
    ========================================================================== */
+let activeCategory = 'all';
+let activeQuery = '';
+
+function getCartItems() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveCartItems(cart) {
+  localStorage.setItem('umanarayani_cart', JSON.stringify(cart));
+  updateCartBadge();
+}
+
+function getCartItemQuantity(productId) {
+  const item = getCartItems().find((c) => c.id === productId);
+  return item ? Number(item.quantity ?? item.qty ?? 1) || 0 : 0;
+}
+
+function buildSkeletonGridHtml(count = 4) {
+  return Array.from({ length: count }).map(() => `
+    <div class="product-skeleton-card" aria-hidden="true">
+      <div class="skeleton-box skeleton-img"></div>
+      <div class="skeleton-box skeleton-line"></div>
+      <div class="skeleton-box skeleton-line short"></div>
+      <div class="skeleton-box skeleton-btn"></div>
+    </div>
+  `).join('');
+}
+
+function renderCardPrimaryCtaHtml(product) {
+  const inStock = product.inStock !== false && product.inStock !== 0;
+  if (!inStock) {
+    return `<button type="button" class="btn-card-add-cart" disabled>Out of Stock</button>`;
+  }
+  const qty = getCartItemQuantity(product.id);
+  if (qty > 0) {
+    return `
+      <div class="card-qty-stepper" data-product-id="${escapeHtml(product.id)}">
+        <button type="button" class="btn-card-qty-dec" data-product-id="${escapeHtml(product.id)}" aria-label="Decrease quantity of ${escapeHtml(product.name)}">&minus;</button>
+        <span class="card-qty-val" aria-live="polite">${qty}</span>
+        <button type="button" class="btn-card-qty-inc" data-product-id="${escapeHtml(product.id)}" aria-label="Increase quantity of ${escapeHtml(product.name)}">+</button>
+      </div>
+    `;
+  }
+  return `
+    <button type="button" class="btn-card-add-cart" data-product-id="${escapeHtml(product.id)}">
+      <i class="fa-solid fa-cart-plus" aria-hidden="true"></i> Add to Cart
+    </button>
+  `;
+}
+
+function updateCardCtaInDom(productId) {
+  const product = allProducts.find((p) => p.id === productId);
+  const slot = document.querySelector(`.product-card-cta-slot[data-product-id="${CSS.escape(productId)}"]`);
+  if (!product || !slot) return;
+  slot.innerHTML = renderCardPrimaryCtaHtml(product);
+}
+
+function adjustCardCartQty(productId, delta) {
+  const product = allProducts.find((p) => p.id === productId);
+  if (!product) return;
+  const cart = getCartItems();
+  const idx = cart.findIndex((i) => i.id === productId);
+  if (idx === -1 && delta > 0) {
+    cart.push({
+      id: product.id,
+      name: product.name,
+      price: Number(product.price),
+      mrp: Number(product.mrp) || Number(product.price),
+      image: product.image,
+      volume: product.volume,
+      quantity: 1
+    });
+    showToast(`Added ${product.name} to cart`);
+  } else if (idx !== -1) {
+    const nextQty = (Number(cart[idx].quantity ?? cart[idx].qty ?? 1) || 0) + delta;
+    if (nextQty <= 0) {
+      cart.splice(idx, 1);
+      showToast('Removed from cart');
+    } else {
+      cart[idx].quantity = nextQty;
+      showToast(`${product.name} quantity: ${nextQty}`);
+    }
+  }
+  saveCartItems(cart);
+  updateCardCtaInDom(productId);
+}
+
 async function loadProducts(category = 'all', query = '') {
+  activeCategory = category;
+  activeQuery = query;
   const grid = document.getElementById('productsGrid');
   if (!grid) return;
 
@@ -86,12 +180,7 @@ async function loadProducts(category = 'all', query = '') {
     }
   }
 
-  grid.innerHTML = `
-    <div style="grid-column: 1/-1; text-align: center; padding: 48px; color: var(--text-muted);">
-      <i class="fa-solid fa-spinner fa-spin" style="font-size: 2rem; color: var(--green-sage);"></i>
-      <p style="margin-top: 12px; font-weight: 600;">Brewing botanical product formulas...</p>
-    </div>
-  `;
+  grid.innerHTML = buildSkeletonGridHtml(4);
 
   try {
     let url = '/api/products';
@@ -113,7 +202,15 @@ async function loadProducts(category = 'all', query = '') {
     }
   } catch (err) {
     console.error("Failed to load products from API, falling back:", err);
-    grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: red;">Failed to load products from server.</div>`;
+    grid.innerHTML = `
+      <div style="grid-column: 1/-1; text-align: center; padding: 40px 20px; background: #FFF; border-radius: 16px; border: 1px solid var(--border-light);">
+        <i class="fa-solid fa-circle-exclamation" style="font-size: 2rem; color: #C0392B; margin-bottom: 10px;"></i>
+        <p style="font-weight: 700; color: var(--text-main); margin-bottom: 12px;">Could not load formulations right now.</p>
+        <button type="button" class="btn-card-add-cart" data-action="retry-products" style="width:auto; min-width:160px; margin:0 auto;">
+          <i class="fa-solid fa-rotate-right"></i> Try Again
+        </button>
+      </div>
+    `;
   }
 }
 
@@ -123,35 +220,50 @@ function renderProductsGrid(products) {
 
   if (products.length === 0) {
     grid.innerHTML = `
-      <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px; background: #FFF; border-radius: 16px; border: 1px dashed var(--border-light);">
-        <i class="fa-solid fa-leaf" style="font-size: 2.5rem; color: var(--green-light); margin-bottom: 12px;"></i>
-        <h3 style="font-size: 1.3rem; color: var(--green-primary);">No products match your search</h3>
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 6px;">Try adjusting your search terms or view our complete Ayurvedic collection.</p>
-        <button type="button" class="btn-card-details" data-action="reset-filters" style="margin: 16px auto 0; display: inline-flex;">Reset Filters</button>
+      <div style="grid-column: 1/-1; text-align: center; padding: 48px 20px; background: #FFF; border-radius: 16px; border: 1px dashed var(--border-light);">
+        <i class="fa-solid fa-leaf" style="font-size: 2.2rem; color: var(--green-light); margin-bottom: 12px;"></i>
+        <h3 style="font-size: 1.25rem; color: var(--green-primary);">No products match your search</h3>
+        <p style="color: var(--text-muted); font-size: 0.92rem; margin-top: 6px;">Try adjusting your search terms or view all classical formulations.</p>
+        <button type="button" class="btn-card-add-cart" data-action="reset-filters" style="width:auto; min-width:180px; margin: 16px auto 0;">Reset Filters</button>
       </div>
     `;
     return;
   }
 
-  grid.innerHTML = products.map(product => {
-    const starsHtml = '★'.repeat(Math.floor(product.rating)) + (product.rating % 1 !== 0 ? '½' : '');
+  grid.innerHTML = products.map((product, index) => {
+    const ratingVal = Number(product.rating);
+    const ratingCountVal = Number(product.ratingCount);
+    const hasRating = Number.isFinite(ratingVal) && ratingVal > 0 && Number.isFinite(ratingCountVal) && ratingCountVal > 0;
     const productDetailUrl = `product.html?id=${encodeURIComponent(product.id)}`;
     const whatsappQuery = `Hello Umanarayni! I have a question regarding *${product.name}* (₹${product.price}). Could you please guide me?`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappQuery)}`;
+    const showDiscount = Number(product.mrp) > Number(product.price) && Number(product.discountPercent) > 0;
+
+    const imgAttrs = {
+      className: 'product-card-img',
+      width: 400,
+      height: 400,
+      sizes: '(max-width: 767px) 46vw, (max-width: 1140px) 30vw, 280px',
+      fetchpriority: index === 0 ? 'high' : undefined,
+      loading: index >= 2 ? 'lazy' : undefined
+    };
+    const pictureMarkup = window.UM_IMG
+      ? window.UM_IMG.pictureHtml(product.image, product.name, imgAttrs)
+      : `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" class="product-card-img" width="400" height="400"${index >= 2 ? ' loading="lazy"' : ''}>`;
 
     return `
-      <div class="product-card" data-product-id="${product.id}" data-product-url="${productDetailUrl}">
+      <div class="product-card" data-product-id="${escapeHtml(product.id)}" data-product-url="${productDetailUrl}">
         <!-- Badge -->
         ${product.badge ? `<span class="product-badge-flag">${escapeHtml(product.badge)}</span>` : ''}
 
         <!-- Wishlist Button -->
-        <button type="button" class="product-wishlist-btn" title="Add to Wishlist" data-product-id="${product.id}">
+        <button type="button" class="product-wishlist-btn" title="Add to Wishlist" aria-label="Save ${escapeHtml(product.name)} to Wishlist" data-product-id="${escapeHtml(product.id)}">
           <i class="fa-regular fa-heart"></i>
         </button>
 
-        <!-- Product Image Showcase with Smooth Hover Zoom & Native Link -->
+        <!-- Product Image Showcase with Native Link -->
         <a href="${productDetailUrl}" class="product-card-img-wrap" aria-label="View ${escapeHtml(product.name)} details">
-          <img src="${product.image}" alt="${escapeHtml(product.name)}" class="product-card-img" loading="lazy">
+          ${pictureMarkup}
           <div class="quick-view-overlay">
             <i class="fa-solid fa-eye"></i> View Full Details & Specs
           </div>
@@ -165,14 +277,15 @@ function renderProductsGrid(products) {
           </h3>
           <p class="product-card-subtitle">${escapeHtml(product.subtitle || '')}</p>
 
-          <!-- Amazon-Style Rating -->
-          <div class="product-rating-row">
-            <span class="stars-group">${starsHtml}</span>
-            <span class="rating-score">${product.rating}</span>
-            <span class="rating-count">(${product.ratingCount || 100}+)</span>
-          </div>
+          ${hasRating ? `
+            <div class="product-rating-row" aria-label="Rated ${ratingVal.toFixed(1)} out of 5 from ${ratingCountVal} ratings">
+              <span class="stars-group">&#9733;</span>
+              <span class="rating-score">${ratingVal.toFixed(1)}</span>
+              <span class="rating-count">(${ratingCountVal})</span>
+            </div>
+          ` : ''}
 
-          <!-- Featured Ingredients Chips -->
+          <!-- Featured Ingredients Chips (desktop) -->
           <div class="featured-herbs-chips">
             ${(product.featuredIngredients || []).slice(0, 4).map(herb => `
               <span class="herb-chip">🌿 ${escapeHtml(herb)}</span>
@@ -184,42 +297,83 @@ function renderProductsGrid(products) {
 
           <!-- Price Row -->
           <div class="product-price-row">
-            <span class="discount-badge">-${product.discountPercent}%</span>
+            ${showDiscount ? `<span class="discount-badge">-${Number(product.discountPercent)}%</span>` : ''}
             <span class="price-current">
-              <span class="currency">₹</span>${product.price}
+              <span class="currency">₹</span>${escapeHtml(product.price)}
             </span>
-            <span class="price-mrp">₹${product.mrp}</span>
+            ${showDiscount ? `<span class="price-mrp">₹${escapeHtml(product.mrp)}</span>` : ''}
           </div>
 
-          <!-- Card Actions -->
-          <div class="product-card-actions">
-            <a href="${productDetailUrl}" class="btn-card-details">
-              <i class="fa-solid fa-bag-shopping"></i> View Details
-            </a>
-            <a href="${whatsappUrl}" target="_blank" rel="noopener noreferrer" class="btn-card-whatsapp" title="WhatsApp Herbal Support (+91 8641033514)">
-              <i class="fa-brands fa-whatsapp"></i> WhatsApp
-            </a>
+          <!-- Primary Add-to-Cart CTA + Secondary Action Icons -->
+          <div class="product-card-cta-wrap">
+            <div class="product-card-cta-slot" data-product-id="${escapeHtml(product.id)}">
+              ${renderCardPrimaryCtaHtml(product)}
+            </div>
+            <div class="product-card-secondary-row">
+              <a href="${productDetailUrl}" class="btn-card-details" aria-label="View details for ${escapeHtml(product.name)}">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>Details</span>
+              </a>
+              <a href="${whatsappUrl}" target="_blank" rel="noopener noreferrer" class="btn-card-whatsapp" title="WhatsApp Herbal Support (+91 8641033514)" aria-label="Inquire on WhatsApp about ${escapeHtml(product.name)}">
+                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <span class="desktop-only-label">WhatsApp</span>
+              </a>
+              <button type="button" class="btn-card-ai" data-product-id="${escapeHtml(product.id)}" data-product-name="${escapeHtml(product.name)}" title="Ask AI Vaidya about ${escapeHtml(product.name)}" aria-label="Ask AI Vaidya about ${escapeHtml(product.name)}">
+                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> <span class="desktop-only-label">AI</span>
+              </button>
+            </div>
           </div>
-          <button type="button" class="btn-card-ai" data-product-id="${product.id}" data-product-name="${escapeHtml(product.name)}" style="width:100%; margin-top:8px; padding:7px 12px; background:#F0F7F2; border:1px solid rgba(45,106,79,0.2); border-radius:8px; color:var(--green-primary); font-size:0.78rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:all 0.2s ease;">
-            <i class="fa-solid fa-wand-magic-sparkles" style="color:var(--gold-deep);"></i> Ask AI Vaidya about this
-          </button>
         </div>
       </div>
     `;
   }).join('');
 }
 
-// Event Delegation for Products Grid: handles click on card, wishlist, reset filters, and AI query
+// Event Delegation for Products Grid: handles Add to Cart, Qty Stepper, Wishlist, Reset, Retry, and AI query
 function setupProductsGridEvents() {
   const grid = document.getElementById('productsGrid');
   if (!grid || grid.dataset.eventsBound) return;
   grid.dataset.eventsBound = 'true';
 
   grid.addEventListener('click', (event) => {
+    // 0a. Retry Load Button
+    const retryBtn = event.target.closest('[data-action="retry-products"]');
+    if (retryBtn) {
+      event.preventDefault();
+      loadProducts(activeCategory, activeQuery);
+      return;
+    }
+
+    // 0b. Add to Cart & Inline Qty Stepper
+    const addCartBtn = event.target.closest('.btn-card-add-cart');
+    if (addCartBtn && addCartBtn.getAttribute('data-product-id')) {
+      event.preventDefault();
+      event.stopPropagation();
+      adjustCardCartQty(addCartBtn.getAttribute('data-product-id'), 1);
+      return;
+    }
+
+    const incBtn = event.target.closest('.btn-card-qty-inc');
+    if (incBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      adjustCardCartQty(incBtn.getAttribute('data-product-id'), 1);
+      return;
+    }
+
+    const decBtn = event.target.closest('.btn-card-qty-dec');
+    if (decBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      adjustCardCartQty(decBtn.getAttribute('data-product-id'), -1);
+      return;
+    }
+
     // 1. Reset Filters Button
     const resetBtn = event.target.closest('[data-action="reset-filters"]');
     if (resetBtn) {
       event.preventDefault();
+      document.querySelectorAll('.cat-tab-btn').forEach((t) => {
+        t.classList.toggle('active', t.getAttribute('data-cat') === 'all');
+      });
       loadProducts('all');
       return;
     }
@@ -245,9 +399,9 @@ function setupProductsGridEvents() {
       return;
     }
 
-    // 4. Native <a> links (image wrap, title link, "View Details", WhatsApp)
+    // 4. Native <a> links (image wrap, title link, Details, WhatsApp)
     if (event.target.closest('a')) {
-      return; // Standard native link navigation
+      return;
     }
 
     // 5. Any click on the card body: navigate to product page!
@@ -496,15 +650,24 @@ function setupCategoryTabs() {
 
 function setupSearch() {
   const input = document.getElementById('globalSearchInput');
+  const mobileInput = document.getElementById('mobileSearchInput');
   const clearBtn = document.getElementById('searchClearBtn');
+  const mobileClearBtn = document.getElementById('mobileSearchClearBtn');
   const dropdown = document.getElementById('searchResultsDropdown');
-  if (!input) return;
+  if (!input && !mobileInput) return;
 
   let debounceTimer;
 
-  input.addEventListener('input', (e) => {
-    const q = e.target.value.trim();
-    if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+  function syncInputs(val) {
+    if (input && input.value !== val) input.value = val;
+    if (mobileInput && mobileInput.value !== val) mobileInput.value = val;
+    if (clearBtn) clearBtn.style.display = val ? 'block' : 'none';
+    if (mobileClearBtn) mobileClearBtn.style.display = val ? 'block' : 'none';
+  }
+
+  function handleQueryInput(rawVal) {
+    const q = rawVal.trim();
+    syncInputs(rawVal);
 
     clearTimeout(debounceTimer);
     if (!q) {
@@ -515,53 +678,66 @@ function setupSearch() {
       return;
     }
 
-    // Immediately minimize/hide the revolving cycle so searched products are at the TOP as first priority!
     const mandalaSection = document.getElementById('mandalaShowcase');
     if (mandalaSection) mandalaSection.style.display = 'none';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     debounceTimer = setTimeout(async () => {
-      // 1. Update matching products in catalog grid
       loadProducts('all', q);
-
-      // 2. Fetch and render instant preview dropdown
-      try {
-        const res = await fetch(`/api/products?search=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        const products = (data && data.success && data.products) ? data.products : [];
-        renderSearchDropdown(products, q);
-      } catch (err) {
-        console.error("Search dropdown error:", err);
+      if (input && document.activeElement === input) {
+        try {
+          const res = await fetch(`/api/products?search=${encodeURIComponent(q)}`);
+          const data = await res.json();
+          const products = (data && data.success && data.products) ? data.products : [];
+          renderSearchDropdown(products, q);
+        } catch (err) {
+          console.error("Search dropdown error:", err);
+        }
       }
     }, 180);
-  });
+  }
 
-  input.addEventListener('focus', () => {
-    const q = input.value.trim();
-    if (q && dropdown && dropdown.innerHTML.trim()) {
-      dropdown.style.display = 'block';
-    }
-  });
-
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+  if (input) {
+    input.addEventListener('input', (e) => handleQueryInput(e.target.value));
+    input.addEventListener('focus', () => {
       const q = input.value.trim();
-      if (dropdown) dropdown.style.display = 'none';
-      if (q) {
-        const mandalaSection = document.getElementById('mandalaShowcase');
-        if (mandalaSection) mandalaSection.style.display = 'none';
-        loadProducts('all', q);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (q && dropdown && dropdown.innerHTML.trim()) {
+        dropdown.style.display = 'block';
       }
-    } else if (e.key === 'Escape') {
-      if (dropdown) dropdown.style.display = 'none';
-    }
-  });
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const q = input.value.trim();
+        if (dropdown) dropdown.style.display = 'none';
+        if (q) loadProducts('all', q);
+      } else if (e.key === 'Escape') {
+        if (dropdown) dropdown.style.display = 'none';
+      }
+    });
+  }
+
+  if (mobileInput) {
+    mobileInput.addEventListener('input', (e) => handleQueryInput(e.target.value));
+    mobileInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const q = mobileInput.value.trim();
+        if (q) {
+          loadProducts('all', q);
+          mobileInput.blur();
+        }
+      }
+    });
+  }
 
   if (clearBtn) {
     clearBtn.addEventListener('click', () => {
       clearGlobalSearch();
-      input.focus();
+      if (input) input.focus();
+    });
+  }
+  if (mobileClearBtn) {
+    mobileClearBtn.addEventListener('click', () => {
+      clearGlobalSearch();
+      if (mobileInput) mobileInput.focus();
     });
   }
 
@@ -643,8 +819,12 @@ function scrollToProductsAndFilter(query) {
 window.clearGlobalSearch = function() {
   const input = document.getElementById('globalSearchInput');
   if (input) input.value = '';
+  const mobileInput = document.getElementById('mobileSearchInput');
+  if (mobileInput) mobileInput.value = '';
   const clearBtn = document.getElementById('searchClearBtn');
   if (clearBtn) clearBtn.style.display = 'none';
+  const mobileClearBtn = document.getElementById('mobileSearchClearBtn');
+  if (mobileClearBtn) mobileClearBtn.style.display = 'none';
   const dropdown = document.getElementById('searchResultsDropdown');
   if (dropdown) dropdown.style.display = 'none';
   const searchBanner = document.getElementById('activeSearchBanner');
@@ -685,12 +865,15 @@ function escapeHtml(str) {
    CART SYSTEM & TOAST
    ========================================================================== */
 function updateCartBadge() {
+  const cart = getCartItems();
+  const count = cart.reduce((sum, item) => sum + (Number(item.quantity ?? item.qty ?? 1) || 0), 0);
   const badge = document.getElementById('cartBadgeCount');
-  if (!badge) return;
-  const cart = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
-  const count = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
-  badge.textContent = count;
-  badge.style.display = count > 0 ? 'flex' : 'none';
+  if (badge) {
+    badge.textContent = count;
+    badge.style.display = count > 0 ? 'flex' : 'none';
+  }
+  const drawerBadge = document.getElementById('mobileDrawerCartCount');
+  if (drawerBadge) drawerBadge.textContent = String(count);
 }
 
 function showToast(message) {

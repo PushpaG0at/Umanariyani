@@ -95,8 +95,21 @@
     </div>
   </header>
 
+  <!-- Compact Mobile Search Strip -->
+  <div class="mobile-search-strip">
+    <div class="container">
+      <div class="search-bar-wrap">
+        <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+        <input type="search" id="mobileSearchInput" class="search-input" placeholder="Search hair oil, shampoo, face wash..." autocomplete="off" aria-label="Search Ayurvedic Products">
+        <button type="button" id="mobileSearchClearBtn" class="search-clear-btn" title="Clear search" aria-label="Clear search">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== AYURVEDIC PRODUCT CATALOG ==================== -->
-  <section class="section-products" id="productsSection" style="padding-top: 45px;">
+  <section class="section-products" id="productsSection">
     <div class="container">
       <div class="section-header-wrap">
         <span class="section-tag">
@@ -104,16 +117,16 @@
         </span>
         <h2 class="section-title">Pure Nature, Pure Care.</h2>
         <p class="section-desc">
-          Crafted with pure herbal distillates and classical botanicals. Hover on any product card for an interactive smooth pop, or click to open our Amazon-style detailed product experience.
+          Crafted with pure herbal distillates and classical botanicals. Explore traditional Ayurvedic care for hair, skin, and body.
         </p>
       </div>
 
       <!-- Category Filter Tabs -->
-      <div class="category-filter-tabs">
-        <button class="cat-tab-btn active" data-cat="all">All Formulations</button>
-        <button class="cat-tab-btn" data-cat="hair-care">Hair Care (Oil, Shampoo & Mehndi)</button>
-        <button class="cat-tab-btn" data-cat="skin-care">Skin Care (Face Wash, Ubtan & Aloe)</button>
-        <button class="cat-tab-btn" data-cat="body-care">Body Care & Wellness</button>
+      <div class="category-filter-tabs" role="tablist" aria-label="Product Categories">
+        <button type="button" class="cat-tab-btn active" data-cat="all">All Formulations</button>
+        <button type="button" class="cat-tab-btn" data-cat="hair-care">Hair Care</button>
+        <button type="button" class="cat-tab-btn" data-cat="skin-care">Skin Care</button>
+        <button type="button" class="cat-tab-btn" data-cat="body-care">Body Care</button>
       </div>
 
       <!-- Active Search Filter Banner (Prioritizes products at top) -->
@@ -128,9 +141,32 @@
         </button>
       </div>
 
-      <!-- Interactive Products Grid -->
+      <!-- Interactive Products Grid (Skeleton placeholders minimize CLS before API loads) -->
       <div class="products-grid" id="productsGrid">
-        <!-- Rendered dynamically by main.js with smooth popping physics on hover -->
+        <div class="product-skeleton-card" aria-hidden="true">
+          <div class="skeleton-box skeleton-img"></div>
+          <div class="skeleton-box skeleton-line"></div>
+          <div class="skeleton-box skeleton-line short"></div>
+          <div class="skeleton-box skeleton-btn"></div>
+        </div>
+        <div class="product-skeleton-card" aria-hidden="true">
+          <div class="skeleton-box skeleton-img"></div>
+          <div class="skeleton-box skeleton-line"></div>
+          <div class="skeleton-box skeleton-line short"></div>
+          <div class="skeleton-box skeleton-btn"></div>
+        </div>
+        <div class="product-skeleton-card" aria-hidden="true">
+          <div class="skeleton-box skeleton-img"></div>
+          <div class="skeleton-box skeleton-line"></div>
+          <div class="skeleton-box skeleton-line short"></div>
+          <div class="skeleton-box skeleton-btn"></div>
+        </div>
+        <div class="product-skeleton-card" aria-hidden="true">
+          <div class="skeleton-box skeleton-img"></div>
+          <div class="skeleton-box skeleton-line"></div>
+          <div class="skeleton-box skeleton-line short"></div>
+          <div class="skeleton-box skeleton-btn"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -139,7 +175,10 @@
   <section class="section-botanical-showcase" id="herbsPhilosophy">
     <div class="container botanical-grid">
       <div class="botanical-artwork-wrap">
-        <img src="/images/ayurvedic_herbs_circle.jpg" alt="Ayurvedic Botanical Circle of Herbs" class="botanical-artwork-img">
+        <picture>
+          <source type="image/webp" srcset="/images/ayurvedic_herbs_circle-400w.webp 400w, /images/ayurvedic_herbs_circle-800w.webp 800w" sizes="(max-width: 768px) 92vw, 400px">
+          <img src="/images/ayurvedic_herbs_circle.jpg" alt="Ayurvedic Botanical Circle of Herbs" class="botanical-artwork-img" width="400" height="400" loading="lazy" decoding="async">
+        </picture>
       </div>
 
       <div class="botanical-content-block">
@@ -527,7 +566,7 @@
       <div class="footer-grid">
         <div class="footer-brand-col">
           <div class="footer-logo-row">
-            <img src="/images/logo-center.png" alt="Umanarayni" class="footer-logo-img">
+            <img src="/images/logo-center-400w.webp" alt="Umanarayni" class="footer-logo-img" width="52" height="52" loading="lazy">
             <span class="footer-brand-title">UMANARAYNI</span>
           </div>
           <p class="footer-desc">
@@ -649,7 +688,7 @@
   </div>
 
   <!-- Scripts -->
-  <script src="/js/main.js?v=2.5"></script>
+  <script src="/js/main.js?v=3.0"></script>
   <script src="/js/ai-consultant.js?v=2.5"></script>
 </body>
 </html>

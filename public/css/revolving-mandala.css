@@ -443,16 +443,16 @@
     padding: 10px 0 20px;
   }
   .orbit-mandala-stage {
-    width: 380px;
-    height: 380px;
+    width: min(340px, calc(100vw - 24px));
+    height: min(340px, calc(100vw - 24px));
   }
   .mandala-glow-halo {
-    width: 320px;
-    height: 320px;
+    width: 280px;
+    height: 280px;
   }
   .mandala-outer-ring {
-    width: 310px;
-    height: 310px;
+    width: 270px;
+    height: 270px;
   }
   .mandala-inner-ring {
     width: 200px;
