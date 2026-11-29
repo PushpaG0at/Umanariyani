@@ -1523,40 +1523,29 @@ function cleanStaleSessions() {
 
 function getActualActiveUserCount() {
   cleanStaleSessions();
-  // Return actual unique sessions count (minimum 1 when requested by a browsing visitor)
-  return Math.max(1, activeSessions.size);
+  return activeSessions.size;
 }
 
-// Persistent Total Users & Community Patrons Analytics
-const seenVisitorSessions = new Set();
+// Persistent Registered Member Analytics (strictly derived from real database users; zero seeded inflation)
 async function getTotalWebsiteUsersCount() {
   try {
     const [userRows] = await db.query('SELECT COUNT(*) as count FROM users');
-    const registeredCount = (userRows && userRows[0]) ? Number(userRows[0].count) : 5;
-
-    const [statRows] = await db.query('SELECT stat_value FROM site_stats WHERE stat_key = "total_visitors"');
-    const visitorCount = (statRows && statRows[0]) ? Number(statRows[0].stat_value) : 1240;
+    const registeredCount = (userRows && userRows[0]) ? Number(userRows[0].count) : 0;
 
     return {
-      totalUsers: visitorCount + registeredCount,
-      registeredUsers: registeredCount,
-      totalVisitors: visitorCount
+      totalUsers: registeredCount,
+      registeredUsers: registeredCount
     };
   } catch (err) {
     return {
-      totalUsers: 1245,
-      registeredUsers: 5,
-      totalVisitors: 1240
+      totalUsers: 0,
+      registeredUsers: 0
     };
   }
 }
 
-async function recordVisitorSession(sessionId) {
-  if (!sessionId || seenVisitorSessions.has(sessionId)) return;
-  seenVisitorSessions.add(sessionId);
-  try {
-    await db.query('UPDATE site_stats SET stat_value = stat_value + 1 WHERE stat_key = "total_visitors"');
-  } catch (err) {}
+async function recordVisitorSession() {
+  // Intentionally a no-op: visitor counts are never inflated or pre-seeded.
 }
 
 async function broadcastActiveUserCount() {
@@ -2301,9 +2290,9 @@ app.get('/api/users/active', async (req, res) => {
     activeUsers: activeCount,
     totalUsers: stats.totalUsers,
     registeredUsers: stats.registeredUsers,
-    totalFormatted: `${stats.totalUsers.toLocaleString('en-IN')}+`,
+    totalFormatted: stats.registeredUsers.toLocaleString('en-IN'),
     timestamp: new Date().toISOString(),
-    message: `${activeCount} Nature Lover${activeCount === 1 ? '' : 's'} active live • ${stats.totalUsers.toLocaleString('en-IN')}+ total patrons using Umanarayni website`
+    message: `${activeCount} visitor${activeCount === 1 ? '' : 's'} active live • ${stats.registeredUsers.toLocaleString('en-IN')} registered member${stats.registeredUsers === 1 ? '' : 's'}`
   });
 });
 

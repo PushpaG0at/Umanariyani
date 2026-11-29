@@ -894,8 +894,8 @@ function updateAuthBannerCount(activeCount, totalCount) {
   }
 
   const totalEl = document.getElementById('totalUsersNumber');
-  if (totalEl && totalCount) {
-    totalEl.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') + '+' : totalCount;
+  if (totalEl && totalCount !== undefined && totalCount !== null) {
+    totalEl.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') : String(totalCount);
   }
 
   const liveSub = document.getElementById('liveUsersSubCount');
@@ -904,8 +904,8 @@ function updateAuthBannerCount(activeCount, totalCount) {
   }
 
   const totalSub = document.getElementById('totalUsersSubText');
-  if (totalSub && totalCount) {
-    totalSub.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') + '+' : totalCount;
+  if (totalSub && totalCount !== undefined && totalCount !== null) {
+    totalSub.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') : String(totalCount);
   }
 }
 

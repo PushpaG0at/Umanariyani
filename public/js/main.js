@@ -531,8 +531,8 @@ function updateUserDisplay(activeCount, totalCount) {
     countEl.textContent = activeCount;
   }
   const totalEl = document.getElementById('totalUsersCount');
-  if (totalEl && totalCount) {
-    totalEl.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') + '+' : totalCount;
+  if (totalEl && totalCount !== undefined && totalCount !== null) {
+    totalEl.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') : String(totalCount);
   }
   const bannerEl = document.getElementById('liveUsersBannerCount');
   if (bannerEl && typeof activeCount === 'number') {

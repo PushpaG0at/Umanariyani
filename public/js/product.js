@@ -476,7 +476,7 @@ function setupPincodeChecker() {
 
     resultMsg.innerHTML = `
       <span style="color: #007600; font-weight: 700;">✓ In Stock for PIN ${code}</span><br>
-      <span>${deliveryLabel} by <strong>${dateStr}</strong>. Order within 3 hrs.</span>
+      <span>${deliveryLabel} by <strong>${dateStr}</strong>.</span>
     `;
   });
 }
@@ -754,8 +754,8 @@ function updateProductUserDisplay(activeCount, totalCount) {
     el.textContent = activeCount;
   }
   const totalEl = document.getElementById('totalUsersCount');
-  if (totalEl && totalCount) {
-    totalEl.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') + '+' : totalCount;
+  if (totalEl && totalCount !== undefined && totalCount !== null) {
+    totalEl.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') : String(totalCount);
   }
 }
 
