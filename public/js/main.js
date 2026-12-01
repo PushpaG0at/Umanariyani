@@ -488,6 +488,10 @@ function getClientSessionId() {
 function setupActiveUsersTracker() {
   const activeCountEl = document.getElementById('liveUsersCount');
   if (!activeCountEl) return;
+  const pillEl = activeCountEl.closest('.live-users-pill');
+  if (pillEl && (pillEl.hasAttribute('hidden') || window.getComputedStyle(pillEl).display === 'none')) {
+    return;
+  }
 
   const sessionId = getClientSessionId();
 

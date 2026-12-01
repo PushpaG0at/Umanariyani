@@ -155,17 +155,10 @@ button {
   letter-spacing: 0.5px;
 }
 
-.live-users-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(8px);
-  padding: 3px 12px;
-  border-radius: var(--radius-full);
-  font-size: 0.8rem;
-  font-weight: 500;
-  border: 1px solid rgba(82, 183, 136, 0.35);
+/* Live-visitor ticker hidden on launch; backend telemetry endpoint remains intact */
+.live-users-pill,
+.active-users-featured-banner {
+  display: none !important;
 }
 
 .live-pulse {

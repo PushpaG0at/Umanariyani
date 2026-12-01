@@ -958,6 +958,10 @@ async function displayLoginSuccess(user, initialCount, initialTotal) {
 function startLiveUserTicker() {
   const countEl = document.getElementById('liveUsersNumber');
   if (!countEl) return;
+  const bannerEl = countEl.closest('.active-users-featured-banner');
+  if (bannerEl && (bannerEl.hasAttribute('hidden') || window.getComputedStyle(bannerEl).display === 'none')) {
+    return;
+  }
 
   const sessionId = getClientSessionId();
 
