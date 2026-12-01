@@ -168,6 +168,17 @@ async function openChrome(cdpPort) {
     return res.result ? res.result.value : undefined;
   }
 
+  async function waitForEval(expression, timeoutMs = 12000) {
+    const started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      try {
+        if (await evalJs(expression)) return true;
+      } catch (_) {}
+      await wait(200);
+    }
+    return false;
+  }
+
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Audits.enable');
@@ -175,6 +186,7 @@ async function openChrome(cdpPort) {
   return {
     send,
     evalJs,
+    waitForEval,
     cspIssues,
     runtimeErrors,
     close: () => {
@@ -326,7 +338,7 @@ async function runTests() {
 
     await test('Zero-review product shows no stars anywhere, "No reviews yet" on card/header, product-only prompt, and zero JSON-LD aggregateRating', async () => {
       await cdp.send('Page.navigate', { url: `${BASE_URL}/` });
-      await wait(1400);
+      await cdp.waitForEval(`Boolean(document.querySelector('.product-card[data-product-id="${createdProductId}"]'))`, 15000);
 
       const homeCheck = await cdp.evalJs(`
         (() => {
@@ -361,13 +373,13 @@ async function runTests() {
           }
         })()
       `);
-      await wait(900);
+      await cdp.waitForEval(`Boolean(document.getElementById('searchResultsDropdown')?.textContent?.includes('Tulsi Tonic'))`, 6000);
       const searchCheck = await cdp.evalJs(`document.getElementById('searchResultsDropdown')?.textContent || ''`);
       assert.ok(!searchCheck.includes('★'), 'Search dropdown must not show stars for 0-review products');
 
       // Navigate to product page
       await cdp.send('Page.navigate', { url: `${BASE_URL}/product.html?id=${encodeURIComponent(createdProductId)}` });
-      await wait(1400);
+      await cdp.waitForEval(`Boolean(document.getElementById('productTitle')?.textContent?.trim()?.length > 0 && document.getElementById('ratingsCountLink')?.textContent?.includes('No reviews yet'))`, 15000);
 
       const prodZeroCheck = await cdp.evalJs(`
         (() => {
@@ -582,7 +594,7 @@ async function runTests() {
 
       // Chrome CDP UI now reflects approved verified reviews (4.5, 2 verified reviews, ✓ Verified purchase, JSON-LD aggregateRating)
       await cdp.send('Page.navigate', { url: `${BASE_URL}/product.html?id=${encodeURIComponent(createdProductId)}` });
-      await wait(1400);
+      await cdp.waitForEval(`Boolean(document.getElementById('starRatingText')?.textContent?.trim() === '4.5' && document.getElementById('customerReviewsContainer')?.innerHTML?.includes('Verified purchase'))`, 15000);
       const prodRatedCheck = await cdp.evalJs(`
         (() => {
           const starVal = document.getElementById('starRatingText')?.textContent?.trim() || '';
