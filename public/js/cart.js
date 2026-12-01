@@ -604,6 +604,18 @@ const WHATSAPP_NO = "918641033514";
       document.getElementById('summaryTotal').textContent = `₹${finalPayable}`;
       const stickyTotal = document.getElementById('stickyCartTotal');
       if (stickyTotal) stickyTotal.textContent = `₹${finalPayable}`;
+      const stickyShip = document.getElementById('stickyCartShipping');
+      if (stickyShip) {
+        if (payable <= 0) {
+          stickyShip.textContent = '';
+        } else if (shippingFee === 0) {
+          stickyShip.textContent = 'FREE Standard Delivery';
+          stickyShip.style.color = '#007600';
+        } else {
+          stickyShip.textContent = `Incl. ₹${shippingFee} Shipping`;
+          stickyShip.style.color = 'var(--text-muted)';
+        }
+      }
       const modalAmt = document.getElementById('qrModalPayableAmount');
       const stepAmt = document.getElementById('qrModalStepAmount');
       if (modalAmt) modalAmt.textContent = `₹${finalPayable}`;
@@ -1063,9 +1075,36 @@ const WHATSAPP_NO = "918641033514";
       }
     }
 
-    async function loadCheckoutConfig() {
+    function setPhonePeGatewayUiState(enabled) {
       const btnPhonePe = document.getElementById('btnProceedPhonePeHosted');
       const payCardPhonePe = document.getElementById('payCardPhonePe');
+      if (btnPhonePe) {
+        btnPhonePe.style.display = enabled ? '' : 'none';
+        btnPhonePe.disabled = !enabled;
+      }
+      if (payCardPhonePe) {
+        payCardPhonePe.style.display = enabled ? 'flex' : 'none';
+        payCardPhonePe.disabled = !enabled;
+        payCardPhonePe.hidden = !enabled;
+        if (enabled) {
+          payCardPhonePe.removeAttribute('aria-hidden');
+          payCardPhonePe.removeAttribute('tabindex');
+        } else {
+          payCardPhonePe.setAttribute('aria-hidden', 'true');
+          payCardPhonePe.setAttribute('tabindex', '-1');
+        }
+      }
+      if (!enabled && selectedPayMethod === 'phonepe') {
+        selectedPayMethod = 'upi_qr';
+        document.querySelectorAll('#paymentMethodSelector .pay-method-card').forEach((c) => {
+          const isUpi = c.getAttribute('data-pay-method') === 'upi_qr';
+          c.classList.toggle('active', isUpi);
+          c.setAttribute('aria-checked', isUpi ? 'true' : 'false');
+        });
+      }
+    }
+
+    async function loadCheckoutConfig() {
       try {
         const res = await fetch('/api/config');
         const cfg = await res.json();
@@ -1087,25 +1126,11 @@ const WHATSAPP_NO = "918641033514";
         if (ruleBadge) {
           ruleBadge.innerHTML = `<i class="fa-solid fa-truck-fast"></i> Free Delivery Above ₹${freeShippingThreshold} (₹${standardShippingFee} Below)`;
         }
-        if (btnPhonePe) {
-          if (isPhonePeGatewayEnabled) {
-            btnPhonePe.style.display = '';
-            btnPhonePe.disabled = false;
-            if (payCardPhonePe) payCardPhonePe.style.display = 'flex';
-          } else {
-            btnPhonePe.style.display = 'none';
-            btnPhonePe.disabled = true;
-            if (payCardPhonePe) payCardPhonePe.style.display = 'none';
-          }
-        }
+        setPhonePeGatewayUiState(isPhonePeGatewayEnabled);
         loadCart();
       } catch (_) {
         isPhonePeGatewayEnabled = false;
-        if (btnPhonePe) {
-          btnPhonePe.style.display = 'none';
-          btnPhonePe.disabled = true;
-        }
-        if (payCardPhonePe) payCardPhonePe.style.display = 'none';
+        setPhonePeGatewayUiState(false);
       }
     }
 
@@ -1122,7 +1147,11 @@ const WHATSAPP_NO = "918641033514";
 
     document.querySelectorAll('#paymentMethodSelector .pay-method-card').forEach((card) => {
       card.addEventListener('click', () => {
-        selectedPayMethod = card.getAttribute('data-pay-method') || 'upi_qr';
+        const method = card.getAttribute('data-pay-method') || 'upi_qr';
+        if (card.disabled || card.hidden || (method === 'phonepe' && !isPhonePeGatewayEnabled)) {
+          return;
+        }
+        selectedPayMethod = method;
         document.querySelectorAll('#paymentMethodSelector .pay-method-card').forEach((c) => {
           const isSel = c === card;
           c.classList.toggle('active', isSel);
