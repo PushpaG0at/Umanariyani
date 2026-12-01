@@ -37,8 +37,11 @@ const { spawn, execFileSync } = require('node:child_process');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const {
+  cleanupFakeSocialProof,
+  assertValidBackupArtifact,
   classifyReviewCandidate,
-  SEED_REVIEW_IDS
+  SEED_REVIEW_IDS,
+  CONFIRM_PHRASE
 } = require('./cleanup-fake-social-proof');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -657,6 +660,55 @@ async function runTests() {
         badConfirmFailed = true;
       }
       assert.strictEqual(badConfirmFailed, true, 'Cleanup script must abort cleanly on wrong confirmation phrase');
+
+      // Fail-closed SQL backup guard checks (zero DB mutations allowed if backup fails, returns empty, or 0-byte file)
+      const backupsDir = path.join(ROOT, 'backups');
+      const existingBackups = new Set(fs.existsSync(backupsDir) ? fs.readdirSync(backupsDir) : []);
+      const zeroByteSql = path.join(backupsDir, `empty-test-backup-${ts}.sql`);
+      if (!fs.existsSync(backupsDir)) fs.mkdirSync(backupsDir, { recursive: true });
+      fs.writeFileSync(zeroByteSql, '');
+
+      try {
+        assert.throws(() => assertValidBackupArtifact(null, backupsDir), /invalid or unsuccessful/i);
+        assert.throws(() => assertValidBackupArtifact({ success: false }, backupsDir), /invalid or unsuccessful/i);
+        assert.throws(() => assertValidBackupArtifact({ filename: `missing-${ts}.sql` }, backupsDir), /does not exist/i);
+        assert.throws(() => assertValidBackupArtifact({ filename: path.basename(zeroByteSql), filepath: zeroByteSql }, backupsDir), /empty/i);
+
+        const [revCountBefore] = await db.query('SELECT COUNT(*) AS cnt FROM reviews');
+        const [prodBeforeReset] = await db.query('SELECT id, rating, ratingCount FROM products ORDER BY id ASC');
+
+        for (const badBackupFn of [
+          async () => { throw new Error('Simulated mysqldump failure'); },
+          async () => null,
+          async () => ({ success: false }),
+          async () => ({ filename: path.basename(zeroByteSql), filepath: zeroByteSql })
+        ]) {
+          let aborted = false;
+          try {
+            await cleanupFakeSocialProof({
+              argv: ['--execute', `--confirm=${CONFIRM_PHRASE}`],
+              runBackupFn: badBackupFn
+            });
+          } catch (_) {
+            aborted = true;
+          }
+          assert.strictEqual(aborted, true, 'cleanupFakeSocialProof must abort when SQL backup fails or returns empty');
+        }
+
+        const [revCountAfter] = await db.query('SELECT COUNT(*) AS cnt FROM reviews');
+        const [prodAfterReset] = await db.query('SELECT id, rating, ratingCount FROM products ORDER BY id ASC');
+        assert.strictEqual(Number(revCountAfter[0].cnt), Number(revCountBefore[0].cnt), 'Failed backup must leave reviews untouched');
+        assert.deepStrictEqual(prodAfterReset, prodBeforeReset, 'Failed backup must leave products untouched');
+      } finally {
+        try { if (fs.existsSync(zeroByteSql)) fs.unlinkSync(zeroByteSql); } catch (_) {}
+        if (fs.existsSync(backupsDir)) {
+          for (const f of fs.readdirSync(backupsDir)) {
+            if (!existingBackups.has(f) && /^social-proof-precleanup-\d+\.json$/.test(f)) {
+              try { fs.unlinkSync(path.join(backupsDir, f)); } catch (_) {}
+            }
+          }
+        }
+      }
     });
 
   } finally {

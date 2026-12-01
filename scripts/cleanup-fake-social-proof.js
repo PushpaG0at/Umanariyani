@@ -109,8 +109,29 @@ function printExplicitCriteria() {
   console.log('   - Protected Records:      ANY review with orderId matching a Paid or Delivered order is NEVER deleted.\n');
 }
 
+function assertValidBackupArtifact(backupRes, backupsDir) {
+  if (!backupRes || typeof backupRes !== 'object' || backupRes.success === false || backupRes.error) {
+    throw new Error('Mandatory SQL backup returned an invalid or unsuccessful result');
+  }
+  const resolvedPath = backupRes.filepath
+    ? path.resolve(String(backupRes.filepath))
+    : (backupRes.filename ? path.join(backupsDir, path.basename(String(backupRes.filename))) : '');
+  if (!resolvedPath || !fs.existsSync(resolvedPath)) {
+    throw new Error(`Mandatory SQL backup file does not exist on disk (${resolvedPath || 'empty path'})`);
+  }
+  const stat = fs.statSync(resolvedPath);
+  if (!stat.isFile() || stat.size <= 0) {
+    throw new Error(`Mandatory SQL backup file is empty or invalid (${resolvedPath})`);
+  }
+  return {
+    sqlBackupFile: (backupRes.filename && String(backupRes.filename).trim()) || path.basename(resolvedPath),
+    resolvedPath
+  };
+}
+
 async function cleanupFakeSocialProof(options = {}) {
   const args = Array.isArray(options.argv) ? options.argv : process.argv.slice(2);
+  const backupFn = typeof options.runBackupFn === 'function' ? options.runBackupFn : runBackup;
   const isExecute = args.includes('--execute');
   const confirmArg = args.find((a) => a.startsWith('--confirm='));
   const confirmVal = confirmArg ? confirmArg.slice('--confirm='.length).replace(/^["']|["']$/g, '') : '';
@@ -262,7 +283,7 @@ async function cleanupFakeSocialProof(options = {}) {
       process.exit(1);
     }
 
-    // 8. MANDATORY BACKUP BEFORE MUTATING
+    // 8. MANDATORY BACKUP BEFORE MUTATING (FAIL-CLOSED)
     console.log('📦 SAFETY GUARD: Taking database & JSON snapshot backup BEFORE executing cleanup...');
     const backupsDir = path.join(__dirname, '..', 'backups');
     if (!fs.existsSync(backupsDir)) {
@@ -276,13 +297,17 @@ async function cleanupFakeSocialProof(options = {}) {
       fakeUsers: fakeUsers.map((u) => ({ id: u.id, name: u.name, email: u.email })),
       siteStats: siteStatRows
     }, null, 2));
+    if (!fs.existsSync(snapshotFile) || fs.statSync(snapshotFile).size <= 0) {
+      throw new Error('EXECUTION ABORTED: Pre-cleanup JSON snapshot failed to write.');
+    }
     console.log(`✅ JSON pre-cleanup snapshot written: ${path.basename(snapshotFile)}`);
 
     let sqlBackupFile = null;
     try {
-      const backupRes = await runBackup();
-      sqlBackupFile = backupRes && backupRes.filename ? backupRes.filename : null;
-      console.log(`✅ Full SQL database backup completed: ${sqlBackupFile || 'done'}`);
+      const backupRes = await backupFn();
+      const verifiedBackup = assertValidBackupArtifact(backupRes, backupsDir);
+      sqlBackupFile = verifiedBackup.sqlBackupFile;
+      console.log(`✅ Full SQL database backup completed: ${sqlBackupFile}`);
     } catch (backupErr) {
       console.error('🚫 EXECUTION ABORTED: Mandatory SQL backup failed before cleanup:', backupErr.message);
       throw backupErr;
@@ -401,6 +426,7 @@ if (require.main === module) {
 
 module.exports = {
   cleanupFakeSocialProof,
+  assertValidBackupArtifact,
   classifyReviewCandidate,
   isRealPaidOrDeliveredOrder,
   SEED_REVIEW_IDS,
