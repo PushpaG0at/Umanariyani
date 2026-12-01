@@ -732,16 +732,16 @@ async function loadReviewEligibility(productId) {
 
     if (!data || !data.authenticated) {
       formEl.style.display = 'none';
-      statusEl.innerHTML = `Only customers with a paid or delivered order for this product can leave a review. <a href="signin.html" style="color:var(--green-primary); font-weight:700; text-decoration:underline;">Sign in to your account</a> to check eligibility.`;
+      statusEl.innerHTML = `Only customers with a delivered order for this product can leave a review. <a href="signin.html" style="color:var(--green-primary); font-weight:700; text-decoration:underline;">Sign in to your account</a> to check eligibility.`;
       return;
     }
 
     if (data.eligible && Array.isArray(data.eligibleOrders) && data.eligibleOrders.length > 0) {
-      statusEl.textContent = `Eligible verified purchase${data.eligibleOrders.length > 1 ? 's' : ''} found (${data.eligibleOrders.length} order item remaining to review). Submitted reviews are published after moderation approval.`;
+      statusEl.textContent = `Eligible delivered order${data.eligibleOrders.length > 1 ? 's' : ''} found (${data.eligibleOrders.length} order item remaining to review). Submitted reviews are published after moderation approval.`;
       if (orderWrap && orderSel) {
         orderSel.innerHTML = data.eligibleOrders.map((o) => {
           const dt = o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
-          return `<option value="${escapeHtml(o.orderId)}">Order #${escapeHtml(o.orderId)}${dt ? ` (${escapeHtml(dt)})` : ''} — ${escapeHtml(o.paymentStatus || o.orderStatus)}</option>`;
+          return `<option value="${escapeHtml(o.orderId)}">Order #${escapeHtml(o.orderId)}${dt ? ` (${escapeHtml(dt)})` : ''} — ${escapeHtml(o.orderStatus || o.paymentStatus)}</option>`;
         }).join('');
         orderWrap.style.display = 'block';
       }
@@ -751,10 +751,10 @@ async function loadReviewEligibility(productId) {
       formEl.style.display = 'block';
     } else if (Number(data.alreadyReviewedCount) > 0) {
       formEl.style.display = 'none';
-      statusEl.textContent = 'Thank you! You have already submitted a review for each paid/delivered order of this formulation.';
+      statusEl.textContent = 'Thank you! You have already submitted a review for each delivered order of this formulation.';
     } else {
       formEl.style.display = 'none';
-      statusEl.textContent = 'Reviews are limited to verified customers with a paid or delivered order for this product.';
+      statusEl.textContent = 'Reviews are limited to verified customers with a delivered order for this product.';
     }
   } catch (err) {
     formEl.style.display = 'none';

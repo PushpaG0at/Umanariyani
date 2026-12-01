@@ -328,12 +328,15 @@ async function runTests() {
       const homeCheck = await cdp.evalJs(`
         (() => {
           const card = document.querySelector('.product-card[data-product-id="${createdProductId}"]');
-          const topText = document.querySelector('.live-users-pill')?.textContent || '';
+          const pill = document.querySelector('.live-users-pill');
+          const topText = pill?.textContent || '';
+          const pillHidden = !pill || pill.hasAttribute('hidden') || window.getComputedStyle(pill).display === 'none';
           return {
             foundCard: Boolean(card),
             starsInsideCard: card ? card.querySelectorAll('.stars-group').length : -1,
             cardText: card ? card.textContent : '',
-            topText
+            topText,
+            pillHidden
           };
         })()
       `);
@@ -341,6 +344,7 @@ async function runTests() {
       assert.strictEqual(homeCheck.starsInsideCard, 0, 'Home card must hide star icons at 0 reviews');
       assert.ok(homeCheck.cardText.includes('No reviews yet'), 'Home card must show "No reviews yet"');
       assert.ok(!homeCheck.cardText.includes('Be the first to review'), '"Be the first to review" must be product page only');
+      assert.strictEqual(homeCheck.pillHidden, true, 'Live visitor pill must remain hidden on launch UI');
       assert.ok(!homeCheck.topText.includes('1,245+') && !homeCheck.topText.includes('Community Patrons'), 'Top bar must not show inflated 1,245+ patrons');
 
       // Search dropdown check on zero-review product
@@ -425,12 +429,12 @@ async function runTests() {
       }, { Authorization: `Bearer ${otherToken}` });
       assert.strictEqual(pendingAttempt.status, 403, `Expected 403 on Pending order, got ${pendingAttempt.status}`);
 
-      // Create Paid order for DIFFERENT product for otherUser -> still 403
+      // Create Delivered order for DIFFERENT product for otherUser -> still 403
       const diffOrderId = `ORD_DIFF_${ts}`;
       orderIdsToClean.push(diffOrderId);
       await db.query(
         `INSERT INTO orders (id, userId, customerName, customerEmail, shippingAddress, items, subtotal, total, paymentStatus, orderStatus)
-         VALUES (?, ?, 'Ravi', ?, 'Address', ?, 649, 749, 'Paid', 'Confirmed')`,
+         VALUES (?, ?, 'Ravi', ?, 'Address', ?, 649, 749, 'Paid', 'Delivered')`,
         [diffOrderId, otherUserId, otherEmail, JSON.stringify([{ id: 'ayurvedic-hair-oil', quantity: 1 }])]
       );
       const diffProdAttempt = await request('POST', `/api/reviews/${createdProductId}`, {
@@ -441,22 +445,48 @@ async function runTests() {
       assert.strictEqual(diffProdAttempt.status, 403, `Expected 403 for different product order, got ${diffProdAttempt.status}`);
     });
 
-    // 6. Verified purchase submission, 1-per-order-item, moderation (hidden until approved), audit log, & live UI update
-    const paidOrderId1 = `ORD_PAID_${ts}_1`;
+    // 6. Delivered-only verified purchase gate, 1-per-order-item, moderation (hidden until approved), audit log, & live UI update
+    const paidNotDeliveredOrderId = `ORD_PAID_${ts}_1`;
     const deliveredOrderId2 = `ORD_DELIV_${ts}_2`;
-    orderIdsToClean.push(paidOrderId1, deliveredOrderId2);
+    orderIdsToClean.push(paidNotDeliveredOrderId, deliveredOrderId2);
 
-    await test('Verified review starts pending (hidden), enforces 1 per order item, updates aggregate only on admin approval, and logs audit entry', async () => {
+    await test('Paid (not yet Delivered) order is blocked until Delivered; review starts pending, updates aggregate only on admin approval, and logs audit entry', async () => {
       await db.query(
         `INSERT INTO orders (id, userId, customerName, customerEmail, shippingAddress, items, subtotal, total, paymentStatus, orderStatus, city, state)
          VALUES
          (?, ?, 'Karan Verified', ?, 'Addr 1', ?, 399, 499, 'Paid', 'Confirmed', 'Bhopal', 'Madhya Pradesh'),
          (?, ?, 'Karan Verified', ?, 'Addr 2', ?, 399, 499, 'COD', 'Delivered', 'Indore', 'Madhya Pradesh')`,
         [
-          paidOrderId1, buyerUserId, buyerEmail, JSON.stringify([{ id: createdProductId, quantity: 1 }]),
+          paidNotDeliveredOrderId, buyerUserId, buyerEmail, JSON.stringify([{ id: createdProductId, quantity: 1 }]),
           deliveredOrderId2, buyerUserId, buyerEmail, JSON.stringify([{ id: createdProductId, quantity: 1 }])
         ]
       );
+
+      // Explicit Paid + Confirmed order MUST be blocked (only Delivered order #2 is eligible right now)
+      const eligBefore = await request('GET', `/api/reviews/${createdProductId}/eligibility`, null, {
+        Authorization: `Bearer ${buyerToken}`
+      });
+      assert.strictEqual(eligBefore.status, 200);
+      assert.strictEqual(eligBefore.data.eligibleOrders.some((o) => o.orderId === paidNotDeliveredOrderId), false, 'Paid but non-Delivered order must NOT be eligible');
+
+      const paidOnlyAttempt = await request('POST', `/api/reviews/${createdProductId}`, {
+        author: 'Karan Verified',
+        rating: 5,
+        body: 'Trying to review a Paid order that has not been Delivered yet.',
+        orderId: paidNotDeliveredOrderId
+      }, { Authorization: `Bearer ${buyerToken}` });
+      assert.strictEqual(paidOnlyAttempt.status, 403, `Expected 403 for Paid-but-Confirmed order, got ${paidOnlyAttempt.status}`);
+      assert.strictEqual(paidOnlyAttempt.data?.code, 'VERIFIED_PURCHASE_REQUIRED');
+
+      // Also verify Shipped is still blocked before Delivered
+      await db.query("UPDATE orders SET orderStatus = 'Shipped' WHERE id = ?", [paidNotDeliveredOrderId]);
+      const shippedAttempt = await request('POST', `/api/reviews/${createdProductId}`, {
+        author: 'Karan Verified',
+        rating: 5,
+        body: 'Trying to review a Shipped order before delivery.',
+        orderId: paidNotDeliveredOrderId
+      }, { Authorization: `Bearer ${buyerToken}` });
+      assert.strictEqual(shippedAttempt.status, 403, `Expected 403 for Shipped order, got ${shippedAttempt.status}`);
 
       // Invalid rating 6 rejected
       const badRating = await request('POST', `/api/reviews/${createdProductId}`, {
@@ -466,13 +496,20 @@ async function runTests() {
       }, { Authorization: `Bearer ${buyerToken}` });
       assert.strictEqual(badRating.status, 400);
 
-      // Submit first verified review (linked to Paid order #1)
+      // Mark order #1 as Delivered -> eligibility unlocks cleanly
+      await db.query("UPDATE orders SET orderStatus = 'Delivered' WHERE id = ?", [paidNotDeliveredOrderId]);
+      const eligAfter = await request('GET', `/api/reviews/${createdProductId}/eligibility`, null, {
+        Authorization: `Bearer ${buyerToken}`
+      });
+      assert.strictEqual(eligAfter.data.eligibleOrders.some((o) => o.orderId === paidNotDeliveredOrderId), true, 'Delivered order must unlock review eligibility');
+
+      // Submit first verified review (linked to now-Delivered order #1)
       const revRes1 = await request('POST', `/api/reviews/${createdProductId}`, {
         author: 'Karan Verified',
         rating: 5,
         title: 'Clean herbal feel',
         body: 'Pure botanical formula and gentle aroma without greasiness.',
-        orderId: paidOrderId1
+        orderId: paidNotDeliveredOrderId
       }, { Authorization: `Bearer ${buyerToken}` });
       assert.strictEqual(revRes1.status, 201, `Submit rev1 failed: ${revRes1.raw}`);
       assert.strictEqual(revRes1.data.pendingModeration, true);
@@ -485,7 +522,7 @@ async function runTests() {
         author: 'Karan Verified',
         rating: 4,
         body: 'Trying to review the exact same order item twice.',
-        orderId: paidOrderId1
+        orderId: paidNotDeliveredOrderId
       }, { Authorization: `Bearer ${buyerToken}` });
       assert.strictEqual(dupOrderItem.status, 409, `Expected 409 duplicate order item, got ${dupOrderItem.status}`);
 
@@ -596,9 +633,9 @@ async function runTests() {
     // 7. Cleanup script safety & DRY-RUN test
     await test('Cleanup script defaults cleanly to dry-run, rejects bad confirmation, and protects Paid/Delivered-order reviews', async () => {
       // Unit protection check: even if fake name + seed ID criterion could apply, Paid order ALWAYS wins!
-      const orderMap = new Map([[paidOrderId1, { id: paidOrderId1, paymentStatus: 'Paid', orderStatus: 'Confirmed' }]]);
+      const orderMap = new Map([[paidNotDeliveredOrderId, { id: paidNotDeliveredOrderId, paymentStatus: 'Paid', orderStatus: 'Confirmed' }]]);
       const verdict = classifyReviewCandidate(
-        { id: SEED_REVIEW_IDS[0], author: 'Ananya Sharma', orderId: paidOrderId1 },
+        { id: SEED_REVIEW_IDS[0], author: 'Ananya Sharma', orderId: paidNotDeliveredOrderId },
         new Set(),
         orderMap
       );

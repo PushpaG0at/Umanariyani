@@ -1691,7 +1691,7 @@ function parseOrderItemsSafe(items) {
 }
 
 /**
- * Returns paid/delivered orders belonging to the authenticated user that contain productId
+ * Returns delivered orders belonging to the authenticated user that contain productId
  * and do NOT yet have a review for (orderId, productId). Enforces 1 review per order item.
  */
 async function getVerifiedReviewEligibility(user, productId) {
@@ -1704,8 +1704,7 @@ async function getVerifiedReviewEligibility(user, productId) {
     `SELECT id, userId, customerEmail, city, state, paymentStatus, orderStatus, items, created_at
      FROM orders
      WHERE (userId = ? OR (userId IS NULL AND ? <> '' AND LOWER(customerEmail) = LOWER(?)))
-       AND (LOWER(COALESCE(paymentStatus, '')) = 'paid' OR LOWER(COALESCE(orderStatus, '')) = 'delivered')
-       AND LOWER(COALESCE(orderStatus, '')) NOT IN ('cancelled', 'failed', 'expired')
+       AND LOWER(COALESCE(orderStatus, '')) = 'delivered'
        AND LOWER(COALESCE(paymentStatus, '')) NOT IN ('failed', 'refunded', 'refund required', 'refund pending', 'cancelled', 'expired')
      ORDER BY created_at DESC`,
     [String(user.id), userEmail, userEmail]
@@ -2446,8 +2445,8 @@ app.post('/api/reviews/:productId', authenticateToken(true), reviewLimiter, asyn
 
     if (!chosenOrder) {
       const msg = eligibility.matchedOrderCount > 0 && eligibility.eligibleOrders.length === 0
-        ? 'You have already submitted reviews for all your paid/delivered orders of this product.'
-        : 'Only customers with a paid or delivered order for this product can submit a review.';
+        ? 'You have already submitted reviews for all your delivered orders of this product.'
+        : 'Only customers with a delivered order for this product can submit a review.';
       const statusCode = eligibility.matchedOrderCount > 0 && eligibility.eligibleOrders.length === 0 ? 409 : 403;
       return res.status(statusCode).json({
         success: false,
@@ -5204,12 +5203,29 @@ async function handleModerateReview(req, res) {
     }
 
     const review = existingRows[0];
-    if (action === 'approve' && (!review.verifiedPurchase || !review.orderId)) {
-      await conn.rollback();
-      return res.status(400).json({
-        success: false,
-        message: 'Cannot approve an unverified review that is not linked to a paid or delivered order.'
-      });
+    if (action === 'approve') {
+      if (!review.verifiedPurchase || !review.orderId) {
+        await conn.rollback();
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot approve an unverified review that is not linked to a delivered order.'
+        });
+      }
+      const [linkedOrders] = await conn.query(
+        'SELECT id, paymentStatus, orderStatus FROM orders WHERE id = ?',
+        [review.orderId]
+      );
+      const ord = linkedOrders[0];
+      const oStatus = String(ord?.orderStatus || '').trim().toLowerCase();
+      const pStatus = String(ord?.paymentStatus || '').trim().toLowerCase();
+      const invalidPay = ['failed', 'refunded', 'refund required', 'refund pending', 'cancelled', 'expired'].includes(pStatus);
+      if (!ord || oStatus !== 'delivered' || invalidPay) {
+        await conn.rollback();
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot approve a review unless the linked order has Delivered status.'
+        });
+      }
     }
 
     await conn.query(
