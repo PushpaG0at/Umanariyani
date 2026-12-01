@@ -111,7 +111,7 @@ class CDPClient {
     this.listeners.get(method).push(cb);
   }
 
-  send(method, params = {}, timeoutMs = 15000) {
+  send(method, params = {}, timeoutMs = 30000) {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -588,7 +588,7 @@ async function run() {
           const metrics = await collectPageMetrics(cdp, p.slug, width);
 
           if (!args.cold && screenshotPages.has(p.slug) && screenshotWidths.has(width)) {
-            const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+            const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, 30000);
             const shotPath = path.join(outDir, `${p.slug}-${width}.png`);
             fs.writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
           }
