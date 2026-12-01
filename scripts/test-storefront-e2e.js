@@ -163,7 +163,7 @@ async function runStorefrontE2ETest() {
 
     // --- TEST 2: Product Detail Page & Gallery ---
     console.log('\n--- TEST 2: Product Detail Page Experience ---');
-    await waitForExpr(`Boolean(document.getElementById('productTitle')?.textContent && document.getElementById('productTitle').textContent !== 'Loading...' && document.getElementById('buyBoxPrice')?.textContent !== '₹0')`, 12000);
+    await waitForExpr(`Boolean(document.getElementById('productTitle')?.textContent && !/Loading/i.test(document.getElementById('productTitle').textContent) && document.getElementById('buyBoxPrice')?.textContent !== '₹--' && document.querySelectorAll('.thumb-item').length > 0)`, 12000);
 
     const prodPageInfo = await sendCommand('Runtime.evaluate', {
       expression: `
