@@ -25,11 +25,12 @@ const TABLET_HEIGHT = 1024;
 const DESKTOP_HEIGHT = 900;
 
 function parseArgs() {
-  const args = { phase: 'before', url: process.env.AUDIT_BASE_URL || '', cold: false, widths: WIDTHS };
+  const args = { phase: 'before', url: process.env.AUDIT_BASE_URL || '', cold: false, throttle: false, widths: WIDTHS };
   for (const arg of process.argv.slice(2)) {
     if (arg.startsWith('--phase=')) args.phase = arg.slice(8).replace(/[^a-z0-9_-]/gi, '');
     if (arg.startsWith('--url=')) args.url = arg.slice(6);
     if (arg === '--cold') args.cold = true;
+    if (arg === '--throttle') args.throttle = true;
     if (arg.startsWith('--widths=')) {
       const parsed = arg.slice(9).split(',').map((n) => parseInt(n.trim(), 10)).filter((n) => Number.isFinite(n) && n >= 280);
       if (parsed.length > 0) args.widths = parsed;
@@ -293,12 +294,27 @@ async function collectPageMetrics(cdp, slug, width) {
       }
     });
 
-    // Fonts metrics
+    // Fonts & Font Awesome icon verification metrics
     const bodyFontSize = parseFloat(getComputedStyle(document.body).fontSize);
     const navTiming = performance.getEntriesByType('navigation')[0];
+    const paintEntries = performance.getEntriesByName('first-contentful-paint');
+    const fcpMs = paintEntries && paintEntries[0] ? Math.round(paintEntries[0].startTime) : null;
     const resources = performance.getEntriesByType('resource');
     const totalTransferBytes = resources.reduce((sum, r) => sum + (r.transferSize || 0), 0) + (navTiming?.transferSize || 0);
     const imageBytes = resources.filter(r => r.initiatorType === 'img' || /\.(png|jpe?g|webp|gif|svg)/i.test(r.name)).reduce((s, r) => s + (r.transferSize || 0), 0);
+
+    const missingIcons = [];
+    document.querySelectorAll('i[class*="fa-"]').forEach((iconEl) => {
+      if (!isVisible(iconEl)) return;
+      const beforeStyle = getComputedStyle(iconEl, '::before');
+      const rawContent = beforeStyle ? beforeStyle.content : '';
+      const hasGlyph = Boolean(rawContent && rawContent !== 'none' && rawContent !== '""' && rawContent !== "''" && rawContent !== 'normal');
+      const fam = (getComputedStyle(iconEl).fontFamily || '').toLowerCase();
+      if (!hasGlyph || !fam.includes('font awesome')) {
+        missingIcons.push({ cls: (iconEl.className || '').slice(0, 60), fam: fam.slice(0, 40), content: rawContent });
+      }
+    });
+    const fontsLoadedCount = document.fonts ? Array.from(document.fonts).filter((f) => f.status === 'loaded').length : 0;
 
     return {
       slug: ${JSON.stringify(slug)},
@@ -317,8 +333,12 @@ async function collectPageMetrics(cdp, slug, width) {
       smallFontInputs,
       brokenImgs,
       unsizedImgCount: unsizedImgs.length,
+      missingIconsCount: missingIcons.length,
+      missingIconsSample: missingIcons.slice(0, 5),
+      fontsLoadedCount,
       bodyFontSize,
       cls: window.__auditCLS ?? null,
+      fcpMs,
       lcpMs: window.__auditLCP ?? null,
       dclMs: navTiming ? Math.round(navTiming.domContentLoadedEventEnd) : null,
       loadMs: navTiming ? Math.round(navTiming.loadEventEnd) : null,
@@ -493,9 +513,36 @@ async function run() {
       await cdp.send('Runtime.enable');
       await cdp.send('Audits.enable');
       await cdp.send('Performance.enable');
-      if (args.cold) {
+      const httpErrors = [];
+      const failedRequests = [];
+      let currentAuditPage = 'init';
+      if (args.cold || args.throttle) {
         await cdp.send('Network.enable');
-        await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+        if (args.cold) {
+          await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+        }
+        cdp.on('Network.responseReceived', (params) => {
+          const st = params.response?.status;
+          const u = params.response?.url || '';
+          if (st >= 400) {
+            httpErrors.push({ page: currentAuditPage, status: st, url: u });
+          }
+        });
+        cdp.on('Network.loadingFailed', (params) => {
+          if (!params.canceled) {
+            failedRequests.push({ page: currentAuditPage, error: params.errorText || 'failed', type: params.type || '' });
+          }
+        });
+      }
+      if (args.throttle) {
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        await cdp.send('Network.emulateNetworkConditions', {
+          offline: false,
+          latency: 400,
+          downloadThroughput: Math.floor((400 * 1024) / 8),
+          uploadThroughput: Math.floor((400 * 1024) / 8),
+          connectionType: 'cellular4g'
+        });
       }
       cdp.on('Audits.issueAdded', (params) => {
         const code = params.issue?.code;
@@ -527,7 +574,11 @@ async function run() {
         })()`
       });
 
-      return await fn(cdp);
+      return await fn(cdp, {
+        setPageLabel: (lbl) => { currentAuditPage = lbl; },
+        httpErrors,
+        failedRequests
+      });
     } finally {
       if (cdp) {
         try { await cdp.send('Browser.close', {}, 2000); } catch (_) {}
@@ -550,11 +601,28 @@ async function run() {
     console.log('[QR Decode Check]', JSON.stringify(qrDecoded));
 
     const results = [];
+    const allHttpErrors = [];
+    const allFailedRequests = [];
     const screenshotPages = new Set(['home', 'product', 'cart', 'signin', 'contact', 'admin']);
     const screenshotWidths = new Set([360, 390, 768, 1280, 1440]);
 
+    async function waitForPageReady(cdp, timeoutMs = 35000) {
+      const started = Date.now();
+      while (Date.now() - started < timeoutMs) {
+        try {
+          const state = await cdp.eval(`document.readyState`);
+          if (state === 'complete') {
+            await cdp.eval(`Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, 4000))])`).catch(() => {});
+            await new Promise((r) => setTimeout(r, args.throttle ? 450 : 250));
+            return;
+          }
+        } catch (_) {}
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
+
     for (const width of args.widths) {
-      await withFreshChrome(`w${width}`, async (cdp) => {
+      await withFreshChrome(`w${width}`, async (cdp, tracker) => {
         const isMobile = width <= 480;
         const height = isMobile ? MOBILE_HEIGHT : (width <= 768 ? TABLET_HEIGHT : (width >= 1920 ? 1080 : (width >= 1280 ? 800 : DESKTOP_HEIGHT)));
         await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -568,26 +636,27 @@ async function run() {
 
         const tStart = Date.now();
         for (const p of pages) {
+          tracker.setPageLabel(`${p.slug}@${width}`);
           console.log(`[nav +${Math.round((Date.now() - tStart) / 1000)}s] ${width}px ${p.slug}`);
           const targetUrl = `${baseUrl}${p.path}`;
           try {
-            await cdp.send('Page.navigate', { url: targetUrl }, 25000);
+            await cdp.send('Page.navigate', { url: targetUrl }, 45000);
           } catch (navErr) {
             console.warn(`[retry nav] ${width}px ${p.slug}: ${navErr.message}`);
             await cdp.send('Page.navigate', { url: 'about:blank' }, 5000).catch(() => {});
-            await cdp.send('Page.navigate', { url: targetUrl }, 25000);
+            await cdp.send('Page.navigate', { url: targetUrl }, 45000);
           }
-          await new Promise((r) => setTimeout(r, 1000));
+          await waitForPageReady(cdp, args.throttle ? 40000 : 15000);
 
           if (p.slug === 'cart') {
             await seedTestCartBeforeNav(cdp, firstProduct);
             await cdp.send('Page.reload', { ignoreCache: Boolean(args.cold) });
-            await new Promise((r) => setTimeout(r, 900));
+            await waitForPageReady(cdp, args.throttle ? 40000 : 15000);
           }
 
           const metrics = await collectPageMetrics(cdp, p.slug, width);
 
-          if (!args.cold && screenshotPages.has(p.slug) && screenshotWidths.has(width)) {
+          if (!args.cold && !args.throttle && screenshotPages.has(p.slug) && screenshotWidths.has(width)) {
             const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, 30000);
             const shotPath = path.join(outDir, `${p.slug}-${width}.png`);
             fs.writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
@@ -598,18 +667,26 @@ async function run() {
           metrics.bottomCoveredSample = bottomCheck.bottomCoveredSample;
           results.push(metrics);
         }
+        allHttpErrors.push(...tracker.httpErrors);
+        allFailedRequests.push(...tracker.failedRequests);
         console.log(`[Audit progress] completed viewport ${width}px (${results.length} checks so far)`);
       });
     }
 
     const summary = {
       phase: args.phase,
+      throttled: Boolean(args.throttle),
+      coldCache: Boolean(args.cold),
       timestamp: new Date().toISOString(),
       qrDecoded,
       cspIssueCount: cspIssues.length,
       cspIssues: cspIssues.slice(0, 10),
       runtimeErrorCount: runtimeErrors.length,
       runtimeErrors: runtimeErrors.slice(0, 10),
+      httpErrorCount: allHttpErrors.length,
+      httpErrors: allHttpErrors.slice(0, 20),
+      failedRequestCount: allFailedRequests.length,
+      failedRequests: allFailedRequests.slice(0, 20),
       results
     };
 
@@ -617,15 +694,15 @@ async function run() {
     fs.writeFileSync(outJson, JSON.stringify(summary, null, 2));
 
     console.log(`\n=== AUDIT SUMMARY (${args.phase.toUpperCase()}) ===`);
-    console.log(`CSP Issues: ${cspIssues.length} | Runtime Errors: ${runtimeErrors.length}`);
+    console.log(`CSP Issues: ${cspIssues.length} | Runtime Errors: ${runtimeErrors.length} | HTTP Errors: ${allHttpErrors.length} | Failed Requests: ${allFailedRequests.length}`);
     for (const r of results) {
-      if (r.overflowPx > 0 || r.clippedControlsCount > 0 || r.fixedOverlapCount > 0 || r.bottomCoveredCount > 0 || (r.width <= 412 && r.smallControlsCount > 0) || r.smallFontInputs.length > 0 || r.brokenImgs.length > 0) {
+      if (r.overflowPx > 0 || r.clippedControlsCount > 0 || r.fixedOverlapCount > 0 || r.bottomCoveredCount > 0 || (r.width <= 412 && r.smallControlsCount > 0) || r.smallFontInputs.length > 0 || r.brokenImgs.length > 0 || r.missingIconsCount > 0) {
         console.log(
-          `[${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px clipped=${r.clippedControlsCount} smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} smallInputs=${r.smallFontInputs.length} brokenImgs=${r.brokenImgs.length} LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
+          `[${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px clipped=${r.clippedControlsCount} smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms DCL=${r.dclMs}ms Load=${r.loadMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
         );
       } else {
         console.log(
-          `[PASS ${r.slug} @ ${r.width}px] overflow=0 clipped=0 smallBtns=${r.smallControlsCount} overlap=0 botCov=0 LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
+          `[PASS ${r.slug} @ ${r.width}px] overflow=0 clipped=0 smallBtns=${r.smallControlsCount} overlap=0 botCov=0 missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms DCL=${r.dclMs}ms Load=${r.loadMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
         );
       }
     }
