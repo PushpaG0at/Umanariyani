@@ -15,20 +15,32 @@
 require('dotenv').config();
 const mysql = require('mysql2/promise');
 
+function resolveMigrationDbConfig(env = process.env) {
+  const customUser = (env.MIGRATE_DB_USER || '').trim();
+  const user = customUser || env.DB_USER || 'root';
+  const password = customUser
+    ? (env.MIGRATE_DB_PASSWORD || '')
+    : ((env.MIGRATE_DB_PASSWORD !== undefined && env.MIGRATE_DB_PASSWORD !== '')
+      ? env.MIGRATE_DB_PASSWORD
+      : (env.DB_PASSWORD || ''));
+
+  return {
+    host: env.DB_HOST || 'localhost',
+    port: env.DB_PORT ? Number(env.DB_PORT) : 3306,
+    user,
+    password,
+    database: env.DB_NAME || 'umanarayani',
+    multipleStatements: true
+  };
+}
+
 async function migrateSchema() {
   console.log('🔄 [Schema Migration] Connecting to MySQL...');
 
-  const dbConfig = {
-    host: process.env.DB_HOST || 'localhost',
-    port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306,
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'umanarayani',
-    multipleStatements: true,
-  };
+  const dbConfig = resolveMigrationDbConfig(process.env);
 
   const connection = await mysql.createConnection(dbConfig);
-  console.log(`✅ [Schema Migration] Connected to database "${dbConfig.database}" at ${dbConfig.host}:${dbConfig.port}`);
+  console.log(`✅ [Schema Migration] Connected as migration user "${dbConfig.user}" to database "${dbConfig.database}" at ${dbConfig.host}:${dbConfig.port}`);
 
   try {
     console.log('📦 [Schema Migration] Ensuring all core tables exist...');
@@ -244,6 +256,31 @@ async function migrateSchema() {
     // Users columns
     const [userCols] = await connection.query('DESCRIBE users');
     const userColNames = userCols.map(c => c.Field);
+    if (!userColNames.includes('phone_number')) {
+      await connection.query('ALTER TABLE users ADD COLUMN phone_number VARCHAR(32) NULL UNIQUE AFTER email');
+      console.log('   ✅ Added phone_number column to users table.');
+    }
+    if (!userColNames.includes('is_verified')) {
+      await connection.query('ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT FALSE AFTER phone_number');
+      console.log('   ✅ Added is_verified column to users table.');
+    }
+    if (!userColNames.includes('otp_code')) {
+      await connection.query('ALTER TABLE users ADD COLUMN otp_code VARCHAR(255) NULL AFTER is_verified');
+      console.log('   ✅ Added otp_code column to users table.');
+    }
+    if (!userColNames.includes('otp_expiry')) {
+      await connection.query('ALTER TABLE users ADD COLUMN otp_expiry DATETIME NULL AFTER otp_code');
+      console.log('   ✅ Added otp_expiry column to users table.');
+    }
+    if (!userColNames.includes('role')) {
+      await connection.query("ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'user' AFTER otp_expiry");
+      console.log('   ✅ Added role column to users table.');
+    } else {
+      const roleCol = userCols.find(c => c.Field === 'role');
+      if (roleCol && (String(roleCol.Type).toLowerCase() !== 'varchar(20)' || String(roleCol.Default) !== 'user')) {
+        await connection.query("ALTER TABLE users MODIFY COLUMN role VARCHAR(20) DEFAULT 'user'");
+      }
+    }
     if (!userColNames.includes('password_changed_at')) {
       await connection.query('ALTER TABLE users ADD COLUMN password_changed_at DATETIME NULL AFTER password');
       console.log('   ✅ Added password_changed_at column to users table.');
@@ -255,6 +292,19 @@ async function migrateSchema() {
     if (!userColNames.includes('totp_enabled')) {
       await connection.query('ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN DEFAULT FALSE AFTER totp_secret');
       console.log('   ✅ Added totp_enabled column to users table.');
+    }
+    if (!userColNames.includes('otp_attempts')) {
+      await connection.query('ALTER TABLE users ADD COLUMN otp_attempts INT DEFAULT 0 AFTER totp_enabled');
+      console.log('   ✅ Added otp_attempts column to users table.');
+    }
+    if (!userColNames.includes('otp_last_sent_at')) {
+      await connection.query('ALTER TABLE users ADD COLUMN otp_last_sent_at DATETIME NULL AFTER otp_attempts');
+      console.log('   ✅ Added otp_last_sent_at column to users table.');
+    }
+    const emailCol = userCols.find(c => c.Field === 'email');
+    if (emailCol && emailCol.Null === 'NO') {
+      await connection.query('ALTER TABLE users MODIFY COLUMN email VARCHAR(160) NULL');
+      console.log('   ✅ Updated users.email column to allow NULL for phone-first sign-in.');
     }
 
     // Orders columns
@@ -276,6 +326,14 @@ async function migrateSchema() {
       await connection.query('ALTER TABLE orders ADD COLUMN pincode VARCHAR(10) NULL AFTER state');
       console.log('   ✅ Added pincode column to orders table.');
     }
+    if (!orderColNames.includes('promoCode')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN promoCode VARCHAR(50) NULL AFTER discount');
+      console.log('   ✅ Added promoCode column to orders table.');
+    }
+    if (!orderColNames.includes('transactionId')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN transactionId VARCHAR(100) NULL UNIQUE AFTER paymentMethod');
+      console.log('   ✅ Added transactionId column (UNIQUE) to orders table.');
+    }
     if (!orderColNames.includes('gatewayOrderId')) {
       await connection.query('ALTER TABLE orders ADD COLUMN gatewayOrderId VARCHAR(100) NULL');
       console.log('   ✅ Added gatewayOrderId column to orders table.');
@@ -288,13 +346,55 @@ async function migrateSchema() {
       await connection.query('ALTER TABLE orders ADD COLUMN refundStatus VARCHAR(50) NULL');
       console.log('   ✅ Added refundStatus column to orders table.');
     }
+    if (!orderColNames.includes('stockReserved')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN stockReserved BOOLEAN DEFAULT TRUE AFTER paymentStatus');
+      console.log('   ✅ Added stockReserved column to orders table.');
+    }
+    if (!orderColNames.includes('reconciliationNote')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN reconciliationNote TEXT NULL AFTER orderStatus');
+      console.log('   ✅ Added reconciliationNote column to orders table.');
+    }
+    if (!orderColNames.includes('reconciledAt')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN reconciledAt DATETIME NULL AFTER reconciliationNote');
+      console.log('   ✅ Added reconciledAt column to orders table.');
+    }
+    if (!orderColNames.includes('reconciledBy')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN reconciledBy VARCHAR(120) NULL AFTER reconciledAt');
+      console.log('   ✅ Added reconciledBy column to orders table.');
+    }
+    if (!orderColNames.includes('paymentProcessedAt')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN paymentProcessedAt DATETIME NULL AFTER reconciledBy');
+      console.log('   ✅ Added paymentProcessedAt column to orders table.');
+    }
 
-    // Products default rating -> 0.00 (no artificial 5.0 default)
+    // Products stock & rating columns
     const [prodCols] = await connection.query('DESCRIBE products');
+    const prodColNames = prodCols.map(c => c.Field);
+    if (!prodColNames.includes('stockCount')) {
+      await connection.query('ALTER TABLE products ADD COLUMN stockCount INT DEFAULT 0 AFTER inStock');
+      console.log('   ✅ Added stockCount column to products table.');
+    }
+    if (!prodColNames.includes('reservedStock')) {
+      await connection.query('ALTER TABLE products ADD COLUMN reservedStock INT DEFAULT 0 AFTER stockCount');
+      console.log('   ✅ Added reservedStock column to products table.');
+    }
     const ratingCol = prodCols.find(c => c.Field === 'rating');
     if (ratingCol && String(ratingCol.Default) !== '0.00') {
       await connection.query('ALTER TABLE products MODIFY COLUMN rating DECIMAL(3, 2) DEFAULT 0.00');
       console.log('   ✅ Updated products.rating default to 0.00.');
+    }
+
+    // Seed default promo codes ONLY when table is empty
+    const [existingPromos] = await connection.query('SELECT COUNT(*) AS cnt FROM promo_codes');
+    if (Number(existingPromos[0]?.cnt || 0) === 0) {
+      await connection.query(`
+        INSERT IGNORE INTO promo_codes (code, type, value, minCart, maxDiscount, usageLimit, isActive, expiresAt)
+        VALUES
+          ('AYUR10', 'percentage', 10.00, 499.00, 150.00, 500, TRUE, DATE_ADD(NOW(), INTERVAL 90 DAY)),
+          ('WELCOME50', 'flat', 50.00, 299.00, 50.00, 1000, TRUE, DATE_ADD(NOW(), INTERVAL 180 DAY)),
+          ('VEDA100', 'flat', 100.00, 999.00, 100.00, 300, TRUE, DATE_ADD(NOW(), INTERVAL 90 DAY))
+      `);
+      console.log('   ✅ Seeded initial launch promo codes into empty promo_codes table.');
     }
 
     // Reviews moderation & verified-purchase linkage columns
@@ -352,4 +452,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { migrateSchema };
+module.exports = { migrateSchema, resolveMigrationDbConfig };

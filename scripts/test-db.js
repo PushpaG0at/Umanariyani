@@ -52,6 +52,41 @@ async function runLiveTest() {
     await db.query('DELETE FROM users WHERE id = ?', [testId]);
     console.log('   ✅ DELETE cleaned up: Temporary test record removed.');
 
+    // 5. Runtime startup zero-DDL & MIGRATE_DB_USER fallback/override checks
+    console.log('\n5️⃣ Verifying zero DDL during db.testConnection() and migration credential resolution...');
+    const assert = require('node:assert');
+    const { resolveMigrationDbConfig } = require('./migrate-schema');
+
+    const fallbackCfg = resolveMigrationDbConfig({ DB_USER: 'app_user', DB_PASSWORD: 'app_pw', DB_NAME: 'umanarayani' });
+    assert.strictEqual(fallbackCfg.user, 'app_user');
+    assert.strictEqual(fallbackCfg.password, 'app_pw');
+
+    const overrideCfg = resolveMigrationDbConfig({
+      DB_USER: 'app_user',
+      DB_PASSWORD: 'app_pw',
+      MIGRATE_DB_USER: 'umanarayani_migrator',
+      MIGRATE_DB_PASSWORD: 'mig_pw',
+      DB_NAME: 'umanarayani'
+    });
+    assert.strictEqual(overrideCfg.user, 'umanarayani_migrator');
+    assert.strictEqual(overrideCfg.password, 'mig_pw');
+
+    const origQuery = db.pool.query.bind(db.pool);
+    const executedSql = [];
+    db.pool.query = async (sql, params) => {
+      executedSql.push(String(sql || '').trim());
+      return origQuery(sql, params);
+    };
+    try {
+      const ok = await db.testConnection();
+      assert.strictEqual(ok, true, 'db.testConnection() must return true');
+    } finally {
+      db.pool.query = origQuery;
+    }
+    const ddlQueries = executedSql.filter((s) => /^\s*(?:CREATE|ALTER|DROP|TRUNCATE|RENAME)\b/i.test(s));
+    assert.strictEqual(ddlQueries.length, 0, `Startup executed unexpected DDL: ${ddlQueries.join(' | ')}`);
+    console.log('   ✅ Startup executed 0 DDL statements; migration credential override/fallback verified.');
+
     console.log('\n==================================================');
     console.log('🎉 ALL DATABASE TESTS PASSED SUCCESSFULLY!');
     console.log('Your MySQL database is 100% operational and production ready.');
@@ -59,9 +94,9 @@ async function runLiveTest() {
 
   } catch (err) {
     console.error('\n❌ DATABASE TEST FAILED:', err.message);
+    process.exitCode = 1;
   } finally {
-    await db.pool.end();
-    process.exit(0);
+    await db.pool.end().catch(() => {});
   }
 }
 

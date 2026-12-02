@@ -193,8 +193,24 @@ function runEnvCheck() {
     }
   }
 
-  // 5. Optional Direct UPI Intent Configuration
-  console.log('\n5. Direct UPI App Intent Configuration (Optional):');
+  // 5. Optional Migration DB Credentials (for separated least-privilege runtime DB user)
+  console.log('\n5. Database Migration Credentials (Optional Override for npm run migrate):');
+  const migrateDbUser = (process.env.MIGRATE_DB_USER || '').trim();
+  const migrateDbPass = process.env.MIGRATE_DB_PASSWORD;
+  if (!migrateDbUser) {
+    console.log('   ℹ️  MIGRATE_DB_USER: NOT SET (npm run migrate will fall back to DB_USER / DB_PASSWORD).');
+  } else {
+    console.log('   ✅ MIGRATE_DB_USER: CONFIGURED (used by npm run migrate).');
+    if (migrateDbPass === undefined || migrateDbPass === '') {
+      console.log('   ⚠️  MIGRATE_DB_PASSWORD: EMPTY (set MIGRATE_DB_PASSWORD unless migration user uses socket/empty auth).');
+      hasWarnings = true;
+    } else {
+      console.log('   ✅ MIGRATE_DB_PASSWORD: CONFIGURED.');
+    }
+  }
+
+  // 6. Optional Direct UPI Intent Configuration
+  console.log('\n6. Direct UPI App Intent Configuration (Optional):');
   const upiVpa = (process.env.UPI_VPA || '').trim();
   const upiPayeeName = (process.env.UPI_PAYEE_NAME || '').trim();
   if (!upiVpa) {
