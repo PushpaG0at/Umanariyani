@@ -62,8 +62,7 @@ jobs:
           SMTP_EMAIL=test@umanarayni.com
           SMTP_PASS=abcdefghijklmnop
           ADMIN_ALERT_EMAIL=test_alert@umanarayni.com
-          ADMIN_EMAIL=admin@umanarayni.com,raoa6526@gmail.com,singhpushpendra95734@gmail.com
-          ADMIN_EMAILS=admin@umanarayni.com,raoa6526@gmail.com,singhpushpendra95734@gmail.com
+          ADMIN_EMAIL=admin@umanarayni.com,ci-admin-2@umanarayni-test.com
           PHONEPE_ENABLED=false
           FREE_SHIPPING_THRESHOLD=999
           STANDARD_SHIPPING_FEE=100

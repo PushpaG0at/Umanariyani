@@ -71,6 +71,7 @@ function validateStartupEnv() {
     'TURNSTILE_SECRET_KEY',
     'SMTP_EMAIL',
     'SMTP_PASS',
+    'ADMIN_EMAIL',
     'ADMIN_ALERT_EMAIL',
     'S3_BACKUP_BUCKET',
     'AWS_REGION',
@@ -78,6 +79,13 @@ function validateStartupEnv() {
   ];
 
   const missingProd = requiredProdVars.filter(key => !process.env[key] || !process.env[key].trim());
+  const configuredAdminEmails = (process.env.ADMIN_EMAIL || '')
+    .split(',')
+    .map(e => e.trim().toLowerCase())
+    .filter(e => e.includes('@'));
+  if (!missingProd.includes('ADMIN_EMAIL') && configuredAdminEmails.length === 0) {
+    missingProd.push('ADMIN_EMAIL');
+  }
   if (isProduction && missingProd.length > 0) {
     console.error('\n=============================================================');
     console.error('❌ FATAL STARTUP CONFIGURATION ERROR: MISSING ENV VARIABLES');
@@ -444,10 +452,9 @@ function csrfOriginProtection(req, res, next) {
 
 app.use(csrfOriginProtection);
 
-// Helper to retrieve all designated admin emails
+// Helper to retrieve all designated admin emails strictly from ADMIN_EMAIL
 function getAdminEmails() {
-  const envVal = process.env.ADMIN_EMAIL || process.env.ADMIN_EMAILS || 'admin@umanarayni.com,raoa6526@gmail.com,singhpushpendra95734@gmail.com';
-  return envVal.split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+  return db.getAdminEmails();
 }
 
 // Admin Panel Route: Protected on the front via TOTP 2FA modal gate & on the backend via requireAdmin

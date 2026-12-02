@@ -106,7 +106,7 @@ async function runHealthTests() {
     // Test 5: Authenticated admin CAN access internal metrics at /api/admin/system/metrics
     await test('Authenticated admin CAN access system metrics with memory and latency', async () => {
       const adminToken = jwt.sign(
-        { id: 'usr_admin_test', email: 'raoa6526@gmail.com', role: 'admin', totpVerified: true },
+        { id: 'usr_admin_test', email: 'ci-admin@umanarayni-test.com', role: 'admin', totpVerified: true },
         SESSION_SECRET,
         { expiresIn: '1h' }
       );

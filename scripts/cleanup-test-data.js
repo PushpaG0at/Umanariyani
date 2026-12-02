@@ -43,8 +43,8 @@ async function cleanupTestData() {
   });
 
   try {
-    // 2. Identify protected admin emails
-    const adminEmailsRaw = process.env.ADMIN_EMAIL || process.env.ADMIN_EMAILS || 'admin@umanarayni.com,raoa6526@gmail.com,singhpushpendra95734@gmail.com';
+    // 2. Identify protected admin emails strictly from ADMIN_EMAIL
+    const adminEmailsRaw = process.env.ADMIN_EMAIL || '';
     const protectedEmails = adminEmailsRaw
       .split(',')
       .map(e => e.trim().toLowerCase())

@@ -101,8 +101,9 @@ async function runAdminSecurityTests() {
 
     // 4. Non-TOTP admin session JWT (e.g. storefront OTP without 2FA) is REJECTED
     await test('Non-TOTP admin JWT without totpVerified is REJECTED with 403 ADMIN_2FA_REQUIRED', async () => {
+      const fixtureAdminEmail = (process.env.ADMIN_EMAIL || '').split(',').map(e => e.trim()).filter(Boolean)[0] || 'ci-admin@umanarayni-test.com';
       const nonTotpAdminToken = jwt.sign(
-        { id: 'usr_admin_no2fa', email: 'raoa6526@gmail.com', role: 'admin' },
+        { id: 'usr_admin_no2fa', email: fixtureAdminEmail, role: 'admin' },
         SESSION_SECRET,
         { expiresIn: '1h' }
       );
@@ -122,8 +123,9 @@ async function runAdminSecurityTests() {
 
     // 5. Authenticated admin with TOTP session is ACCEPTED
     await test('Authenticated admin session with totpVerified: true is ACCEPTED with 200', async () => {
+      const fixtureAdminEmail = (process.env.ADMIN_EMAIL || '').split(',').map(e => e.trim()).filter(Boolean)[0] || 'ci-admin@umanarayni-test.com';
       const adminToken = jwt.sign(
-        { id: 'usr_admin_test', email: 'raoa6526@gmail.com', role: 'admin', totpVerified: true },
+        { id: 'usr_admin_test', email: fixtureAdminEmail, role: 'admin', totpVerified: true },
         SESSION_SECRET,
         { expiresIn: '1h' }
       );
@@ -132,6 +134,68 @@ async function runAdminSecurityTests() {
       });
       assert.strictEqual(res.statusCode, 200, `Expected 200, got ${res.statusCode}`);
       assert.strictEqual(res.data?.success, true);
+    });
+
+    // 5b. Admin emails read strictly from ADMIN_EMAIL and production fails fast when unset
+    await test('ADMIN_EMAIL has no hardcoded fallback and fails fast in production when empty', async () => {
+      const prevAdminEmail = process.env.ADMIN_EMAIL;
+      const prevAdminEmails = process.env.ADMIN_EMAILS;
+      try {
+        delete process.env.ADMIN_EMAIL;
+        process.env.ADMIN_EMAILS = 'legacy@umanarayni-test.com';
+        assert.deepStrictEqual(db.getAdminEmails(), [], 'getAdminEmails() must return [] when ADMIN_EMAIL is unset');
+
+        process.env.ADMIN_EMAIL = 'first@umanarayni-test.com, SECOND@umanarayni-test.com ';
+        assert.deepStrictEqual(db.getAdminEmails(), ['first@umanarayni-test.com', 'second@umanarayni-test.com']);
+      } finally {
+        if (prevAdminEmail === undefined) delete process.env.ADMIN_EMAIL;
+        else process.env.ADMIN_EMAIL = prevAdminEmail;
+        if (prevAdminEmails === undefined) delete process.env.ADMIN_EMAILS;
+        else process.env.ADMIN_EMAILS = prevAdminEmails;
+      }
+
+      const { execFileSync } = require('node:child_process');
+      const fs = require('node:fs');
+      const os = require('node:os');
+      const path = require('node:path');
+      const tmpEmptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'um-empty-env-'));
+      try {
+        const cleanEnv = {
+          PATH: process.env.PATH,
+          NODE_ENV: 'production',
+          SESSION_SECRET: 'a'.repeat(32),
+          DB_USER: 'u',
+          DB_NAME: 'd',
+          OTP_HMAC_SECRET: 'b'.repeat(32),
+          RESET_TOKEN_SECRET: 'c'.repeat(32),
+          HUMAN_VERIFY_SECRET: 'd'.repeat(32),
+          TURNSTILE_SITE_KEY: 'site',
+          TURNSTILE_SECRET_KEY: 'sec',
+          SMTP_EMAIL: 's@example.com',
+          SMTP_PASS: 'pw',
+          ADMIN_ALERT_EMAIL: 'a@example.com',
+          S3_BACKUP_BUCKET: 'b',
+          AWS_REGION: 'ap-south-1',
+          ALLOWED_ORIGINS: 'https://umanarayni.com'
+        };
+        let checkEnvFailed = false;
+        try {
+          execFileSync(process.execPath, [path.resolve(__dirname, 'check-env.js')], { cwd: tmpEmptyDir, env: cleanEnv, stdio: 'pipe' });
+        } catch (err) {
+          checkEnvFailed = err.status !== 0 && err.stderr.toString().includes('ADMIN_EMAIL');
+        }
+        assert.strictEqual(checkEnvFailed, true, 'check-env.js must fail when ADMIN_EMAIL is missing');
+
+        let serverFailed = false;
+        try {
+          execFileSync(process.execPath, [path.resolve(__dirname, '..', 'server.js')], { cwd: tmpEmptyDir, env: cleanEnv, stdio: 'pipe', timeout: 5000 });
+        } catch (err) {
+          serverFailed = err.status !== 0 && err.stderr.toString().includes('ADMIN_EMAIL');
+        }
+        assert.strictEqual(serverFailed, true, 'server.js must fail fast in production when ADMIN_EMAIL is missing');
+      } finally {
+        fs.rmSync(tmpEmptyDir, { recursive: true, force: true });
+      }
     });
 
     // 5. Verify First-Time Admin TOTP Enrollment flow

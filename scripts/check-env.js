@@ -29,6 +29,7 @@ const REQUIRED_PROD_VARS = [
   'TURNSTILE_SECRET_KEY',
   'SMTP_EMAIL',
   'SMTP_PASS',
+  'ADMIN_EMAIL',
   'ADMIN_ALERT_EMAIL',
   'S3_BACKUP_BUCKET',
   'AWS_REGION',
@@ -65,6 +66,15 @@ function runEnvCheck() {
       missingVars.push(varName);
       hasErrors = true;
     }
+  }
+
+  const parsedAdminEmails = (process.env.ADMIN_EMAIL || '')
+    .split(',')
+    .map(e => e.trim())
+    .filter(e => e.includes('@'));
+  if (!missingVars.includes('ADMIN_EMAIL') && parsedAdminEmails.length === 0) {
+    missingVars.push('ADMIN_EMAIL (must contain at least one valid email address)');
+    hasErrors = true;
   }
 
   // 2. Cryptographic strength check strictly for self-generated secrets

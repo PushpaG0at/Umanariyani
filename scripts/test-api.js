@@ -379,12 +379,15 @@ async function runTests() {
   });
 
   await test('Admin user (ADMIN_EMAIL) receives role: admin and redirectUrl: /admin.html on OTP verification', async () => {
-    const adminEmails = (process.env.ADMIN_EMAIL || process.env.ADMIN_EMAILS || 'admin@umanarayni.com,raoa6526@gmail.com,singhpushpendra95734@gmail.com')
+    const adminEmails = (process.env.ADMIN_EMAIL || '')
       .split(',')
       .map(e => e.trim().toLowerCase())
       .filter(Boolean);
+    if (adminEmails.length === 0) {
+      throw new Error('ADMIN_EMAIL environment variable must be configured to run admin API tests');
+    }
     const adminEmail = adminEmails[0]; // primary admin
-    const pushpendraAdminEmail = adminEmails.find(e => e.includes('pushpendra')) || (adminEmails[1] || 'singhpushpendra95734@gmail.com');
+    const secondaryAdminEmail = adminEmails[1] || null;
 
     // 1. Ensure primary admin exists in DB
     const existingAdmin = await db.findUserByIdentifier(adminEmail);
@@ -423,35 +426,37 @@ async function runTests() {
       throw new Error(`Expected authenticated admin GET /admin to return 200 OK, got: ${adminPageRes.status}`);
     }
 
-    // 2. Ensure secondary admin email (singhpushpendra95734@gmail.com) exists and verifies role: admin on OTP verification
-    const existingPAdmin = await db.findUserByIdentifier(pushpendraAdminEmail);
-    if (!existingPAdmin) {
-      const pHashPass = await bcrypt.hash('admin_secure_pass', 10);
-      await db.query(`
-        INSERT INTO users (id, name, email, password, role, is_verified, joinedDate)
-        VALUES ('usr_admin_pushpendra', 'Pushpendra Admin', ?, ?, 'user', TRUE, NOW())
-      `, [pushpendraAdminEmail, pHashPass]);
-    }
+    // 2. Ensure secondary admin email (if multiple ADMIN_EMAIL entries configured) receives role: admin on OTP verification
+    if (secondaryAdminEmail) {
+      const existingSecondary = await db.findUserByIdentifier(secondaryAdminEmail);
+      if (!existingSecondary) {
+        const sHashPass = await bcrypt.hash('admin_secure_pass', 10);
+        await db.query(`
+          INSERT INTO users (id, name, email, password, role, is_verified, joinedDate)
+          VALUES ('usr_admin_secondary', 'Secondary Admin', ?, ?, 'user', TRUE, NOW())
+        `, [secondaryAdminEmail, sHashPass]);
+      }
 
-    const pTestOtp = '849202';
-    const pHashedOtp = await bcrypt.hash(pTestOtp, 10);
-    await db.saveUserOtp(pushpendraAdminEmail, pHashedOtp, new Date(Date.now() + 5 * 60 * 1000));
+      const sTestOtp = '849202';
+      const sHashedOtp = await bcrypt.hash(sTestOtp, 10);
+      await db.saveUserOtp(secondaryAdminEmail, sHashedOtp, new Date(Date.now() + 5 * 60 * 1000));
 
-    const pRes = await request('POST', '/api/verify-otp', {
-      identifier: pushpendraAdminEmail,
-      otp: pTestOtp
-    });
+      const sRes = await request('POST', '/api/verify-otp', {
+        identifier: secondaryAdminEmail,
+        otp: sTestOtp
+      });
 
-    if (pRes.status !== 200 || !pRes.data.success) {
-      throw new Error(`Secondary admin OTP verification failed: ${JSON.stringify(pRes.data)}`);
-    }
-    if (pRes.data.role !== 'admin' || pRes.data.redirectUrl !== '/admin.html') {
-      throw new Error(`Expected ${pushpendraAdminEmail} to receive role 'admin' and redirectUrl '/admin.html', got: ${JSON.stringify(pRes.data)}`);
-    }
+      if (sRes.status !== 200 || !sRes.data.success) {
+        throw new Error(`Secondary admin OTP verification failed: ${JSON.stringify(sRes.data)}`);
+      }
+      if (sRes.data.role !== 'admin' || sRes.data.redirectUrl !== '/admin.html') {
+        throw new Error(`Expected ${secondaryAdminEmail} to receive role 'admin' and redirectUrl '/admin.html', got: ${JSON.stringify(sRes.data)}`);
+      }
 
-    const pUser = await db.findUserByIdentifier(pushpendraAdminEmail);
-    if (!pUser || pUser.role !== 'admin') {
-      throw new Error(`Expected ${pushpendraAdminEmail} to have role 'admin' in database, got: ${pUser ? pUser.role : 'not found'}`);
+      const sUser = await db.findUserByIdentifier(secondaryAdminEmail);
+      if (!sUser || sUser.role !== 'admin') {
+        throw new Error(`Expected ${secondaryAdminEmail} to have role 'admin' in database, got: ${sUser ? sUser.role : 'not found'}`);
+      }
     }
   });
 
