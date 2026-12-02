@@ -439,6 +439,7 @@ async function main() {
         TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
         SMTP_EMAIL: 'test@umanarayni.com',
         SMTP_PASS: 'abcdefghijklmnop',
+        ADMIN_EMAIL: 'admin@umanarayni.com',
         ADMIN_ALERT_EMAIL: 'alert@umanarayni.com',
         S3_BACKUP_BUCKET: 'test-bucket',
         AWS_REGION: 'ap-south-1',
@@ -456,6 +457,131 @@ async function main() {
         threwWhenMissingCreds = err.status === 1;
       }
       assert.strictEqual(threwWhenMissingCreds, true, 'check:env must fail when PHONEPE_ENABLED=true without credentials');
+    });
+
+    console.log('\n--- 5. Testing upiReference Persistence, Validation, Search & Emails ---');
+
+    const adminTotpToken = jwt.sign(
+      { id: 'kyc_admin_totp', email: 'admin@umanarayni.com', role: 'admin', totpVerified: true },
+      SESSION_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    await runTest('POST /api/payment/verify-qr validates/sanitizes upiReference, persists value, and rejects >64 chars', async () => {
+      const tooLongRes = await makeRequest(baseUrl, '/api/payment/verify-qr', 'POST', {
+        transactionId: `888000${String(Date.now()).slice(-6)}`,
+        upiReference: 'R'.repeat(65),
+        customerName: 'KYC Test User',
+        customerEmail: 'kyc_ref_long@example.com',
+        customerPhone: '9876543210',
+        deliveryAddress: buildTestAddress('KYC Test User', 'kyc_ref_long@example.com'),
+        items: [{ id: 'ayurvedic-hair-oil', quantity: 1 }]
+      }, { Cookie: humanCookie });
+      assert.strictEqual(tooLongRes.statusCode, 400);
+
+      const cleanUtr = `888111${String(Date.now()).slice(-6)}`;
+      const res = await makeRequest(baseUrl, '/api/payment/verify-qr', 'POST', {
+        transactionId: cleanUtr,
+        upiReference: '  <b>REF-UPI9012</b>  ',
+        customerName: 'KYC Ref Buyer',
+        customerEmail: 'kyc_ref_saved@example.com',
+        customerPhone: '9876543210',
+        deliveryAddress: buildTestAddress('KYC Ref Buyer', 'kyc_ref_saved@example.com'),
+        items: [{ id: 'ayurvedic-hair-oil', quantity: 1 }]
+      }, { Cookie: humanCookie });
+      assert.strictEqual(res.statusCode, 201, `Expected 201, got ${res.statusCode}: ${res.raw}`);
+      assert.strictEqual(res.data.upiReference, 'REF-UPI9012');
+      createdOrderIds.push(res.data.orderId);
+
+      const [dbRows] = await db.query('SELECT upiReference FROM orders WHERE id = ?', [res.data.orderId]);
+      assert.strictEqual(dbRows[0].upiReference, 'REF-UPI9012');
+
+      const searchMatch = await makeRequest(baseUrl, '/api/admin/reconciliation/pending-utr?q=REF-UPI9012', 'GET', null, {
+        Cookie: `umanarayni_auth=${adminTotpToken}`
+      });
+      assert.strictEqual(searchMatch.statusCode, 200);
+      assert((searchMatch.data.orders || []).some(o => o.id === res.data.orderId && o.upiReference === 'REF-UPI9012'));
+
+      const searchMiss = await makeRequest(baseUrl, '/api/admin/reconciliation/pending-utr?q=NONEXISTENT_REF_XYZ99', 'GET', null, {
+        Cookie: `umanarayni_auth=${adminTotpToken}`
+      });
+      assert.strictEqual(searchMiss.statusCode, 200);
+      assert.strictEqual((searchMiss.data.orders || []).some(o => o.id === res.data.orderId), false);
+    });
+
+    await runTest('POST /api/payment/verify-qr handles null/empty upiReference gracefully and emails include upiReference only when present', async () => {
+      const nullUtr = `888222${String(Date.now()).slice(-6)}`;
+      const resNull = await makeRequest(baseUrl, '/api/payment/verify-qr', 'POST', {
+        transactionId: nullUtr,
+        upiReference: null,
+        customerName: 'KYC Null Ref Buyer',
+        customerEmail: 'kyc_ref_null@example.com',
+        customerPhone: '9876543210',
+        deliveryAddress: buildTestAddress('KYC Null Ref Buyer', 'kyc_ref_null@example.com'),
+        items: [{ id: 'ayurvedic-hair-oil', quantity: 1 }]
+      }, { Cookie: humanCookie });
+      assert.strictEqual(resNull.statusCode, 201, `Expected 201 on null upiReference, got ${resNull.statusCode}: ${resNull.raw}`);
+      assert.strictEqual(resNull.data.upiReference, null);
+      createdOrderIds.push(resNull.data.orderId);
+
+      const [dbNullRows] = await db.query('SELECT upiReference FROM orders WHERE id = ?', [resNull.data.orderId]);
+      assert.strictEqual(dbNullRows[0].upiReference, null);
+
+      const queueAll = await makeRequest(baseUrl, '/api/admin/reconciliation/pending-utr', 'GET', null, {
+        Cookie: `umanarayni_auth=${adminTotpToken}`
+      });
+      assert.strictEqual(queueAll.statusCode, 200);
+      const nullOrd = (queueAll.data.orders || []).find(o => o.id === resNull.data.orderId);
+      assert(nullOrd, 'Pending reconciliation queue must return order even when upiReference is null');
+      assert.strictEqual(nullOrd.upiReference, null);
+
+      const htmlWithRef = app.buildOrderConfirmationEmailHtml({
+        orderId: 'ORD-TEST-1',
+        customerName: 'Aarav',
+        customerPhone: '9876543210',
+        addressSnapshot: { city: 'Bhopal', state: 'MP', pincode: '462022' },
+        items: [{ name: 'Hair Oil', quantity: 1, price: 649 }],
+        subtotal: 649,
+        discount: 0,
+        shippingFee: 100,
+        total: 749,
+        paymentMethod: 'UPI_QR',
+        upiReference: 'REF-EMAIL123'
+      });
+      assert(htmlWithRef.includes('REF-EMAIL123'), 'Order email HTML must include upiReference when present');
+
+      const htmlWithoutRef = app.buildOrderConfirmationEmailHtml({
+        orderId: 'ORD-TEST-2',
+        customerName: 'Aarav',
+        customerPhone: '9876543210',
+        addressSnapshot: { city: 'Bhopal', state: 'MP', pincode: '462022' },
+        items: [{ name: 'Hair Oil', quantity: 1, price: 649 }],
+        subtotal: 649,
+        discount: 0,
+        shippingFee: 100,
+        total: 749,
+        paymentMethod: 'UPI_QR',
+        upiReference: null
+      });
+      assert(!htmlWithoutRef.includes('UPI Reference:'), 'Order email HTML must omit UPI Reference label when null');
+
+      const adminMail = app.buildUpiQrAdminAlertEmail({
+        orderId: 'ORD-TEST-1',
+        customerName: 'Aarav',
+        customerPhone: '9876543210',
+        total: 749,
+        transactionId: '431289567012',
+        upiReference: 'REF-EMAIL123'
+      });
+      assert(adminMail.text.includes('REF-EMAIL123'), 'Admin QR email alert must include upiReference when present');
+
+      const guardText = app.buildAdminPaymentAlertText({
+        orderId: 'ORD-TEST-1',
+        summary: 'Test alert',
+        details: { test: true },
+        upiReference: 'REF-EMAIL123'
+      });
+      assert(guardText.includes('REF-EMAIL123'), 'Admin payment alert text must include upiReference when present');
     });
   } finally {
     restoreEnv();

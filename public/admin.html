@@ -858,12 +858,15 @@
 
       <!-- SECTION: UPI / UTR Payment Reconciliation -->
       <section class="admin-card" id="reconciliationSection">
-        <div class="card-header-row">
+        <div class="card-header-row" style="gap:12px; flex-wrap:wrap;">
           <div>
             <h3><i class="fa-solid fa-receipt"></i> UPI / UTR Payment Reconciliation</h3>
-            <span style="font-size:0.85rem; color:var(--text-muted);">Verify incoming manual UPI/QR customer orders against bank statements.</span>
+            <span style="font-size:0.85rem; color:var(--text-muted);">Verify incoming manual UPI/QR customer orders against bank statements and UPI tn references.</span>
           </div>
-          <span class="count-badge" id="reconcileCountBadge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D;">Loading...</span>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <input type="search" id="reconcileSearchInput" class="admin-input" placeholder="Search Order ID, UTR, UPI Ref (tn), Customer..." aria-label="Search pending UPI orders by Order ID, UTR, UPI reference, or customer" style="min-width:240px; min-height:38px; padding:6px 12px; font-size:0.85rem;">
+            <span class="count-badge" id="reconcileCountBadge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D;">Loading...</span>
+          </div>
         </div>
 
         <div class="table-responsive">
@@ -1316,6 +1319,6 @@
   </div>
 
   <!-- Admin Controller Script (CSP Compliant) -->
-  <script src="/js/admin.js?v=3.3"></script>
+  <script src="/js/admin.js?v=3.4"></script>
 </body>
 </html>

@@ -160,11 +160,14 @@ async function migrateSchema() {
         shippingFee DECIMAL(10, 2) DEFAULT 0,
         total DECIMAL(10, 2) NOT NULL,
         paymentMethod VARCHAR(50) DEFAULT 'COD',
+        transactionId VARCHAR(100) NULL UNIQUE,
+        upiReference VARCHAR(64) NULL,
         paymentStatus VARCHAR(50) DEFAULT 'Pending',
         orderStatus VARCHAR(50) DEFAULT 'Processing',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        INDEX idx_order_user (userId)
+        INDEX idx_order_user (userId),
+        INDEX idx_orders_upi_reference (upiReference)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
       -- SITE STATS TABLE
@@ -346,6 +349,16 @@ async function migrateSchema() {
     if (!orderColNames.includes('transactionId')) {
       await connection.query('ALTER TABLE orders ADD COLUMN transactionId VARCHAR(100) NULL UNIQUE AFTER paymentMethod');
       console.log('   ✅ Added transactionId column (UNIQUE) to orders table.');
+    }
+    if (!orderColNames.includes('upiReference')) {
+      await connection.query('ALTER TABLE orders ADD COLUMN upiReference VARCHAR(64) NULL AFTER transactionId');
+      console.log('   ✅ Added upiReference column to orders table.');
+    }
+    const [orderIndexes] = await connection.query('SHOW INDEX FROM orders');
+    const orderIdxNames = new Set(orderIndexes.map(i => i.Key_name));
+    if (!orderIdxNames.has('idx_orders_upi_reference')) {
+      await connection.query('ALTER TABLE orders ADD INDEX idx_orders_upi_reference (upiReference)');
+      console.log('   ✅ Added idx_orders_upi_reference index to orders table.');
     }
     if (!orderColNames.includes('gatewayOrderId')) {
       await connection.query('ALTER TABLE orders ADD COLUMN gatewayOrderId VARCHAR(100) NULL');

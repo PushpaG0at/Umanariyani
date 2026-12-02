@@ -1036,108 +1036,147 @@ async function sendPasswordChangedNotification({ user, channel, identifier }) {
   }
 }
 
+function validateAndSanitizeUpiReference(raw) {
+  if (raw === undefined || raw === null || raw === '') {
+    return { valid: true, value: null };
+  }
+  if (typeof raw !== 'string') {
+    return { valid: false, value: null, message: 'UPI reference must be a string.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: true, value: null };
+  }
+  if (trimmed.length > 64) {
+    return { valid: false, value: null, message: 'UPI reference cannot exceed 64 characters.' };
+  }
+  const sanitized = trimmed
+    .replace(/<[^>]*>/g, '')
+    .replace(/[^A-Za-z0-9 _.:/-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 64);
+  return { valid: true, value: sanitized || null };
+}
+
+function buildOrderConfirmationEmailHtml({ orderId, customerName, customerPhone, addressSnapshot, items, subtotal, discount, shippingFee = 0, total, paymentMethod, upiReference = null }) {
+  const itemListHtml = (items || []).map(item => `
+    <tr>
+      <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; color: #1B4332;">
+        <strong>${escapeHtml(item.name)}</strong>${item.volume ? ` <span style="color:#718096; font-size:12px;">(${escapeHtml(item.volume)})</span>` : ''}
+      </td>
+      <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; text-align: center; color: #4A5568;">
+        ${Number(item.quantity) || 1}
+      </td>
+      <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; text-align: right; font-weight: 600; color: #1B4332;">
+        ₹${(Number(item.price) || 0) * (Number(item.quantity) || 1)}
+      </td>
+    </tr>
+  `).join('');
+
+  return `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
+      <div style="background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%); padding: 32px 24px; text-align: center; color: #FAFDF7;">
+        <div style="font-size: 40px; margin-bottom: 8px;">🌿</div>
+        <h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 1px;">UMANARAYNI AYURVEDA</h1>
+        <p style="margin: 6px 0 0; font-size: 13px; color: #D8F3DC; letter-spacing: 2px; text-transform: uppercase;">Pure Nature, Pure Care</p>
+      </div>
+      
+      <div style="padding: 28px 24px;">
+        <h2 style="color: #1B4332; font-size: 20px; margin-top: 0;">Order Confirmed! 🙏</h2>
+        <p style="color: #4A5568; font-size: 14px; line-height: 1.6;">
+          Namaste <strong>${escapeHtml(customerName || 'Ayurvedic Patron')}</strong>, thank you for your sacred order. Our Vaidyas are preparing your handcrafted botanical formulations with authentic care.
+        </p>
+
+        <div style="background: #F4F7F5; padding: 12px 16px; border-radius: 8px; margin: 18px 0; font-size: 13px; color: #1B4332; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;">
+          <span><strong>Order ID:</strong> ${escapeHtml(orderId)}</span>
+          <span><strong>Payment:</strong> ${escapeHtml(paymentMethod || 'Prepaid')}</span>
+          ${upiReference ? `<span><strong>UPI Reference:</strong> ${escapeHtml(upiReference)}</span>` : ''}
+        </div>
+
+        <!-- Items Table -->
+        <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+          <thead>
+            <tr style="background: #FAFDF7; border-bottom: 2px solid #D8F3DC;">
+              <th style="padding: 10px 12px; text-align: left; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Formulation</th>
+              <th style="padding: 10px 12px; text-align: center; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Qty</th>
+              <th style="padding: 10px 12px; text-align: right; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemListHtml}
+          </tbody>
+        </table>
+
+        <!-- Price Breakdown -->
+        <div style="margin: 16px 0; border-top: 1px dashed #CBD5E0; padding-top: 12px;">
+          <div style="display: flex; justify-content: space-between; font-size: 13px; color: #718096; margin-bottom: 6px;">
+            <span>Subtotal:</span>
+            <span>₹${subtotal}</span>
+          </div>
+          ${Number(discount) > 0 ? `
+          <div style="display: flex; justify-content: space-between; font-size: 13px; color: #007600; margin-bottom: 6px;">
+            <span>Ayurvedic Discount:</span>
+            <span>-₹${discount}</span>
+          </div>` : ''}
+          <div style="display: flex; justify-content: space-between; font-size: 13px; color: ${Number(shippingFee) > 0 ? '#4A5568' : '#007600'}; margin-bottom: 6px;">
+            <span>Delivery:</span>
+            <span>${Number(shippingFee) > 0 ? `₹${Number(shippingFee)}` : 'FREE (Express Dispatched)'}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; color: #1B4332; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0;">
+            <span>Total Amount:</span>
+            <span>₹${total}</span>
+          </div>
+        </div>
+
+        <!-- Delivery Address Card -->
+        <div style="background: #FAFCFA; border: 1px solid #D8F3DC; border-radius: 10px; padding: 16px; margin: 24px 0;">
+          <h3 style="margin: 0 0 10px; font-size: 14px; color: #1B4332; display: flex; align-items: center; gap: 6px;">
+            📍 Express Delivery Destination
+          </h3>
+          <p style="margin: 0; font-size: 13px; color: #2D3748; line-height: 1.5;">
+            <strong>${escapeHtml(customerName || '')}</strong> (${escapeHtml(customerPhone || '')})<br>
+            ${escapeHtml(addressSnapshot?.addressLine1 || '')}${addressSnapshot?.addressLine2 ? ', ' + escapeHtml(addressSnapshot.addressLine2) : ''}<br>
+            ${addressSnapshot?.landmark ? 'Landmark: Near ' + escapeHtml(addressSnapshot.landmark) + '<br>' : ''}
+            ${escapeHtml(addressSnapshot?.city || '')}, ${escapeHtml(addressSnapshot?.state || '')} - <strong>${escapeHtml(addressSnapshot?.pincode || '')}</strong>
+          </p>
+        </div>
+
+        <div style="text-align: center; margin-top: 24px; font-size: 12px; color: #718096;">
+          <p style="margin: 4px 0;">Need help with your dispatch? WhatsApp or call <strong>+91 8641033514</strong> or email <strong>Contact_67@umanarayni.com</strong></p>
+          <p style="margin: 4px 0;">Trade Name: UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ</p>
+          <p style="margin: 4px 0;">Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, Madhya Pradesh - 462022</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 /**
  * Sends a rich order confirmation email to the customer with full items, prices, and delivery address snapshot.
  */
-async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail, customerPhone, addressSnapshot, items, subtotal, discount, shippingFee = 0, total, paymentMethod }) {
+async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail, customerPhone, addressSnapshot, items, subtotal, discount, shippingFee = 0, total, paymentMethod, upiReference = null }) {
   try {
     const transporter = getMailTransporter();
     if (!transporter || !customerEmail) return false;
-
-    const formattedAddr = addressSnapshot?.formatted || formatAddressString(addressSnapshot);
-    const itemListHtml = (items || []).map(item => `
-      <tr>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; color: #1B4332;">
-          <strong>${item.name}</strong>${item.volume ? ` <span style="color:#718096; font-size:12px;">(${item.volume})</span>` : ''}
-        </td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; text-align: center; color: #4A5568;">
-          ${item.quantity}
-        </td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; text-align: right; font-weight: 600; color: #1B4332;">
-          ₹${item.price * item.quantity}
-        </td>
-      </tr>
-    `).join('');
 
     const mailOptions = {
       from: `"UMANARAYNI AYURVEDA" <${process.env.SMTP_EMAIL || 'Contact_67@umanarayni.com'}>`,
       to: customerEmail,
       subject: `🌿 Order Confirmed [${orderId}] — UMANARAYNI AYURVEDA`,
-      html: `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
-          <div style="background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%); padding: 32px 24px; text-align: center; color: #FAFDF7;">
-            <div style="font-size: 40px; margin-bottom: 8px;">🌿</div>
-            <h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 1px;">UMANARAYNI AYURVEDA</h1>
-            <p style="margin: 6px 0 0; font-size: 13px; color: #D8F3DC; letter-spacing: 2px; text-transform: uppercase;">Pure Nature, Pure Care</p>
-          </div>
-          
-          <div style="padding: 28px 24px;">
-            <h2 style="color: #1B4332; font-size: 20px; margin-top: 0;">Order Confirmed! 🙏</h2>
-            <p style="color: #4A5568; font-size: 14px; line-height: 1.6;">
-              Namaste <strong>${customerName || 'Ayurvedic Patron'}</strong>, thank you for your sacred order. Our Vaidyas are preparing your handcrafted botanical formulations with authentic care.
-            </p>
-
-            <div style="background: #F4F7F5; padding: 12px 16px; border-radius: 8px; margin: 18px 0; font-size: 13px; color: #1B4332; display: flex; justify-content: space-between;">
-              <span><strong>Order ID:</strong> ${orderId}</span>
-              <span><strong>Payment:</strong> ${paymentMethod || 'Prepaid'}</span>
-            </div>
-
-            <!-- Items Table -->
-            <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
-              <thead>
-                <tr style="background: #FAFDF7; border-bottom: 2px solid #D8F3DC;">
-                  <th style="padding: 10px 12px; text-align: left; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Formulation</th>
-                  <th style="padding: 10px 12px; text-align: center; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Qty</th>
-                  <th style="padding: 10px 12px; text-align: right; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${itemListHtml}
-              </tbody>
-            </table>
-
-            <!-- Price Breakdown -->
-            <div style="margin: 16px 0; border-top: 1px dashed #CBD5E0; padding-top: 12px;">
-              <div style="display: flex; justify-content: space-between; font-size: 13px; color: #718096; margin-bottom: 6px;">
-                <span>Subtotal:</span>
-                <span>₹${subtotal}</span>
-              </div>
-              ${Number(discount) > 0 ? `
-              <div style="display: flex; justify-content: space-between; font-size: 13px; color: #007600; margin-bottom: 6px;">
-                <span>Ayurvedic Discount:</span>
-                <span>-₹${discount}</span>
-              </div>` : ''}
-              <div style="display: flex; justify-content: space-between; font-size: 13px; color: ${Number(shippingFee) > 0 ? '#4A5568' : '#007600'}; margin-bottom: 6px;">
-                <span>Delivery:</span>
-                <span>${Number(shippingFee) > 0 ? `₹${Number(shippingFee)}` : 'FREE (Express Dispatched)'}</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; color: #1B4332; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0;">
-                <span>Total Amount:</span>
-                <span>₹${total}</span>
-              </div>
-            </div>
-
-            <!-- Delivery Address Card -->
-            <div style="background: #FAFCFA; border: 1px solid #D8F3DC; border-radius: 10px; padding: 16px; margin: 24px 0;">
-              <h3 style="margin: 0 0 10px; font-size: 14px; color: #1B4332; display: flex; align-items: center; gap: 6px;">
-                📍 Express Delivery Destination
-              </h3>
-              <p style="margin: 0; font-size: 13px; color: #2D3748; line-height: 1.5;">
-                <strong>${customerName}</strong> (${customerPhone})<br>
-                ${addressSnapshot?.addressLine1 || ''}${addressSnapshot?.addressLine2 ? ', ' + addressSnapshot.addressLine2 : ''}<br>
-                ${addressSnapshot?.landmark ? 'Landmark: Near ' + addressSnapshot.landmark + '<br>' : ''}
-                ${addressSnapshot?.city || ''}, ${addressSnapshot?.state || ''} - <strong>${addressSnapshot?.pincode || ''}</strong>
-              </p>
-            </div>
-
-            <div style="text-align: center; margin-top: 24px; font-size: 12px; color: #718096;">
-              <p style="margin: 4px 0;">Need help with your dispatch? WhatsApp or call <strong>+91 8641033514</strong> or email <strong>Contact_67@umanarayni.com</strong></p>
-              <p style="margin: 4px 0;">Trade Name: UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ</p>
-              <p style="margin: 4px 0;">Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, Madhya Pradesh - 462022</p>
-            </div>
-          </div>
-        </div>
-      `
+      html: buildOrderConfirmationEmailHtml({
+        orderId,
+        customerName,
+        customerPhone,
+        addressSnapshot,
+        items,
+        subtotal,
+        discount,
+        shippingFee,
+        total,
+        paymentMethod,
+        upiReference
+      })
     };
 
     const info = await transporter.sendMail(mailOptions);
@@ -1183,11 +1222,59 @@ function appendReconciliationNote(existingNote, addition) {
   return combined.length > 4000 ? combined.slice(-4000) : combined;
 }
 
+function buildAdminPaymentAlertText({ orderId, summary, details = {}, upiReference = null }) {
+  const effectiveDetails = upiReference && !details.upiReference
+    ? { ...details, upiReference }
+    : details;
+  const upiLine = upiReference ? `UPI Reference (tn): ${upiReference}\n` : '';
+  return `${summary}\n\nOrder ID: ${orderId}\n${upiLine}Details: ${JSON.stringify(effectiveDetails, null, 2)}`;
+}
+
+function buildUpiQrAdminAlertEmail({ orderId, customerName, customerPhone, total, transactionId, upiReference = null }) {
+  const lines = [
+    `New Manual UPI QR payment awaiting verification:`,
+    `Order ID: ${orderId}`,
+    `Customer: ${customerName || ''} (+91 ${customerPhone || ''})`,
+    `Amount: ₹${total}`,
+    `UTR / Transaction ID: ${transactionId}`
+  ];
+  if (upiReference) {
+    lines.push(`UPI Reference (tn): ${upiReference}`);
+  }
+  return {
+    subject: `🔔 UPI QR Verification Needed [${orderId}] — ₹${total}`,
+    text: lines.join('\n')
+  };
+}
+
+async function sendUpiQrAdminAlertEmail(payload) {
+  if (process.env.NODE_ENV === 'test' && process.env.ENABLE_TEST_SMTP !== 'true') {
+    return true;
+  }
+  try {
+    const transporter = getMailTransporter();
+    const recipient = (process.env.ADMIN_ALERT_EMAIL || '').trim() || getAdminEmails()[0];
+    if (!transporter || !recipient) return false;
+    const msg = buildUpiQrAdminAlertEmail(payload);
+    transporter.sendMail({
+      from: `"UMANARAYNI Orders" <${process.env.SMTP_EMAIL || 'Contact_67@umanarayni.com'}>`,
+      to: recipient,
+      subject: msg.subject,
+      text: msg.text
+    }).catch((err) => console.warn('[UPI QR Admin Email Error]:', err.message));
+    return true;
+  } catch (err) {
+    console.warn('[UPI QR Admin Email Error]:', err.message);
+    return false;
+  }
+}
+
 /**
  * Records an admin audit alert and sends an email alert to ADMIN_ALERT_EMAIL for critical
  * payment integrity events (amount mismatch, unfulfilled late payment requiring refund, failed refund).
  */
-async function sendAdminPaymentAlert({ action, orderId, subject, summary, details = {} }) {
+async function sendAdminPaymentAlert({ action, orderId, subject, summary, details = {}, upiReference = null }) {
+  const enrichedDetails = upiReference && !details.upiReference ? { ...details, upiReference } : details;
   try {
     await db.recordAdminAuditLog({
       adminId: null,
@@ -1195,7 +1282,7 @@ async function sendAdminPaymentAlert({ action, orderId, subject, summary, detail
       action,
       resourceType: 'order',
       resourceId: orderId,
-      details
+      details: enrichedDetails
     });
   } catch (auditErr) {
     console.warn(`[Admin Audit Log Warn] ${action} for ${orderId}:`, auditErr.message);
@@ -1214,7 +1301,7 @@ async function sendAdminPaymentAlert({ action, orderId, subject, summary, detail
       from: `"UMANARAYNI Payment Guard" <${process.env.SMTP_EMAIL || 'Contact_67@umanarayni.com'}>`,
       to: recipient,
       subject: subject || `⚠️ Payment Alert [${action}] — Order ${orderId}`,
-      text: `${summary}\n\nOrder ID: ${orderId}\nDetails: ${JSON.stringify(details, null, 2)}`
+      text: buildAdminPaymentAlertText({ orderId, summary, details: enrichedDetails, upiReference })
     }).catch((mailErr) => {
       console.warn(`[Admin Alert Email Error] ${action} for ${orderId}:`, mailErr.message);
     });
@@ -3516,7 +3603,8 @@ async function transitionOrderPayment({
           orderId,
           subject: `CRITICAL: Payment Amount Mismatch on Order ${orderId}`,
           summary: mismatchMsg,
-          details: { expectedPaise, receivedPaise: gatewayAmountPaise, transactionId, gatewayOrderId, triggerSource }
+          details: { expectedPaise, receivedPaise: gatewayAmountPaise, transactionId, gatewayOrderId, triggerSource },
+          upiReference: order.upiReference || null
         });
 
         const [flaggedRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
@@ -3594,7 +3682,8 @@ async function transitionOrderPayment({
               gatewayOrderId,
               triggerSource,
               stockError: stockErr.message
-            }
+            },
+            upiReference: order.upiReference || null
           });
 
           const [refundRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
@@ -3696,7 +3785,8 @@ async function transitionOrderPayment({
         discount: order.discount,
         shippingFee: Number(order.shippingFee || 0),
         total: order.total,
-        paymentMethod: order.paymentMethod
+        paymentMethod: order.paymentMethod,
+        upiReference: order.upiReference || null
       }).catch(e => console.warn('Order confirmation email background send error:', e.message));
     }
 
@@ -3773,7 +3863,8 @@ async function processRefundWebhookEvent({ verification }) {
         orderId,
         subject: `ACTION REQUIRED: Gateway Refund Failed for Order ${orderId}`,
         summary: note,
-        details: { refundId: verification.refundId, merchantRefundId: verification.merchantRefundId, amountPaise: verification.amountPaise }
+        details: { refundId: verification.refundId, merchantRefundId: verification.merchantRefundId, amountPaise: verification.amountPaise },
+        upiReference: order.upiReference || null
       });
     } else {
       await db.recordAdminAuditLog({
@@ -4842,6 +4933,7 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
     const {
       transactionId,
       utr,
+      upiReference,
       items,
       customerName,
       customerEmail,
@@ -4852,6 +4944,16 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
     } = req.body;
 
     const rawTxId = transactionId || utr;
+    const upiRefCheck = validateAndSanitizeUpiReference(upiReference);
+    if (!upiRefCheck.valid) {
+      connection.release();
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_UPI_REFERENCE',
+        message: upiRefCheck.message
+      });
+    }
+    const cleanUpiRef = upiRefCheck.value;
 
     // Bot verification for QR payment (accepts valid human_verified cookie, active session, or fresh Turnstile token)
     const botCheck = await verifyCheckoutBotProtection(req, res, verifyTurnstile);
@@ -4988,9 +5090,9 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       INSERT INTO orders (
         id, userId, customerName, customerEmail, customerPhone, shippingAddress,
         shipping_address_json, city, state, pincode,
-        items, subtotal, discount, tax, shippingFee, total, paymentMethod, transactionId,
+        items, subtotal, discount, tax, shippingFee, total, paymentMethod, transactionId, upiReference,
         promoCode, paymentStatus, orderStatus, stockReserved, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'UPI_QR', ?, ?, 'Awaiting_Verification', 'Awaiting_Verification', TRUE, NOW(), NOW())
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'UPI_QR', ?, ?, ?, 'Awaiting_Verification', 'Awaiting_Verification', TRUE, NOW(), NOW())
     `, [
       orderId,
       userId,
@@ -5008,13 +5110,14 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       deliveryFee,
       finalTotal,
       cleanTxId,
+      cleanUpiRef,
       appliedPromo
     ]);
 
     await connection.commit();
     connection.release();
 
-    // Send order confirmation email asynchronously
+    // Send order confirmation & admin alert emails asynchronously
     sendOrderConfirmationEmail({
       orderId,
       customerName: cleanName,
@@ -5026,8 +5129,18 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       discount: discountAmount,
       shippingFee: deliveryFee,
       total: finalTotal,
-      paymentMethod: 'UPI_QR'
+      paymentMethod: 'UPI_QR',
+      upiReference: cleanUpiRef
     }).catch(e => console.warn('Order confirmation email background send error:', e.message));
+
+    sendUpiQrAdminAlertEmail({
+      orderId,
+      customerName: cleanName,
+      customerPhone: cleanPhone,
+      total: finalTotal,
+      transactionId: cleanTxId,
+      upiReference: cleanUpiRef
+    }).catch(e => console.warn('UPI QR admin alert email background send error:', e.message));
 
     // Optionally persist address if logged in and requested
     if (userId && (req.body.saveAddress || req.body.is_default)) {
@@ -5041,7 +5154,7 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       }
     }
 
-    console.log(`✅ [UPI QR UTR Registered] Order ${orderId} | UTR: ${cleanTxId} | Awaiting Admin Verification`);
+    console.log(`✅ [UPI QR UTR Registered] Order ${orderId} | UTR: ${cleanTxId}${cleanUpiRef ? ` | UPI Ref: ${cleanUpiRef}` : ''} | Awaiting Admin Verification`);
 
     return res.status(201).json({
       success: true,
@@ -5050,6 +5163,7 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       orderId,
       orderResultToken: signOrderResultToken(orderId),
       transactionId: cleanTxId,
+      upiReference: cleanUpiRef,
       shippingFee: deliveryFee,
       amount: finalTotal
     });
@@ -5110,20 +5224,39 @@ app.get('/api/admin/system/metrics', authenticateToken(false), requireAdmin, asy
  */
 app.get('/api/admin/reconciliation/pending-utr', authenticateToken(false), requireAdmin, async (req, res) => {
   try {
-    const [orders] = await db.query(`
+    const rawSearch = String(req.query.q || req.query.search || '').trim();
+    let sql = `
       SELECT id, customerName, customerEmail, customerPhone, shippingAddress,
-             shipping_address_json, city, state, pincode, total, transactionId, items,
+             shipping_address_json, city, state, pincode, total, transactionId, upiReference, items,
              created_at, TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS ageMinutes
       FROM orders
       WHERE paymentMethod = 'UPI_QR' AND orderStatus = 'Awaiting_Verification'
-      ORDER BY created_at ASC
-    `);
+    `;
+    const params = [];
+    if (rawSearch) {
+      const escapedLike = `%${rawSearch.replace(/[\\%_]/g, '\\$&')}%`;
+      sql += `
+        AND (
+          id LIKE ? ESCAPE '\\\\'
+          OR COALESCE(transactionId, '') LIKE ? ESCAPE '\\\\'
+          OR COALESCE(upiReference, '') LIKE ? ESCAPE '\\\\'
+          OR COALESCE(customerName, '') LIKE ? ESCAPE '\\\\'
+          OR COALESCE(customerEmail, '') LIKE ? ESCAPE '\\\\'
+          OR COALESCE(customerPhone, '') LIKE ? ESCAPE '\\\\'
+        )
+      `;
+      params.push(escapedLike, escapedLike, escapedLike, escapedLike, escapedLike, escapedLike);
+    }
+    sql += ' ORDER BY created_at ASC';
+
+    const [orders] = await db.query(sql, params);
 
     res.json({
       success: true,
       count: orders.length,
       orders: orders.map(o => ({
         ...o,
+        upiReference: o.upiReference || null,
         items: typeof o.items === 'string' ? JSON.parse(o.items || '[]') : o.items,
         shipping_address_json: typeof o.shipping_address_json === 'string' ? JSON.parse(o.shipping_address_json || '{}') : (o.shipping_address_json || null)
       }))
@@ -6060,4 +6193,8 @@ process.on('SIGINT', async () => {
 });
 
 app.sanitizeReviewField = sanitizeReviewField;
+app.validateAndSanitizeUpiReference = validateAndSanitizeUpiReference;
+app.buildOrderConfirmationEmailHtml = buildOrderConfirmationEmailHtml;
+app.buildUpiQrAdminAlertEmail = buildUpiQrAdminAlertEmail;
+app.buildAdminPaymentAlertText = buildAdminPaymentAlertText;
 module.exports = app;

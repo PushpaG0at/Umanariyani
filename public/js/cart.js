@@ -815,8 +815,11 @@ const WHATSAPP_NO = "918641033514";
       submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Verifying Payment Reference...`;
 
       try {
+        const modalRef = document.getElementById('qrPaymentModal')?.getAttribute('data-upi-ref') || '';
+        const upiRef = modalRef || getOrCreateUpiAttemptRef(cart, currentPayableTotal);
         const payload = {
           transactionId: cleanUtr,
+          upiReference: upiRef || undefined,
           customerName: addrCheck.address.fullName,
           customerPhone: addrCheck.address.phone,
           customerEmail: addrCheck.address.email,

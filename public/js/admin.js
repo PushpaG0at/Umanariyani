@@ -322,13 +322,19 @@ async function handleDeleteProduct(id, name) {
 /**
  * 4. UPI / UTR Reconciliation Functions
  */
-async function loadPendingUtrOrders() {
+async function loadPendingUtrOrders(searchQuery = '') {
   const tbody = document.getElementById('reconcileTableBody');
   const badge = document.getElementById('reconcileCountBadge');
   if (!tbody || !badge) return;
 
+  const searchInput = document.getElementById('reconcileSearchInput');
+  const cleanSearch = String(searchQuery !== undefined && searchQuery !== '' ? searchQuery : (searchInput?.value || '')).trim();
+  const apiUrl = cleanSearch
+    ? `/api/admin/reconciliation/pending-utr?q=${encodeURIComponent(cleanSearch)}`
+    : '/api/admin/reconciliation/pending-utr';
+
   try {
-    const res = await fetch('/api/admin/reconciliation/pending-utr', { credentials: 'include' });
+    const res = await fetch(apiUrl, { credentials: 'include' });
     const data = await res.json();
     const orders = data.orders || [];
 
@@ -344,7 +350,10 @@ async function loadPendingUtrOrders() {
     }
 
     if (orders.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#888;"><i class="fa-solid fa-circle-check" style="color:#2D6A4F;"></i> All manual UPI payments have been reconciled. No orders awaiting verification.</td></tr>`;
+      const emptyMsg = cleanSearch
+        ? `No pending UPI orders matching "${escapeHtml(cleanSearch)}".`
+        : 'All manual UPI payments have been reconciled. No orders awaiting verification.';
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#888;"><i class="fa-solid fa-circle-check" style="color:#2D6A4F;"></i> ${emptyMsg}</td></tr>`;
       return;
     }
 
@@ -358,6 +367,9 @@ async function loadPendingUtrOrders() {
       const addr = o.shipping_address_json || {};
       const addressLine1 = addr.addressLine1 || o.shippingAddress || 'Address details in notes';
       const cityStatePin = (addr.city && addr.state) ? `${addr.city}, ${addr.state} - ${addr.pincode}` : (o.city ? `${o.city}, ${o.state || ''} - ${o.pincode || ''}` : '');
+      const upiRefBadge = o.upiReference
+        ? `<div style="margin-top:4px; font-size:0.75rem; color:#1B4332;">UPI Ref (tn): <code class="reconcile-upi-ref" style="background:#ECFDF5; color:#065F46; padding:2px 6px; border-radius:4px; font-weight:600;">${escapeHtml(String(o.upiReference))}</code></div>`
+        : '';
 
       return `
         <tr id="reconcile-row-${o.id}">
@@ -382,7 +394,10 @@ async function loadPendingUtrOrders() {
             </div>
           </td>
           <td><span class="price-tag">₹${escapeHtml(String(o.total || 0))}</span></td>
-          <td><code style="background:#F3F4F6; padding:3px 8px; border-radius:4px; font-weight:700; color:#1F2937;">${escapeHtml(o.transactionId || 'None')}</code></td>
+          <td>
+            <div><code style="background:#F3F4F6; padding:3px 8px; border-radius:4px; font-weight:700; color:#1F2937;">${escapeHtml(o.transactionId || 'None')}</code></div>
+            ${upiRefBadge}
+          </td>
           <td><span style="font-size:0.82rem; color:#6B7280;">${ageText}</span></td>
           <td style="text-align: right;">
             <div class="admin-row-actions">
@@ -553,6 +568,17 @@ function initAdmin() {
   }
 
   // 2. Event Delegation for Dynamic Table and Gallery Action Buttons
+  const reconcileSearchInput = document.getElementById('reconcileSearchInput');
+  if (reconcileSearchInput) {
+    let searchTimer = null;
+    reconcileSearchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        loadPendingUtrOrders(reconcileSearchInput.value);
+      }, 220);
+    });
+  }
+
   document.addEventListener('click', (e) => {
     const target = e.target.closest('[data-action]');
     if (!target) return;

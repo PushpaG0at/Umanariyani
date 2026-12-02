@@ -76,7 +76,7 @@ async function verifyRuntimeSchemaReadOnly() {
 
     const expectedColumns = {
       users: ['phone_number', 'is_verified', 'otp_code', 'otp_expiry', 'role', 'totp_secret', 'totp_enabled', 'otp_attempts', 'otp_last_sent_at', 'password_changed_at'],
-      orders: ['transactionId', 'gatewayOrderId', 'refundId', 'refundStatus', 'stockReserved', 'promoCode', 'reconciliationNote', 'reconciledAt', 'reconciledBy', 'paymentProcessedAt', 'shipping_address_json', 'city', 'state', 'pincode'],
+      orders: ['transactionId', 'upiReference', 'gatewayOrderId', 'refundId', 'refundStatus', 'stockReserved', 'promoCode', 'reconciliationNote', 'reconciledAt', 'reconciledBy', 'paymentProcessedAt', 'shipping_address_json', 'city', 'state', 'pincode'],
       products: ['stockCount', 'reservedStock'],
       reviews: ['userId', 'orderId', 'status', 'moderatedBy', 'moderatedAt', 'moderationNote']
     };
@@ -364,12 +364,14 @@ async function recordQrPayment(orderData) {
     const orderStatus = orderData.orderStatus || 'Awaiting_Verification';
     const stockReserved = orderData.stockReserved !== undefined ? Boolean(orderData.stockReserved) : true;
 
+    const cleanUpiRef = orderData.upiReference ? String(orderData.upiReference).trim().slice(0, 64) || null : null;
+
     const sql = `
       INSERT INTO orders (
         id, userId, customerName, customerEmail, customerPhone, shippingAddress,
-        items, subtotal, discount, tax, shippingFee, total, paymentMethod, transactionId,
+        items, subtotal, discount, tax, shippingFee, total, paymentMethod, transactionId, upiReference,
         paymentStatus, orderStatus, stockReserved
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UPI_QR', ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UPI_QR', ?, ?, ?, ?, ?)
     `;
 
     const params = [
@@ -386,6 +388,7 @@ async function recordQrPayment(orderData) {
       Number(shippingFee || 0),
       Number(total),
       cleanTxId,
+      cleanUpiRef,
       paymentStatus,
       orderStatus,
       stockReserved
