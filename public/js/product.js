@@ -769,7 +769,9 @@ function sanitizeReviewInputText(raw, maxLen = 2000) {
     .replace(/[<>]/g, '')
     .replace(/(?:https?:\/\/|ftp:\/\/|mailto:|tel:|javascript:|vbscript:|data:)\S*/gi, '')
     .replace(/\bwww\.[^\s]+/gi, '')
-    .replace(/\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|co\.in|co|io|ly|me|biz|info|xyz|top|site|online|shop|store|link|click|app|dev|ai)\b(?:\/\S*)?/gi, '')
+    .replace(/\b(?=[a-z0-9.-]*[a-z])[a-z0-9-]{2,}(?:\.[a-z0-9-]+)*\.(?:com|org|net|co\.in|in|co|io|ly|me|biz|info|xyz|top|site|online|shop|store|link|click|app|dev|ai)\b(?:\/\S*)?/g, '')
+    .replace(/\b(?=[A-Z0-9.-]*[A-Z])[A-Z0-9-]{2,}(?:\.[A-Z0-9-]+)*\.(?:COM|ORG|NET|CO\.IN|IN|CO|IO|LY|BIZ|INFO|XYZ)\b(?:\/\S*)?/g, '')
+    .replace(/\b(?=[a-zA-Z0-9.-]*[a-zA-Z])[a-zA-Z0-9-]{2,}(?:\.[a-zA-Z0-9-]+)*\.(?:com|org|net|co\.in|in|co|io|ly|me|biz|info|xyz|top|site|online|shop|store|link|click|app|dev|ai)\/\S*/gi, '')
     .replace(/[ \t]{2,}/g, ' ')
     .trim()
     .slice(0, maxLen);

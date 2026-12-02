@@ -786,6 +786,67 @@ async function runTests() {
       assert.ok(['sharp', 'cwebp', 'ffmpeg', 'none'].includes(encoderTypeProd), `Unexpected encoder type in production: ${encoderTypeProd}`);
     });
 
+    // 9. Review sanitizer false-positive & XSS/link-stripping parity checks
+    await test('Review sanitizer preserves realistic decimals, titles & punctuation while stripping HTML and real links', async () => {
+      const vm = require('node:vm');
+      const productJsSrc = fs.readFileSync(path.join(ROOT, 'public', 'js', 'product.js'), 'utf8');
+      const fnMatch = productJsSrc.match(/function sanitizeReviewInputText\([\s\S]*?\n\}/);
+      assert.ok(fnMatch, 'Could not locate sanitizeReviewInputText in public/js/product.js');
+      const clientCtx = {};
+      vm.runInNewContext(`${fnMatch[0]}\nthis.sanitizeReviewInputText = sanitizeReviewInputText;`, clientCtx);
+      const clientSanitize = clientCtx.sanitizeReviewInputText;
+      const serverApp = require('../server');
+      const serverSanitize = serverApp.sanitizeReviewField;
+      assert.strictEqual(typeof serverSanitize, 'function', 'server.js must export sanitizeReviewField');
+
+      const realisticInputs = [
+        'Used for 2.5 months, ₹500 well spent',
+        'Dr. Rao recommended it',
+        'Rs. 500 value.Great smell',
+        'Pure oil.In summer it feels light.Me and family use it.'
+      ];
+      for (const sample of realisticInputs) {
+        assert.strictEqual(clientSanitize(sample), sample, `Client sanitizer mangled realistic review: ${sample}`);
+        assert.strictEqual(serverSanitize(sample), sample, `Server sanitizer mangled realistic review: ${sample}`);
+      }
+
+      const maliciousInputs = [
+        { input: 'Great <script>alert(1)</script> oil', mustExclude: ['<script', '</script>'] },
+        { input: '<img src=x onerror=alert(1)> Good hair oil https://spam.example.com/deal', mustExclude: ['<img', 'onerror', 'https://', 'spam.example.com'] },
+        { input: 'Visit www.spam-promo.in or bit.ly/3x9 or EVIL.COM', mustExclude: ['www.spam-promo.in', 'bit.ly', 'EVIL.COM'] }
+      ];
+      for (const { input, mustExclude } of maliciousInputs) {
+        for (const [label, fn] of [['client', clientSanitize], ['server', serverSanitize]]) {
+          const cleaned = fn(input);
+          for (const bad of mustExclude) {
+            assert.ok(!cleaned.includes(bad), `${label} sanitizer failed to strip "${bad}" from "${input}"`);
+          }
+        }
+      }
+
+      // Integration round-trip via POST /api/reviews/:productId
+      const sanOrderId = `ORD_SAN_${ts}`;
+      orderIdsToClean.push(sanOrderId);
+      await db.query(
+        `INSERT INTO orders (id, userId, customerName, customerEmail, city, state, shippingAddress, items, subtotal, total, paymentStatus, orderStatus)
+         VALUES (?, ?, 'Karan Verified', ?, 'Indore', 'Madhya Pradesh', 'Indore, MP', ?, 389, 489, 'Paid', 'Delivered')`,
+        [sanOrderId, buyerUserId, buyerEmail, JSON.stringify([{ id: createdProductId, quantity: 1 }])]
+      );
+      const safeCombined = 'Used for 2.5 months, ₹500 well spent. Dr. Rao recommended it. Rs. 500 value.Great smell';
+      const sanPost = await request('POST', `/api/reviews/${createdProductId}`, {
+        author: 'Dr. Rao',
+        rating: 5,
+        title: 'Rs. 500 value.Great smell',
+        body: safeCombined,
+        orderId: sanOrderId
+      }, { Authorization: `Bearer ${buyerToken}` });
+      assert.strictEqual(sanPost.status, 201, `Sanitizer integration POST failed: ${sanPost.raw}`);
+      reviewIdsToClean.push(sanPost.data.review.id);
+      assert.strictEqual(sanPost.data.review.author, 'Dr. Rao');
+      assert.strictEqual(sanPost.data.review.title, 'Rs. 500 value.Great smell');
+      assert.strictEqual(sanPost.data.review.body, safeCombined);
+    });
+
   } finally {
     if (cdp) cdp.close();
     stopProc(serverProc);
