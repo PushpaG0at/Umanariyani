@@ -11,11 +11,54 @@
  */
 
 require('dotenv').config();
+const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const { generateTotpSecret, generateTotpUri, computeTotpCode } = require('../services/totpService');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || 'umanarayani_sacred_ayurveda_jwt_secret_2026_salt';
+const BREAK_GLASS_TTL_MINUTES = 15;
+
+/**
+ * Issues a single-use, short-lived (15-minute) break-glass JWT tracked in admin_break_glass_tokens
+ * and audited in admin_audit_logs.
+ */
+async function issueBreakGlassToken(adminUser, expiresInMinutes = BREAK_GLASS_TTL_MINUTES) {
+  if (!adminUser || !adminUser.id || !adminUser.email) {
+    throw new Error('Valid adminUser { id, email } is required');
+  }
+  const jti = `bg_${crypto.randomBytes(16).toString('hex')}`;
+  await db.query(
+    `INSERT INTO admin_break_glass_tokens (jti, admin_id, admin_email, expires_at)
+     VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE))`,
+    [jti, String(adminUser.id), String(adminUser.email).trim().toLowerCase(), Number(expiresInMinutes)]
+  );
+
+  const emergencyToken = jwt.sign(
+    {
+      id: adminUser.id,
+      name: adminUser.name || 'Admin',
+      email: String(adminUser.email).trim().toLowerCase(),
+      role: 'admin',
+      isAdmin: true,
+      breakGlass: true,
+      jti
+    },
+    SESSION_SECRET,
+    { expiresIn: `${Number(expiresInMinutes)}m` }
+  );
+
+  await db.recordAdminAuditLog({
+    adminId: adminUser.id,
+    adminEmail: adminUser.email,
+    action: 'BREAK_GLASS_EMERGENCY_SESSION_ISSUED',
+    resourceType: 'admin_account',
+    resourceId: String(adminUser.id),
+    details: { jti, validMinutes: Number(expiresInMinutes), singleUse: true, reason: 'CLI emergency session issued' }
+  });
+
+  return { token: emergencyToken, jti, expiresInMinutes: Number(expiresInMinutes) };
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -97,34 +140,13 @@ async function main() {
     }
 
     if (command === 'issue-token') {
-      const emergencyToken = jwt.sign(
-        {
-          id: adminUser.id,
-          name: adminUser.name,
-          email: adminUser.email,
-          role: 'admin',
-          isAdmin: true,
-          breakGlass: true
-        },
-        SESSION_SECRET,
-        { expiresIn: '15m' }
-      );
+      const { token: emergencyToken, jti, expiresInMinutes } = await issueBreakGlassToken(adminUser, BREAK_GLASS_TTL_MINUTES);
 
-      try {
-        await db.recordAdminAuditLog({
-          adminId: adminUser.id,
-          adminEmail: adminUser.email,
-          action: 'BREAK_GLASS_EMERGENCY_SESSION_ISSUED',
-          resourceType: 'admin_account',
-          resourceId: String(adminUser.id),
-          details: { validMinutes: 15, reason: 'CLI emergency session issued' }
-        });
-      } catch (_) {}
-
-      console.log(`[SUCCESS] Emergency 15-Minute Admin Session Token Issued for: ${adminUser.email}`);
-      console.log('\nBearer Token:\n');
+      console.log(`[SUCCESS] Single-Use Emergency (${expiresInMinutes}-Minute) Admin Token Issued for: ${adminUser.email}`);
+      console.log(`Token ID (jti): ${jti}`);
+      console.log('\nBearer Token (Single-Use):\n');
       console.log(emergencyToken);
-      console.log('\nYou can set this token as a cookie (umanarayni_auth) or Authorization header to access /admin.html.\n');
+      console.log('\nPass as Authorization: Bearer <token> on one API call (consumed on first use). For interactive browser login, run reset-totp <email> instead.\n');
       process.exit(0);
     }
 
@@ -136,4 +158,8 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = { issueBreakGlassToken, BREAK_GLASS_TTL_MINUTES };

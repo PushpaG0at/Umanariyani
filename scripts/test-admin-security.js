@@ -212,16 +212,37 @@ async function runAdminSecurityTests() {
       `, [testAdminId, testAdminEmail, hashedPassword]);
 
       try {
-        // Step 1: Login with password - should require TOTP setup
+        // Holding an unenrolled storefront OTP cookie (no totpVerified) must gate protected routes
+        // while STILL allowing the admin to fetch TOTP secret/URI via POST /api/admin/login and enroll!
+        const nonTotpStorefrontToken = jwt.sign(
+          { id: testAdminId, email: testAdminEmail, role: 'admin' },
+          SESSION_SECRET,
+          { expiresIn: '1h' }
+        );
+        const preGate = await makeRequest(baseUrl, '/api/admin/reconciliation/pending-utr', 'GET', null, {
+          'Cookie': `umanarayni_auth=${nonTotpStorefrontToken}`
+        });
+        assert.strictEqual(preGate.statusCode, 403);
+        assert.strictEqual(preGate.data?.code, 'ADMIN_2FA_REQUIRED');
+
+        const mePre = await makeRequest(baseUrl, '/api/auth/me', 'GET', null, {
+          'Cookie': `umanarayni_auth=${nonTotpStorefrontToken}`
+        });
+        assert.strictEqual(mePre.statusCode, 200);
+        assert.strictEqual(mePre.data?.user?.totpVerified, false, '/api/auth/me must report totpVerified: false before 2FA');
+
+        // Step 1: Login with password (even carrying non-TOTP cookie) - must prompt for TOTP setup (not locked out)
         const step1 = await makeRequest(baseUrl, '/api/admin/login', 'POST', {
           email: testAdminEmail,
           password: testPassword
+        }, {
+          'Cookie': `umanarayni_auth=${nonTotpStorefrontToken}`
         });
 
         assert.strictEqual(step1.statusCode, 200);
         assert.strictEqual(step1.data?.requireTotpSetup, true, 'Should require TOTP setup for new admin');
         assert.ok(step1.data?.secret, 'Should return base32 TOTP secret');
-        assert.ok(step1.data?.uri, 'Should return otpauth URI');
+        assert.ok(step1.data?.uri && step1.data.uri.startsWith('otpauth://totp/'), 'Should return otpauth QR URI');
 
         const secret = step1.data.secret;
         const currentOtp = computeTotpCode(secret);
@@ -232,17 +253,91 @@ async function runAdminSecurityTests() {
           password: testPassword,
           totpToken: currentOtp,
           setupConfirmed: true
+        }, {
+          'Cookie': `umanarayni_auth=${nonTotpStorefrontToken}`
         });
 
         assert.strictEqual(step2.statusCode, 200);
         assert.strictEqual(step2.data?.success, true);
         assert.ok(step2.data?.token, 'Should issue authenticated admin session token');
 
-        // Verify in DB that totp_enabled is now 1
+        // Step 3: Protected admin endpoints now succeed with enrolled session token
+        const postEnroll = await makeRequest(baseUrl, '/api/admin/reconciliation/pending-utr', 'GET', null, {
+          'Authorization': `Bearer ${step2.data.token}`
+        });
+        assert.strictEqual(postEnroll.statusCode, 200, 'Enrolled admin token must immediately unlock protected admin routes');
+
+        // Verify in DB that totp_enabled is now 1 and enrollment audit log exists
         const [rows] = await db.query('SELECT totp_enabled FROM users WHERE id = ?', [testAdminId]);
         assert.strictEqual(rows[0].totp_enabled, 1, 'totp_enabled should be updated to 1');
+        const [auditRows] = await db.query(
+          "SELECT action FROM admin_audit_logs WHERE admin_id = ? AND action = 'ADMIN_TOTP_2FA_SETUP_COMPLETED'",
+          [testAdminId]
+        );
+        assert.ok(auditRows.length >= 1, 'Setup completion must be recorded in admin_audit_logs');
       } finally {
+        await db.query('DELETE FROM admin_audit_logs WHERE admin_id = ?', [testAdminId]);
         await db.query('DELETE FROM users WHERE id = ?', [testAdminId]);
+      }
+    });
+
+    // 7. Verify Break-Glass tokens are single-use, short-lived (15m), and audited in admin_audit_logs
+    await test('Break-glass emergency tokens are short-lived, single-use, and audited in admin_audit_logs', async () => {
+      const { issueBreakGlassToken } = require('./admin-break-glass');
+      const bgAdminId = `adm_bg_${Date.now()}`;
+      const bgEmail = `bg_admin_${Date.now()}@umanarayni-test.com`;
+      await db.query(
+        `INSERT INTO users (id, name, email, password, role, is_verified, totp_enabled)
+         VALUES (?, 'BreakGlass Admin', ?, 'hash', 'admin', 1, 1)`,
+        [bgAdminId, bgEmail]
+      );
+
+      let issuedJti = null;
+      try {
+        const { token, jti } = await issueBreakGlassToken({ id: bgAdminId, name: 'BreakGlass Admin', email: bgEmail }, 15);
+        issuedJti = jti;
+
+        const decoded = jwt.decode(token);
+        assert.strictEqual(decoded.exp - decoded.iat, 15 * 60, 'Break-glass token TTL must be strictly 15 minutes');
+        assert.strictEqual(decoded.jti, jti);
+
+        // First use on protected admin endpoint succeeds and consumes jti
+        const firstUse = await makeRequest(baseUrl, '/api/admin/reconciliation/pending-utr', 'GET', null, {
+          'Authorization': `Bearer ${token}`
+        });
+        assert.strictEqual(firstUse.statusCode, 200, `First break-glass use must succeed, got ${firstUse.statusCode}`);
+
+        // Second use (replay) MUST be rejected (single-use)
+        const secondUse = await makeRequest(baseUrl, '/api/admin/reconciliation/pending-utr', 'GET', null, {
+          'Authorization': `Bearer ${token}`
+        });
+        assert.strictEqual(secondUse.statusCode, 403, 'Replayed break-glass token must be rejected');
+        assert.strictEqual(secondUse.data?.code, 'BREAK_GLASS_TOKEN_INVALID');
+
+        // Unregistered/forged break-glass token without DB row must also be rejected
+        const forgedToken = jwt.sign(
+          { id: bgAdminId, email: bgEmail, role: 'admin', breakGlass: true, jti: 'bg_unregistered_12345' },
+          SESSION_SECRET,
+          { expiresIn: '15m' }
+        );
+        const forgedRes = await makeRequest(baseUrl, '/api/admin/reconciliation/pending-utr', 'GET', null, {
+          'Authorization': `Bearer ${forgedToken}`
+        });
+        assert.strictEqual(forgedRes.statusCode, 403);
+
+        // Audit logs must record issuance, single consumption, and replay rejection
+        const [auditRows] = await db.query(
+          'SELECT action FROM admin_audit_logs WHERE admin_id = ? ORDER BY id ASC',
+          [bgAdminId]
+        );
+        const actions = auditRows.map((r) => r.action);
+        assert.ok(actions.includes('BREAK_GLASS_EMERGENCY_SESSION_ISSUED'), 'Missing issuance audit entry');
+        assert.ok(actions.includes('BREAK_GLASS_TOKEN_CONSUMED'), 'Missing consumption audit entry');
+        assert.ok(actions.includes('BREAK_GLASS_TOKEN_REJECTED'), 'Missing replay rejection audit entry');
+      } finally {
+        if (issuedJti) await db.query('DELETE FROM admin_break_glass_tokens WHERE jti = ?', [issuedJti]);
+        await db.query('DELETE FROM admin_audit_logs WHERE admin_id = ?', [bgAdminId]);
+        await db.query('DELETE FROM users WHERE id = ?', [bgAdminId]);
       }
     });
 

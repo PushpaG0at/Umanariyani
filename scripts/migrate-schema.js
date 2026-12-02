@@ -248,6 +248,19 @@ async function migrateSchema() {
         INDEX idx_audit_action (action),
         INDEX idx_audit_created_at (created_at)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+      -- SINGLE-USE ADMIN BREAK-GLASS TOKENS TABLE
+      CREATE TABLE IF NOT EXISTS admin_break_glass_tokens (
+        jti VARCHAR(64) PRIMARY KEY,
+        admin_id VARCHAR(64) NOT NULL,
+        admin_email VARCHAR(160) NOT NULL,
+        expires_at DATETIME NOT NULL,
+        used_at DATETIME NULL,
+        used_route VARCHAR(255) NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_bg_expires (expires_at),
+        INDEX idx_bg_admin (admin_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
     // Idempotent Column Migrations

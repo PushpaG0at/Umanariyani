@@ -1307,53 +1307,109 @@ function checkAdminIpAllowlist(req) {
   return isAllowed;
 }
 
-function requireAdmin(req, res, next) {
-  // 1. Optional IP Allowlist Verification
-  if (!checkAdminIpAllowlist(req)) {
-    const clientIp = (req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.ip;
-    console.warn(`[Admin Security] Access denied from unauthorized IP: ${clientIp}`);
-    return res.status(403).json({
-      success: false,
-      message: 'Access Denied: IP address not authorized for administrator access.'
-    });
-  }
-
-  // 2. Strict Admin User Session & TOTP Authentication
-  if (!req.user) {
-    let token = null;
-    if (req.cookies && (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth)) {
-      token = (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth);
-    } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-      token = req.headers.authorization.slice(7);
+async function requireAdmin(req, res, next) {
+  try {
+    // 1. Optional IP Allowlist Verification
+    if (!checkAdminIpAllowlist(req)) {
+      const clientIp = (req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.ip;
+      console.warn(`[Admin Security] Access denied from unauthorized IP: ${clientIp}`);
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: IP address not authorized for administrator access.'
+      });
     }
-    if (token) {
-      try {
-        req.user = jwt.verify(token, SESSION_SECRET);
-      } catch (_) {}
+
+    // 2. Strict Admin User Session & TOTP Authentication
+    if (!req.user) {
+      let token = null;
+      if (req.cookies && (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth)) {
+        token = (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth);
+      } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
+        token = req.headers.authorization.slice(7);
+      }
+      if (token) {
+        try {
+          req.user = jwt.verify(token, SESSION_SECRET);
+        } catch (_) {}
+      }
     }
-  }
 
-  const adminEmails = getAdminEmails();
-  const userEmail = (req.user && req.user.email) ? req.user.email.trim().toLowerCase() : '';
-  const hasAdminRole = Boolean(req.user && (req.user.role === 'admin' || adminEmails.includes(userEmail)));
-  const hasAdmin2Fa = Boolean(req.user && (req.user.totpVerified === true || req.user.breakGlass === true));
+    const adminEmails = getAdminEmails();
+    const userEmail = (req.user && req.user.email) ? req.user.email.trim().toLowerCase() : '';
+    const hasAdminRole = Boolean(req.user && (req.user.role === 'admin' || adminEmails.includes(userEmail)));
 
-  if (hasAdminRole && hasAdmin2Fa) {
-    return next();
-  }
+    if (!hasAdminRole) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Administrator role privileges required.'
+      });
+    }
 
-  if (hasAdminRole && !hasAdmin2Fa) {
+    if (req.user.totpVerified === true) {
+      return next();
+    }
+
+    // Single-use short-lived CLI break-glass token validation
+    if (req.user.breakGlass === true) {
+      const jti = typeof req.user.jti === 'string' ? req.user.jti.trim() : '';
+      const adminId = String(req.user.id || '');
+      if (jti.length < 8 || !adminId) {
+        await db.recordAdminAuditLog({
+          adminId: adminId || null,
+          adminEmail: userEmail || 'unknown',
+          action: 'BREAK_GLASS_TOKEN_REJECTED',
+          resourceType: 'admin_auth',
+          details: { reason: 'Missing jti or adminId claim' },
+          req
+        });
+        return res.status(403).json({
+          success: false,
+          code: 'BREAK_GLASS_TOKEN_INVALID',
+          message: 'Access Denied: Invalid emergency break-glass token.'
+        });
+      }
+
+      const [claimRes] = await db.pool.query(
+        'UPDATE admin_break_glass_tokens SET used_at = NOW(), used_route = ? WHERE jti = ? AND admin_id = ? AND used_at IS NULL AND expires_at > NOW()',
+        [`${req.method} ${req.originalUrl}`.slice(0, 255), jti, adminId]
+      );
+      if (Number(claimRes.affectedRows || 0) !== 1) {
+        await db.recordAdminAuditLog({
+          adminId,
+          adminEmail: userEmail || 'unknown',
+          action: 'BREAK_GLASS_TOKEN_REJECTED',
+          resourceType: 'admin_auth',
+          resourceId: adminId,
+          details: { jti, reason: 'Already consumed or expired' },
+          req
+        });
+        return res.status(403).json({
+          success: false,
+          code: 'BREAK_GLASS_TOKEN_INVALID',
+          message: 'Access Denied: Emergency break-glass token has already been used or expired.'
+        });
+      }
+
+      await db.recordAdminAuditLog({
+        adminId,
+        adminEmail: userEmail || 'unknown',
+        action: 'BREAK_GLASS_TOKEN_CONSUMED',
+        resourceType: 'admin_account',
+        resourceId: adminId,
+        details: { jti, route: `${req.method} ${req.originalUrl}` },
+        req
+      });
+      return next();
+    }
+
     return res.status(403).json({
       success: false,
       code: 'ADMIN_2FA_REQUIRED',
       message: 'Access Denied: TOTP 2FA verification is required for administrator access.'
     });
+  } catch (err) {
+    return next(err);
   }
-
-  return res.status(403).json({
-    success: false,
-    message: 'Access Denied: Administrator role privileges required.'
-  });
 }
 
 /**
@@ -2959,7 +3015,7 @@ app.get('/api/auth/me', authenticateToken(false), async (req, res) => {
 
     const userObj = {
       ...rows[0],
-      totpVerified: Boolean(req.user.totpVerified || req.user.breakGlass)
+      totpVerified: Boolean(req.user.totpVerified)
     };
     if (!userObj.avatar || userObj.avatar === '?' || userObj.avatar.includes('?')) {
       userObj.avatar = '🌿';

@@ -40,7 +40,8 @@ const REQUIRED_RUNTIME_TABLES = [
   'password_resets',
   'addresses',
   'promo_codes',
-  'admin_audit_logs'
+  'admin_audit_logs',
+  'admin_break_glass_tokens'
 ];
 
 /**
