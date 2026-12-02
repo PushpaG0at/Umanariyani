@@ -1328,9 +1328,19 @@ function requireAdmin(req, res, next) {
 
   const adminEmails = getAdminEmails();
   const userEmail = (req.user && req.user.email) ? req.user.email.trim().toLowerCase() : '';
+  const hasAdminRole = Boolean(req.user && (req.user.role === 'admin' || adminEmails.includes(userEmail)));
+  const hasAdmin2Fa = Boolean(req.user && (req.user.totpVerified === true || req.user.breakGlass === true));
 
-  if (req.user && (req.user.role === 'admin' || adminEmails.includes(userEmail))) {
+  if (hasAdminRole && hasAdmin2Fa) {
     return next();
+  }
+
+  if (hasAdminRole && !hasAdmin2Fa) {
+    return res.status(403).json({
+      success: false,
+      code: 'ADMIN_2FA_REQUIRED',
+      message: 'Access Denied: TOTP 2FA verification is required for administrator access.'
+    });
   }
 
   return res.status(403).json({
@@ -2938,7 +2948,10 @@ app.get('/api/auth/me', authenticateToken(false), async (req, res) => {
       return res.json({ success: true, authenticated: false, user: null });
     }
 
-    const userObj = { ...rows[0] };
+    const userObj = {
+      ...rows[0],
+      totpVerified: Boolean(req.user.totpVerified || req.user.breakGlass)
+    };
     if (!userObj.avatar || userObj.avatar === '?' || userObj.avatar.includes('?')) {
       userObj.avatar = '🌿';
     }

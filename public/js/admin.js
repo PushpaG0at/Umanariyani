@@ -73,7 +73,7 @@ async function verifyAdminAuth() {
     const res = await fetch('/api/auth/me', { credentials: 'include' });
     const data = await res.json();
 
-    if (!data || !data.authenticated || !data.user || data.user.role !== 'admin') {
+    if (!data || !data.authenticated || !data.user || data.user.role !== 'admin' || !data.user.totpVerified) {
       if (emailSpan) emailSpan.textContent = 'Session Error';
       if (legacyEmailSpan) legacyEmailSpan.textContent = 'Session Error';
       showAdminLoginModal();

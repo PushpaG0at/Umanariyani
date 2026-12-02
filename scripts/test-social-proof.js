@@ -503,13 +503,29 @@ async function runTests() {
       }, { Authorization: `Bearer ${buyerToken}` });
       assert.strictEqual(shippedAttempt.status, 403, `Expected 403 for Shipped order, got ${shippedAttempt.status}`);
 
-      // Invalid rating 6 rejected
+      // Invalid rating 6 & oversized >2000 body rejected cleanly
       const badRating = await request('POST', `/api/reviews/${createdProductId}`, {
         author: 'Karan',
         rating: 6,
         body: 'Rating above 5 must be rejected cleanly by backend.'
       }, { Authorization: `Bearer ${buyerToken}` });
       assert.strictEqual(badRating.status, 400);
+
+      const overMaxBody = await request('POST', `/api/reviews/${createdProductId}`, {
+        author: 'Karan',
+        rating: 5,
+        body: 'A'.repeat(2005),
+        orderId: paidNotDeliveredOrderId
+      }, { Authorization: `Bearer ${buyerToken}` });
+      assert.strictEqual(overMaxBody.status, 400, 'Expected 400 when review body exceeds 2000 characters');
+
+      const linkOnlyBody = await request('POST', `/api/reviews/${createdProductId}`, {
+        author: 'Karan',
+        rating: 5,
+        body: '<script>alert(1)</script> https://evil-phishing.example.com www.promo-spam.in',
+        orderId: paidNotDeliveredOrderId
+      }, { Authorization: `Bearer ${buyerToken}` });
+      assert.strictEqual(linkOnlyBody.status, 400, 'Pure HTML/link injection body must fail min-length after stripping');
 
       // Mark order #1 as Delivered -> eligibility unlocks cleanly
       await db.query("UPDATE orders SET orderStatus = 'Delivered' WHERE id = ?", [paidNotDeliveredOrderId]);
@@ -565,17 +581,40 @@ async function runTests() {
       assert.strictEqual(appRes1.data.aggregate.rating, 5);
       assert.strictEqual(appRes1.data.aggregate.ratingCount, 1);
 
-      // Submit & approve rev2 on Delivered order #2 (rating: 4 -> avg should become 4.5, count 2)
+      // Submit & approve rev2 on Delivered order #2 with HTML/link injection attempt -> sanitized on backend & safe via textContent
       const revRes2 = await request('POST', `/api/reviews/${createdProductId}`, {
         author: 'Karan Verified',
         rating: 4,
-        title: 'Second bottle delivered on time',
-        body: 'Second purchase was delivered safely and works well in summer.',
+        title: '<b>Second bottle</b> delivered on time https://spam.example.com',
+        body: '<img src=x onerror=alert(1)> Second purchase was delivered safely and works well in summer. www.spam-promo.in',
         orderId: deliveredOrderId2
       }, { Authorization: `Bearer ${buyerToken}` });
       assert.strictEqual(revRes2.status, 201);
+      assert.ok(!revRes2.data.review.body.includes('<') && !revRes2.data.review.body.includes('www.'), 'Server must strip HTML tags and links from review body');
+      assert.ok(!revRes2.data.review.title.includes('<') && !revRes2.data.review.title.includes('https://'), 'Server must strip HTML tags and links from review title');
       const revId2 = revRes2.data.review.id;
       reviewIdsToClean.push(revId2);
+
+      // Verify BOTH non-admin regular user AND non-TOTP admin token are blocked (403) on all admin review/audit endpoints
+      const nonTotpAdminToken = jwt.sign(
+        { id: 'usr_admin_nototp', email: adminEmail, role: 'admin' },
+        SESSION_SECRET,
+        { expiresIn: '1h' }
+      );
+      for (const [label, tok] of [['non-admin user', otherToken], ['non-TOTP admin', nonTotpAdminToken]]) {
+        for (const callSpec of [
+          ['GET', '/api/admin/reviews?status=pending', null],
+          ['POST', `/api/admin/reviews/${revId2}/moderate`, { action: 'approve' }],
+          ['PATCH', `/api/admin/reviews/${revId2}`, { action: 'approve' }],
+          ['GET', '/api/admin/audit-logs?resourceType=review', null]
+        ]) {
+          const blocked = await request(callSpec[0], callSpec[1], callSpec[2], { Authorization: `Bearer ${tok}` });
+          assert.strictEqual(blocked.status, 403, `Expected 403 for ${label} on ${callSpec[0]} ${callSpec[1]}, got ${blocked.status}`);
+          if (label === 'non-TOTP admin') {
+            assert.strictEqual(blocked.data?.code, 'ADMIN_2FA_REQUIRED', `Expected ADMIN_2FA_REQUIRED on ${callSpec[0]} ${callSpec[1]}`);
+          }
+        }
+      }
 
       const appRes2 = await request('POST', `/api/admin/reviews/${revId2}/moderate`, {
         action: 'approve'
@@ -600,15 +639,19 @@ async function runTests() {
           const starVal = document.getElementById('starRatingText')?.textContent?.trim() || '';
           const starsTxt = document.getElementById('starsContainer')?.textContent?.trim() || '';
           const countLink = document.getElementById('ratingsCountLink')?.textContent || '';
-          const feedHtml = document.getElementById('customerReviewsContainer')?.innerHTML || '';
+          const feedEl = document.getElementById('customerReviewsContainer');
+          const feedHtml = feedEl?.innerHTML || '';
+          const injectedEls = feedEl ? feedEl.querySelectorAll('.review-text-content *, .review-title-bold *').length : -1;
           const ld = JSON.parse(document.getElementById('productJsonLd')?.textContent || '{}');
-          return { starVal, starsTxt, countLink, feedHtml, agg: ld.aggregateRating || null };
+          return { starVal, starsTxt, countLink, feedHtml, injectedEls, agg: ld.aggregateRating || null };
         })()
       `);
       assert.strictEqual(prodRatedCheck.starVal, '4.5', 'Header must show 4.5 score');
       assert.ok(prodRatedCheck.starsTxt.includes('★'), 'Header must show star symbols');
       assert.ok(prodRatedCheck.countLink.includes('2 verified reviews'));
       assert.ok(prodRatedCheck.feedHtml.includes('Verified purchase'));
+      assert.strictEqual(prodRatedCheck.injectedEls, 0, 'Review text/title must render strictly via textContent with 0 child HTML elements');
+      assert.ok(!prodRatedCheck.feedHtml.includes('onerror=') && !prodRatedCheck.feedHtml.includes('spam-promo'), 'Stripped HTML/links must not appear in UI');
       assert.ok(prodRatedCheck.agg && prodRatedCheck.agg['@type'] === 'AggregateRating', 'JSON-LD aggregateRating emitted');
       assert.strictEqual(prodRatedCheck.agg.ratingValue, 4.5);
       assert.strictEqual(prodRatedCheck.agg.reviewCount, 2);
@@ -721,6 +764,26 @@ async function runTests() {
           }
         }
       }
+    });
+
+    // 8. WebP generator production safety checks
+    await test('WebP generator disables Chrome fallback in production and uses safe arg arrays', async () => {
+      const webpSrc = fs.readFileSync(path.join(ROOT, 'services', 'webpGenerator.js'), 'utf8');
+      assert.ok(!/\bexec(Sync)?\s*\(/.test(webpSrc), 'webpGenerator.js must never call child_process.exec/execSync');
+      assert.ok(!/shell\s*:\s*true/.test(webpSrc), 'webpGenerator.js must never pass shell: true');
+      assert.ok(webpSrc.includes('NODE_ENV') && webpSrc.includes("'production'"), 'webpGenerator.js must check NODE_ENV against production');
+
+      const encoderTypeProd = execFileSync(
+        process.execPath,
+        ['-e', "const { detectEncoder } = require('./services/webpGenerator'); console.log(detectEncoder().type);"],
+        {
+          cwd: ROOT,
+          env: { ...process.env, NODE_ENV: 'production', PATH: '' },
+          encoding: 'utf8'
+        }
+      ).trim();
+      assert.notStrictEqual(encoderTypeProd, 'chrome', 'Production detectEncoder() must NEVER select chrome fallback');
+      assert.ok(['sharp', 'cwebp', 'ffmpeg', 'none'].includes(encoderTypeProd), `Unexpected encoder type in production: ${encoderTypeProd}`);
     });
 
   } finally {

@@ -99,7 +99,28 @@ async function runAdminSecurityTests() {
       assert.strictEqual(res.statusCode, 403);
     });
 
-    // 4. Authenticated admin with TOTP session is ACCEPTED
+    // 4. Non-TOTP admin session JWT (e.g. storefront OTP without 2FA) is REJECTED
+    await test('Non-TOTP admin JWT without totpVerified is REJECTED with 403 ADMIN_2FA_REQUIRED', async () => {
+      const nonTotpAdminToken = jwt.sign(
+        { id: 'usr_admin_no2fa', email: 'raoa6526@gmail.com', role: 'admin' },
+        SESSION_SECRET,
+        { expiresIn: '1h' }
+      );
+      for (const ep of [
+        { method: 'GET', url: '/api/admin/reconciliation/pending-utr' },
+        { method: 'GET', url: '/api/admin/reviews' },
+        { method: 'POST', url: '/api/admin/reviews/rev_fake/moderate' },
+        { method: 'GET', url: '/api/admin/audit-logs' }
+      ]) {
+        const res = await makeRequest(baseUrl, ep.url, ep.method, ep.method === 'POST' ? { action: 'approve' } : null, {
+          'Authorization': `Bearer ${nonTotpAdminToken}`
+        });
+        assert.strictEqual(res.statusCode, 403, `Expected 403 on ${ep.method} ${ep.url}, got ${res.statusCode}`);
+        assert.strictEqual(res.data?.code, 'ADMIN_2FA_REQUIRED');
+      }
+    });
+
+    // 5. Authenticated admin with TOTP session is ACCEPTED
     await test('Authenticated admin session with totpVerified: true is ACCEPTED with 200', async () => {
       const adminToken = jwt.sign(
         { id: 'usr_admin_test', email: 'raoa6526@gmail.com', role: 'admin', totpVerified: true },
