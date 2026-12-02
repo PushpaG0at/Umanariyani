@@ -246,20 +246,15 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: [
         "'self'",
-        "https://challenges.cloudflare.com",
-        "https://cdnjs.cloudflare.com"
+        "https://challenges.cloudflare.com"
       ],
       scriptSrcAttr: ["'none'"], // Strict: No inline event handlers or javascript: URLs
       styleSrc: [
         "'self'",
-        "'unsafe-inline'", // Allowed for CSS styling
-        "https://fonts.googleapis.com",
-        "https://cdnjs.cloudflare.com"
+        "'unsafe-inline'" // Allowed for CSS styling
       ],
       fontSrc: [
         "'self'",
-        "https://fonts.gstatic.com",
-        "https://cdnjs.cloudflare.com",
         "data:"
       ],
       imgSrc: [
@@ -464,6 +459,8 @@ app.get(['/admin', '/admin.html'], (req, res) => {
 
 // ==================== STATIC FILE SERVING ====================
 // Properly configure static serving for storefront assets
+app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '30d', immutable: true }));
+app.use('/webfonts', express.static(path.join(__dirname, 'public', 'webfonts'), { maxAge: '30d', immutable: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/css', express.static(path.join(__dirname, 'public', 'css')));
 app.use('/js', express.static(path.join(__dirname, 'public', 'js')));
