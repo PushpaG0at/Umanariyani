@@ -670,6 +670,44 @@ const WHATSAPP_NO = "918641033514";
       if (alertBox) alertBox.style.display = 'none';
     }
 
+    function getOrCreateUpiAttemptRef(cart, totalAmount) {
+      const urlOrderId = new URLSearchParams(window.location.search).get('orderId');
+      const modalEl = document.getElementById('qrPaymentModal');
+      const explicitId = String(
+        window.UM_ACTIVE_ORDER_ID ||
+        (modalEl && modalEl.dataset && modalEl.dataset.orderId) ||
+        urlOrderId ||
+        ''
+      ).trim();
+      if (/^[A-Za-z0-9_-]{3,40}$/.test(explicitId)) {
+        return explicitId;
+      }
+
+      const cartFingerprint = `${Number(totalAmount || 0).toFixed(2)}:${JSON.stringify(
+        (cart || []).map((i) => [i.id || i.productId || '', Number(i.qty || i.quantity || 1)])
+      )}`;
+      try {
+        const storedRaw = sessionStorage.getItem('umanarayani_upi_attempt');
+        if (storedRaw) {
+          const parsed = JSON.parse(storedRaw);
+          if (parsed && parsed.ref && parsed.fingerprint === cartFingerprint) {
+            return parsed.ref;
+          }
+        }
+      } catch (_) {}
+
+      const timePart = Date.now().toString(36).toUpperCase().slice(-5);
+      const randPart = Math.random().toString(36).slice(2, 6).toUpperCase();
+      const attemptRef = `REF-${timePart}${randPart}`;
+      try {
+        sessionStorage.setItem('umanarayani_upi_attempt', JSON.stringify({
+          ref: attemptRef,
+          fingerprint: cartFingerprint
+        }));
+      } catch (_) {}
+      return attemptRef;
+    }
+
     function openQrPaymentModal() {
       const cart = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
       if (cart.length === 0) {
@@ -691,22 +729,26 @@ const WHATSAPP_NO = "918641033514";
       if (stepAmt) stepAmt.textContent = `₹${currentPayableTotal}`;
 
       // Configure optional UPI app deep link & copyable VPA when configured on the page/config
+      const modal = document.getElementById('qrPaymentModal');
       const upiBlock = document.getElementById('upiDirectActions');
       const upiLink = document.getElementById('upiIntentLink');
       const upiVpaEl = document.getElementById('upiVpaDisplay');
       const qrImgEl = document.getElementById('qrDisplayImage');
       const activeVpa = merchantUpiId || (qrImgEl && qrImgEl.getAttribute('data-upi-vpa')) || window.UMANARAYNI_UPI_ID || '';
       const activePayee = merchantUpiPayeeName || (qrImgEl && qrImgEl.getAttribute('data-upi-payee')) || 'UMANARAYNI';
+      const upiOrderRef = getOrCreateUpiAttemptRef(cart, currentPayableTotal);
+      if (modal) modal.setAttribute('data-upi-ref', upiOrderRef);
       if (upiBlock && upiLink && activeVpa) {
-        const upiUrl = `upi://pay?pa=${encodeURIComponent(activeVpa)}&pn=${encodeURIComponent(activePayee)}&am=${encodeURIComponent(String(currentPayableTotal))}&cu=INR&tn=${encodeURIComponent('UMANARAYNI Order')}`;
+        const tnNote = `UMANARAYNI Order ${upiOrderRef}`;
+        const upiUrl = `upi://pay?pa=${encodeURIComponent(activeVpa)}&pn=${encodeURIComponent(activePayee)}&am=${encodeURIComponent(String(currentPayableTotal))}&cu=INR&tn=${encodeURIComponent(tnNote)}`;
         upiLink.href = upiUrl;
+        upiLink.setAttribute('data-upi-ref', upiOrderRef);
         if (upiVpaEl) upiVpaEl.textContent = activeVpa;
         upiBlock.style.display = 'block';
       } else if (upiBlock) {
         upiBlock.style.display = 'none';
       }
 
-      const modal = document.getElementById('qrPaymentModal');
       if (modal) modal.style.display = 'flex';
       document.body.style.overflow = 'hidden';
       document.getElementById('qrUtrInput')?.focus();
@@ -812,6 +854,7 @@ const WHATSAPP_NO = "918641033514";
           isCartBotVerified = true;
           await saveAddressIfRequested(addrCheck.address);
           localStorage.removeItem('umanarayani_cart');
+          try { sessionStorage.removeItem('umanarayani_upi_attempt'); } catch (_) {}
           const confirmedId = data.orderId || cleanUtr;
           if (data.orderResultToken && confirmedId) {
             try { sessionStorage.setItem(`order_token_${confirmedId}`, data.orderResultToken); } catch (_) {}
