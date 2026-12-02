@@ -876,6 +876,35 @@ function initAdmin() {
   })();
 }
 
+function makeEl(tag, text, styleText = '', className = '') {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (styleText) el.setAttribute('style', styleText);
+  if (text !== undefined && text !== null) el.textContent = String(text);
+  return el;
+}
+
+function makeActionBtn(className, action, id, iconClass, labelText) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = className;
+  btn.setAttribute('data-action', action);
+  btn.setAttribute('data-id', String(id));
+  const icon = document.createElement('i');
+  icon.className = iconClass;
+  btn.appendChild(icon);
+  btn.appendChild(document.createTextNode(` ${labelText}`));
+  return btn;
+}
+
+function setTableMessageRow(tbody, colSpan, text, styleText) {
+  tbody.replaceChildren();
+  const tr = document.createElement('tr');
+  tr.appendChild(makeEl('td', text, styleText));
+  tr.firstChild.colSpan = colSpan;
+  tbody.appendChild(tr);
+}
+
 /**
  * 5. Review Moderation & Audit Log Controllers (Approve / Reject ONLY; no manual rating edits)
  */
@@ -904,52 +933,74 @@ async function loadReviewsModeration(statusFilter = currentReviewFilter) {
     }
 
     if (reviews.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">No ${escapeHtml(currentReviewFilter === 'all' ? '' : currentReviewFilter + ' ')}customer reviews found.</td></tr>`;
+      const label = currentReviewFilter === 'all' ? '' : `${currentReviewFilter} `;
+      setTableMessageRow(tbody, 5, `No ${label}customer reviews found.`, 'text-align:center; padding:24px; color:#6B7280;');
       return;
     }
 
-    tbody.innerHTML = reviews.map((r) => {
-      const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 1)));
-      const statusColors = {
-        pending: 'background:#FEF3C7; color:#92400E;',
-        approved: 'background:#DCFCE7; color:#15803D;',
-        rejected: 'background:#FEE2E2; color:#991B1B;'
-      };
+    const statusColors = {
+      pending: 'display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#FEF3C7; color:#92400E;',
+      approved: 'display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#DCFCE7; color:#15803D;',
+      rejected: 'display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#FEE2E2; color:#991B1B;'
+    };
+
+    const frag = document.createDocumentFragment();
+    reviews.forEach((r) => {
+      const ratingNum = Math.max(1, Math.min(5, Number(r.rating) || 1));
+      const stars = '★'.repeat(ratingNum);
       const pillStyle = statusColors[r.status] || statusColors.pending;
-      const canApprove = r.verifiedPurchase && r.orderId && r.status !== 'approved';
+      const canApprove = Boolean(r.verifiedPurchase && r.orderId && r.status !== 'approved');
       const canReject = r.status !== 'rejected';
 
-      return `
-        <tr id="review-row-${escapeHtml(r.id)}">
-          <td>
-            <div style="font-weight:700; color:#1B4332; font-size:0.88rem;">${escapeHtml(r.productName || r.productId)}</div>
-            <div style="font-size:0.75rem; color:#6B7280;"><code>${escapeHtml(r.productId)}</code></div>
-          </td>
-          <td>
-            <div style="font-weight:600; color:#111827;">${escapeHtml(r.author)}</div>
-            <div style="font-size:0.78rem; color:#4B5563;">${r.orderId ? `Order #${escapeHtml(r.orderId)}` : '<span style="color:#B91C1C;">Unlinked / Legacy Seed</span>'}</div>
-            ${r.verifiedPurchase && r.orderId ? '<span style="font-size:0.72rem; color:#15803D; font-weight:700;">✓ Verified purchase</span>' : ''}
-          </td>
-          <td>
-            <div style="color:#B45309; font-size:0.9rem; font-weight:700;">${stars} (${escapeHtml(String(r.rating))}/5)</div>
-            <div style="font-weight:600; font-size:0.85rem; margin:2px 0;">${escapeHtml(r.title)}</div>
-            <div style="font-size:0.82rem; color:#374151; line-height:1.4;">${escapeHtml(r.body)}</div>
-          </td>
-          <td>
-            <span style="display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; ${pillStyle}">${escapeHtml((r.status || 'pending').toUpperCase())}</span>
-            ${r.moderationNote ? `<div style="font-size:0.74rem; color:#6B7280; margin-top:4px;">Note: ${escapeHtml(r.moderationNote)}</div>` : ''}
-          </td>
-          <td style="text-align:right; white-space:nowrap;">
-            <div class="admin-row-actions">
-              ${canApprove ? `<button type="button" class="btn-approve-utr" data-action="review-approve" data-id="${escapeHtml(r.id)}"><i class="fa-solid fa-check"></i> Approve</button>` : ''}
-              ${canReject ? `<button type="button" class="btn-reject-utr" data-action="review-reject" data-id="${escapeHtml(r.id)}"><i class="fa-solid fa-xmark"></i> Reject</button>` : ''}
-            </div>
-          </td>
-        </tr>
-      `;
-    }).join('');
+      const tr = document.createElement('tr');
+      tr.id = `review-row-${String(r.id || '')}`;
+
+      const tdProduct = document.createElement('td');
+      tdProduct.appendChild(makeEl('div', r.productName || r.productId || '', 'font-weight:700; color:#1B4332; font-size:0.88rem;'));
+      const prodCodeWrap = document.createElement('div');
+      prodCodeWrap.setAttribute('style', 'font-size:0.75rem; color:#6B7280;');
+      prodCodeWrap.appendChild(makeEl('code', r.productId || ''));
+      tdProduct.appendChild(prodCodeWrap);
+      tr.appendChild(tdProduct);
+
+      const tdAuthor = document.createElement('td');
+      tdAuthor.appendChild(makeEl('div', r.author || '', 'font-weight:600; color:#111827;'));
+      const orderDiv = r.orderId
+        ? makeEl('div', `Order #${r.orderId}`, 'font-size:0.78rem; color:#4B5563;')
+        : makeEl('div', 'Unlinked / Legacy Seed', 'font-size:0.78rem; color:#B91C1C;');
+      tdAuthor.appendChild(orderDiv);
+      if (r.verifiedPurchase && r.orderId) {
+        tdAuthor.appendChild(makeEl('span', '✓ Verified purchase', 'font-size:0.72rem; color:#15803D; font-weight:700;'));
+      }
+      tr.appendChild(tdAuthor);
+
+      const tdBody = document.createElement('td');
+      tdBody.appendChild(makeEl('div', `${stars} (${ratingNum}/5)`, 'color:#B45309; font-size:0.9rem; font-weight:700;'));
+      tdBody.appendChild(makeEl('div', r.title || '', 'font-weight:600; font-size:0.85rem; margin:2px 0;'));
+      tdBody.appendChild(makeEl('div', r.body || '', 'font-size:0.82rem; color:#374151; line-height:1.4;'));
+      tr.appendChild(tdBody);
+
+      const tdStatus = document.createElement('td');
+      tdStatus.appendChild(makeEl('span', String(r.status || 'pending').toUpperCase(), pillStyle));
+      if (r.moderationNote) {
+        tdStatus.appendChild(makeEl('div', `Note: ${r.moderationNote}`, 'font-size:0.74rem; color:#6B7280; margin-top:4px;'));
+      }
+      tr.appendChild(tdStatus);
+
+      const tdActions = document.createElement('td');
+      tdActions.setAttribute('style', 'text-align:right; white-space:nowrap;');
+      const actionsWrap = makeEl('div', null, '', 'admin-row-actions');
+      if (canApprove) actionsWrap.appendChild(makeActionBtn('btn-approve-utr', 'review-approve', r.id, 'fa-solid fa-check', 'Approve'));
+      if (canReject) actionsWrap.appendChild(makeActionBtn('btn-reject-utr', 'review-reject', r.id, 'fa-solid fa-xmark', 'Reject'));
+      tdActions.appendChild(actionsWrap);
+      tr.appendChild(tdActions);
+
+      frag.appendChild(tr);
+    });
+
+    tbody.replaceChildren(frag);
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:24px; color:#DC2626;">Error loading customer reviews.</td></tr>`;
+    setTableMessageRow(tbody, 5, 'Error loading customer reviews.', 'text-align:center; padding:24px; color:#DC2626;');
   }
 }
 
@@ -990,10 +1041,11 @@ async function loadReviewAuditLogs() {
     const data = await res.json();
     const logs = data.logs || [];
     if (logs.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:16px; color:#6B7280;">No review moderation audit entries yet.</td></tr>`;
+      setTableMessageRow(tbody, 5, 'No review moderation audit entries yet.', 'text-align:center; padding:16px; color:#6B7280;');
       return;
     }
-    tbody.innerHTML = logs.slice(0, 25).map((log) => {
+    const frag = document.createDocumentFragment();
+    logs.slice(0, 25).forEach((log) => {
       const ts = log.created_at ? new Date(log.created_at).toLocaleString('en-IN') : '';
       const d = log.details || {};
       const summary = [
@@ -1001,18 +1053,21 @@ async function loadReviewAuditLogs() {
         d.newStatus ? `Status: ${d.newStatus}` : '',
         d.note ? `Note: ${d.note}` : ''
       ].filter(Boolean).join(' • ');
-      return `
-        <tr>
-          <td style="font-size:0.78rem; color:#4B5563;">${escapeHtml(ts)}</td>
-          <td style="font-size:0.8rem;">${escapeHtml(log.admin_email)}</td>
-          <td><code style="font-size:0.78rem;">${escapeHtml(log.action)}</code></td>
-          <td><code style="font-size:0.78rem;">${escapeHtml(log.resource_id || '')}</code></td>
-          <td style="font-size:0.78rem; color:#374151;">${escapeHtml(summary)}</td>
-        </tr>
-      `;
-    }).join('');
+      const tr = document.createElement('tr');
+      tr.appendChild(makeEl('td', ts, 'font-size:0.78rem; color:#4B5563;'));
+      tr.appendChild(makeEl('td', log.admin_email || '', 'font-size:0.8rem;'));
+      const tdAct = document.createElement('td');
+      tdAct.appendChild(makeEl('code', log.action || '', 'font-size:0.78rem;'));
+      tr.appendChild(tdAct);
+      const tdRes = document.createElement('td');
+      tdRes.appendChild(makeEl('code', log.resource_id || '', 'font-size:0.78rem;'));
+      tr.appendChild(tdRes);
+      tr.appendChild(makeEl('td', summary, 'font-size:0.78rem; color:#374151;'));
+      frag.appendChild(tr);
+    });
+    tbody.replaceChildren(frag);
   } catch (_) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:16px; color:#DC2626;">Could not load audit log.</td></tr>`;
+    setTableMessageRow(tbody, 5, 'Could not load audit log.', 'text-align:center; padding:16px; color:#DC2626;');
   }
 }
 

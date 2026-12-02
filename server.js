@@ -1624,17 +1624,30 @@ function formatHerb(h) {
   };
 }
 
+function sanitizeReviewField(raw, maxLen = 2000) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[<>]/g, '')
+    .replace(/(?:https?:\/\/|ftp:\/\/|mailto:|tel:|javascript:|vbscript:|data:)\S*/gi, '')
+    .replace(/\bwww\.[^\s]+/gi, '')
+    .replace(/\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|co\.in|co|io|ly|me|biz|info|xyz|top|site|online|shop|store|link|click|app|dev|ai)\b(?:\/\S*)?/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
 function formatReview(r) {
   if (!r) return null;
   return {
     id: r.id,
     productId: r.productId,
-    author: r.author,
-    location: r.location || 'India',
+    author: sanitizeReviewField(r.author || '', 80) || 'Verified Customer',
+    location: sanitizeReviewField(r.location || 'India', 100) || 'India',
     rating: Number(r.rating) || 0,
     date: r.date,
-    title: r.title || '',
-    body: r.body,
+    title: sanitizeReviewField(r.title || '', 150),
+    body: sanitizeReviewField(r.body || '', 2000),
     verifiedPurchase: Boolean(r.verifiedPurchase),
     helpfulCount: Number(r.helpfulCount) || 0,
     status: r.status || 'pending',
@@ -2410,17 +2423,31 @@ app.post('/api/reviews/:productId', authenticateToken(true), reviewLimiter, asyn
       });
     }
 
-    const cleanBody = String(req.body.body || '').trim();
+    const rawBody = String(req.body.body || '').trim();
+    if (rawBody.length > 2000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Review text cannot exceed 2000 characters'
+      });
+    }
+    const cleanBody = sanitizeReviewField(rawBody, 2000);
     if (cleanBody.length < 10 || cleanBody.length > 2000) {
       return res.status(400).json({
         success: false,
-        message: 'Review text must be between 10 and 2000 characters'
+        message: 'Review text must be between 10 and 2000 characters after stripping HTML tags and links'
       });
     }
 
     const [userRows] = await db.query('SELECT id, name, email FROM users WHERE id = ?', [req.user.id]);
     const effectiveUser = userRows[0] || { id: req.user.id, name: req.user.name || '', email: req.user.email || '' };
-    const cleanAuthor = String(req.body.author || effectiveUser.name || '').trim().slice(0, 80);
+    const rawAuthor = String(req.body.author || effectiveUser.name || '').trim();
+    if (rawAuthor.length > 80) {
+      return res.status(400).json({
+        success: false,
+        message: 'Reviewer display name cannot exceed 80 characters'
+      });
+    }
+    const cleanAuthor = sanitizeReviewField(rawAuthor, 80);
     if (cleanAuthor.length < 2) {
       return res.status(400).json({
         success: false,
@@ -2455,9 +2482,16 @@ app.post('/api/reviews/:productId', authenticateToken(true), reviewLimiter, asyn
       });
     }
 
-    const cleanTitle = String(req.body.title || '').trim().slice(0, 150) || 'Customer Review';
+    const rawTitle = String(req.body.title || '').trim();
+    if (rawTitle.length > 150) {
+      return res.status(400).json({
+        success: false,
+        message: 'Review headline cannot exceed 150 characters'
+      });
+    }
+    const cleanTitle = sanitizeReviewField(rawTitle, 150) || 'Customer Review';
     const orderLocation = [chosenOrder.city, chosenOrder.state].filter(Boolean).join(', ');
-    const cleanLocation = String(req.body.location || orderLocation || 'India').trim().slice(0, 100) || 'India';
+    const cleanLocation = sanitizeReviewField(String(req.body.location || orderLocation || 'India'), 100) || 'India';
 
     const newReview = {
       id: `rev_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
@@ -5190,7 +5224,7 @@ async function handleModerateReview(req, res) {
   }
 
   const newStatus = action === 'approve' ? 'approved' : 'rejected';
-  const cleanNote = note ? String(note).trim().slice(0, 500) : null;
+  const cleanNote = note ? (sanitizeReviewField(String(note), 500) || null) : null;
 
   const conn = await db.pool.getConnection();
   try {

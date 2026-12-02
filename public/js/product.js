@@ -762,6 +762,27 @@ async function loadReviewEligibility(productId) {
   }
 }
 
+function sanitizeReviewInputText(raw, maxLen = 2000) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[<>]/g, '')
+    .replace(/(?:https?:\/\/|ftp:\/\/|mailto:|tel:|javascript:|vbscript:|data:)\S*/gi, '')
+    .replace(/\bwww\.[^\s]+/gi, '')
+    .replace(/\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|co\.in|co|io|ly|me|biz|info|xyz|top|site|online|shop|store|link|click|app|dev|ai)\b(?:\/\S*)?/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function createTextEl(tag, className, text, styleText = '') {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (styleText) el.setAttribute('style', styleText);
+  if (text !== undefined && text !== null) el.textContent = String(text);
+  return el;
+}
+
 async function loadReviews(productId) {
   const container = document.getElementById('customerReviewsContainer');
   if (!container) return;
@@ -772,24 +793,42 @@ async function loadReviews(productId) {
     const reviews = (data.success && Array.isArray(data.reviews)) ? data.reviews : [];
     renderDynamicReviewBreakdown(reviews);
 
+    container.replaceChildren();
+
     if (reviews.length) {
-      container.innerHTML = reviews.map(r => `
-        <div class="customer-review-item">
-          <div class="review-author-line">
-            <div class="review-avatar-circ">${escapeHtml(r.author ? r.author.charAt(0) : 'U')}</div>
-            <span class="review-author-name">${escapeHtml(r.author)}</span>
-            ${r.verifiedPurchase ? '<span class="review-badge-verified">✓ Verified purchase</span>' : ''}
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="color:#FFA41C; font-size:0.9rem;">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 1)))}</span>
-            <span class="review-title-bold">${escapeHtml(r.title)}</span>
-          </div>
-          <div style="font-size:0.75rem; color:#565959; margin-bottom:6px;">Reviewed in ${escapeHtml(r.location || 'India')} on ${escapeHtml(r.date)}</div>
-          <p class="review-text-content">${escapeHtml(r.body)}</p>
-        </div>
-      `).join('');
+      const frag = document.createDocumentFragment();
+      reviews.forEach(r => {
+        const cleanAuthor = sanitizeReviewInputText(r.author || 'Verified Customer', 80) || 'Verified Customer';
+        const cleanLocation = sanitizeReviewInputText(r.location || 'India', 100) || 'India';
+        const cleanTitle = sanitizeReviewInputText(r.title || '', 150);
+        const cleanBody = sanitizeReviewInputText(r.body || '', 2000);
+        const cleanDate = String(r.date || '');
+
+        const item = createTextEl('div', 'customer-review-item');
+
+        const authorLine = createTextEl('div', 'review-author-line');
+        authorLine.appendChild(createTextEl('div', 'review-avatar-circ', cleanAuthor.charAt(0).toUpperCase() || 'U'));
+        authorLine.appendChild(createTextEl('span', 'review-author-name', cleanAuthor));
+        if (r.verifiedPurchase) {
+          authorLine.appendChild(createTextEl('span', 'review-badge-verified', '✓ Verified purchase'));
+        }
+        item.appendChild(authorLine);
+
+        const ratingRow = createTextEl('div', '', null, 'display:flex; align-items:center; gap:8px;');
+        const starsSpan = createTextEl('span', '', '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 1))), 'color:#FFA41C; font-size:0.9rem;');
+        ratingRow.appendChild(starsSpan);
+        ratingRow.appendChild(createTextEl('span', 'review-title-bold', cleanTitle));
+        item.appendChild(ratingRow);
+
+        const metaDiv = createTextEl('div', '', `Reviewed in ${cleanLocation} on ${cleanDate}`, 'font-size:0.75rem; color:#565959; margin-bottom:6px;');
+        item.appendChild(metaDiv);
+
+        item.appendChild(createTextEl('p', 'review-text-content', cleanBody));
+        frag.appendChild(item);
+      });
+      container.appendChild(frag);
     } else {
-      container.innerHTML = `<p style="color:#43594F; font-size:0.92rem;">No reviews yet. Be the first to review this Ayurvedic preparation!</p>`;
+      container.appendChild(createTextEl('p', '', 'No reviews yet. Be the first to review this Ayurvedic preparation!', 'color:#43594F; font-size:0.92rem;'));
     }
   } catch (err) {
     console.error("Error loading reviews:", err);
@@ -811,10 +850,10 @@ function setupReviewForm(productId) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const msgEl = document.getElementById('reviewSubmitMsg');
-    const author = document.getElementById('reviewAuthor').value.trim();
+    const rawAuthor = document.getElementById('reviewAuthor').value.trim();
     const rating = document.getElementById('reviewRating').value;
-    const title = document.getElementById('reviewTitle').value.trim();
-    const body = document.getElementById('reviewBody').value.trim();
+    const rawTitle = document.getElementById('reviewTitle').value.trim();
+    const rawBody = document.getElementById('reviewBody').value.trim();
     const orderId = document.getElementById('reviewOrderSelect')?.value || '';
 
     const showMsg = (txt, ok) => {
@@ -825,8 +864,17 @@ function setupReviewForm(productId) {
       msgEl.textContent = txt;
     };
 
-    if (!author || !rating || body.length < 10) {
-      showMsg('Please select a star rating (1–5) and write at least 10 characters.', false);
+    if (rawAuthor.length > 80 || rawTitle.length > 150 || rawBody.length > 2000) {
+      showMsg('Review text exceeds maximum allowed length (Name: 80, Headline: 150, Review: 2000 characters).', false);
+      return;
+    }
+
+    const author = sanitizeReviewInputText(rawAuthor, 80);
+    const title = sanitizeReviewInputText(rawTitle, 150);
+    const body = sanitizeReviewInputText(rawBody, 2000);
+
+    if (author.length < 2 || !rating || body.length < 10) {
+      showMsg('Please provide your name, a star rating (1–5), and at least 10 characters without HTML tags or web links.', false);
       return;
     }
 
