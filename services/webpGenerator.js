@@ -94,14 +94,18 @@ function detectEncoder() {
   if (sharp) return { type: 'sharp', sharp };
   if (hasBinary('cwebp', '-version')) return { type: 'cwebp' };
   if (hasBinary('ffmpeg', '-version')) return { type: 'ffmpeg' };
-  const chromePath = findChromeExecutable();
-  if (chromePath) return { type: 'chrome', chromePath };
+  const isProduction = String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+  if (!isProduction) {
+    const chromePath = findChromeExecutable();
+    if (chromePath) return { type: 'chrome', chromePath };
+  }
   return { type: 'none' };
 }
 
 async function encodeWithSharp(sharp, srcPath, targets) {
+  const resolvedSrc = path.resolve(srcPath);
   for (const t of targets) {
-    const buf = await sharp(srcPath)
+    const buf = await sharp(resolvedSrc)
       .rotate()
       .resize({ width: t.width, withoutEnlargement: true })
       .webp({ quality: t.quality })
@@ -111,32 +115,39 @@ async function encodeWithSharp(sharp, srcPath, targets) {
 }
 
 async function encodeWithCwebp(srcPath, targets) {
+  const resolvedSrc = path.resolve(srcPath);
   for (const t of targets) {
-    const tmpPath = `${t.outPath}.${process.pid}.tmp`;
-    await execFileAsync('cwebp', ['-q', String(t.quality), '-resize', String(t.width), '0', srcPath, '-o', tmpPath], { timeout: 15000 });
-    const buf = fs.readFileSync(tmpPath);
+    const resolvedTmp = path.resolve(`${t.outPath}.${process.pid}.tmp`);
+    await execFileAsync(
+      'cwebp',
+      ['-q', String(t.quality), '-resize', String(t.width), '0', '--', resolvedSrc, '-o', resolvedTmp],
+      { timeout: 15000 }
+    );
+    const buf = fs.readFileSync(resolvedTmp);
     if (!isWebpBuffer(buf)) {
-      try { fs.unlinkSync(tmpPath); } catch (_) {}
+      try { fs.unlinkSync(resolvedTmp); } catch (_) {}
       throw new Error('cwebp produced non-WebP output');
     }
-    fs.renameSync(tmpPath, t.outPath);
+    fs.renameSync(resolvedTmp, t.outPath);
   }
 }
 
 async function encodeWithFfmpeg(srcPath, targets) {
+  const resolvedSrc = path.resolve(srcPath);
+  const resolvedFilter = (w) => `scale='min(${Number(w)},iw)':-2`;
   for (const t of targets) {
-    const tmpPath = `${t.outPath}.${process.pid}.tmp.webp`;
+    const resolvedTmp = path.resolve(`${t.outPath}.${process.pid}.tmp.webp`);
     await execFileAsync(
       'ffmpeg',
-      ['-y', '-i', srcPath, '-vf', `scale='min(${t.width},iw)':-2`, '-q:v', String(t.quality), tmpPath],
+      ['-y', '-i', resolvedSrc, '-vf', resolvedFilter(t.width), '-q:v', String(t.quality), resolvedTmp],
       { timeout: 15000 }
     );
-    const buf = fs.readFileSync(tmpPath);
+    const buf = fs.readFileSync(resolvedTmp);
     if (!isWebpBuffer(buf)) {
-      try { fs.unlinkSync(tmpPath); } catch (_) {}
+      try { fs.unlinkSync(resolvedTmp); } catch (_) {}
       throw new Error('ffmpeg produced non-WebP output');
     }
-    fs.renameSync(tmpPath, t.outPath);
+    fs.renameSync(resolvedTmp, t.outPath);
   }
 }
 
