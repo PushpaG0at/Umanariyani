@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { exec } = require('child_process');
+const { spawn } = require('child_process');
 const cron = require('node-cron');
 const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
 const { sendBackupAlert } = require('../services/alertService');
@@ -107,9 +107,34 @@ async function uploadToS3(filepath, filename) {
 }
 
 /**
+ * Resolves MySQL credentials for backup / pre-cleanup dump operations.
+ * Uses optional BACKUP_DB_USER / BACKUP_DB_PASSWORD when configured, falling back to DB_USER / DB_PASSWORD.
+ */
+function resolveBackupDbConfig(env = process.env) {
+  const customUser = (env.BACKUP_DB_USER || '').trim();
+  const user = customUser || env.DB_USER || 'root';
+  const password = customUser
+    ? (env.BACKUP_DB_PASSWORD || '')
+    : ((env.BACKUP_DB_PASSWORD !== undefined && env.BACKUP_DB_PASSWORD !== '')
+      ? env.BACKUP_DB_PASSWORD
+      : (env.DB_PASSWORD || ''));
+
+  return {
+    host: env.DB_HOST || 'localhost',
+    port: env.DB_PORT ? Number(env.DB_PORT) : 3306,
+    user,
+    password,
+    database: env.DB_NAME || 'umanarayani'
+  };
+}
+
+/**
  * Executes mysqldump to generate a timestamped SQL backup file,
  * uploads to Amazon S3 (if configured), performs local rolling retention,
  * and sends alerts on failure.
+ *
+ * Uses --single-transaction, --quick, and --no-tablespaces (omitting --routines)
+ * so least-privilege backup accounts do not need PROCESS or SHOW_ROUTINE grants.
  *
  * @returns {Promise<Object>}
  */
@@ -118,57 +143,106 @@ function runBackup() {
     ensureBackupDir();
     const startTime = Date.now();
 
-    const dbHost = process.env.DB_HOST || 'localhost';
-    const dbUser = process.env.DB_USER || 'root';
-    const dbPass = process.env.DB_PASSWORD || '';
-    const dbName = process.env.DB_NAME || 'umanarayani';
-    const dbPort = process.env.DB_PORT || 3306;
+    const dbConfig = resolveBackupDbConfig(process.env);
+    const dbHost = dbConfig.host;
+    const dbUser = dbConfig.user;
+    const dbPass = dbConfig.password;
+    const dbName = dbConfig.database;
+    const dbPort = dbConfig.port;
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const filename = `backup_${dbName}_${timestamp}.sql`;
     const filepath = path.join(BACKUP_DIR, filename);
 
-    // Build mysqldump command
-    // Use --single-transaction for InnoDB transactional consistency without table locks
-    const passArg = dbPass ? `-p"${dbPass}"` : '';
-    const cmd = `mysqldump -h ${dbHost} -P ${dbPort} -u ${dbUser} ${passArg} --single-transaction --quick ${dbName} > "${filepath}"`;
+    // Argument array (no shell interpolation, password via MYSQL_PWD env only)
+    // --no-tablespaces avoids PROCESS privilege; --routines omitted (zero routines in schema)
+    const dumpArgs = [
+      '-h', String(dbHost),
+      '-P', String(dbPort),
+      '-u', String(dbUser),
+      '--single-transaction',
+      '--quick',
+      '--no-tablespaces',
+      String(dbName)
+    ];
+
+    const childEnv = { ...process.env };
+    if (dbPass) {
+      childEnv.MYSQL_PWD = String(dbPass);
+    } else {
+      delete childEnv.MYSQL_PWD;
+    }
 
     console.log(`[Database Backup] Starting automated backup for database '${dbName}' on ${dbHost}:${dbPort}...`);
 
-    exec(cmd, async (error, stdout, stderr) => {
-      const durationMs = Date.now() - startTime;
+    const outStream = fs.createWriteStream(filepath);
+    const child = spawn('mysqldump', dumpArgs, {
+      env: childEnv,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
 
-      if (error) {
-        console.error(`❌ [Database Backup Failed]: ${error.message}`);
-        if (fs.existsSync(filepath) && fs.statSync(filepath).size === 0) {
-          try { fs.unlinkSync(filepath); } catch {}
-        }
+    let stderrText = '';
+    child.stdout.pipe(outStream);
+    child.stderr.on('data', (chunk) => {
+      stderrText += chunk.toString();
+      if (stderrText.length > 4096) stderrText = stderrText.slice(-4096);
+    });
 
-        // Fire failure alert
-        await sendBackupAlert({
-          success: false,
-          operation: 'MySQL Dump',
-          filename,
-          error: error.message,
-          durationMs
-        });
-
-        return reject(error);
+    let settled = false;
+    const failBackup = async (errMsg) => {
+      if (settled) return;
+      settled = true;
+      try { outStream.destroy(); } catch (_) {}
+      if (fs.existsSync(filepath)) {
+        try { fs.unlinkSync(filepath); } catch (_) {}
       }
+      const durationMs = Date.now() - startTime;
+      console.error(`❌ [Database Backup Failed]: ${errMsg}`);
+      await sendBackupAlert({
+        success: false,
+        operation: 'MySQL Dump',
+        filename,
+        error: errMsg,
+        durationMs
+      });
+      reject(new Error(errMsg));
+    };
+
+    child.on('error', (spawnErr) => {
+      failBackup(spawnErr.message || 'Failed to launch mysqldump');
+    });
+
+    outStream.on('error', (ioErr) => {
+      failBackup(ioErr.message || 'Failed writing backup file');
+    });
+
+    const streamDone = new Promise((resStream) => {
+      outStream.on('finish', resStream);
+      outStream.on('close', resStream);
+    });
+
+    child.on('close', async (code) => {
+      if (settled) return;
+      if (code !== 0) {
+        const cleanErr = (stderrText || `mysqldump exited with code ${code}`).trim();
+        await failBackup(cleanErr);
+        return;
+      }
+
+      await streamDone;
+      if (settled) return;
+      settled = true;
 
       const sizeKb = (fs.statSync(filepath).size / 1024).toFixed(2);
       console.log(`✅ [Database Backup Complete] Successfully saved local copy: ${filename} (${sizeKb} KB)`);
 
-      // Run local retention cleanup immediately
       cleanupOldBackups();
 
-      // S3 Upload phase
       let s3Location = null;
       try {
         s3Location = await uploadToS3(filepath, filename);
       } catch (s3Err) {
         console.error(`❌ [S3 Upload Failed]: ${s3Err.message}`);
-        // Alert that while local backup succeeded, offsite S3 sync failed
         await sendBackupAlert({
           success: false,
           operation: 'S3 Offsite Backup Upload',
@@ -177,11 +251,9 @@ function runBackup() {
           error: s3Err.message,
           durationMs: Date.now() - startTime
         });
-        // We still resolve with local backup info so process doesn't completely crash
         return resolve({ filename, filepath, sizeKb, s3Location: null, s3Error: s3Err.message });
       }
 
-      // If user enabled success notifications
       if (process.env.NOTIFY_BACKUP_SUCCESS === 'true') {
         await sendBackupAlert({
           success: true,
@@ -189,7 +261,7 @@ function runBackup() {
           filename,
           sizeKb,
           s3Location,
-          durationMs
+          durationMs: Date.now() - startTime
         });
       }
 
@@ -233,6 +305,7 @@ if (require.main === module) {
 
 module.exports = {
   runBackup,
+  resolveBackupDbConfig,
   cleanupOldBackups,
   uploadToS3,
   startBackupSchedule

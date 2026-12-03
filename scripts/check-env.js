@@ -209,8 +209,24 @@ function runEnvCheck() {
     }
   }
 
-  // 6. Optional Direct UPI Intent Configuration
-  console.log('\n6. Direct UPI App Intent Configuration (Optional):');
+  // 6. Optional Backup DB Credentials (used by scripts/backup.js and cleanup pre-write backup guards)
+  console.log('\n6. Database Backup Credentials (Optional Override for npm run backup):');
+  const backupDbUser = (process.env.BACKUP_DB_USER || '').trim();
+  const backupDbPass = process.env.BACKUP_DB_PASSWORD;
+  if (!backupDbUser) {
+    console.log('   ℹ️  BACKUP_DB_USER: NOT SET (npm run backup and cleanup guards will fall back to DB_USER / DB_PASSWORD).');
+  } else {
+    console.log('   ✅ BACKUP_DB_USER: CONFIGURED (used by scripts/backup.js and cleanup backup guards).');
+    if (backupDbPass === undefined || backupDbPass === '') {
+      console.log('   ⚠️  BACKUP_DB_PASSWORD: EMPTY (set BACKUP_DB_PASSWORD unless backup user uses socket/empty auth).');
+      hasWarnings = true;
+    } else {
+      console.log('   ✅ BACKUP_DB_PASSWORD: CONFIGURED.');
+    }
+  }
+
+  // 7. Optional Direct UPI Intent Configuration
+  console.log('\n7. Direct UPI App Intent Configuration (Optional):');
   const upiVpa = (process.env.UPI_VPA || '').trim();
   const upiPayeeName = (process.env.UPI_PAYEE_NAME || '').trim();
   if (!upiVpa) {

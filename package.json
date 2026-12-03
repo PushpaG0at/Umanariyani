@@ -24,6 +24,7 @@
     "lint": "node scripts/audit-final-csp.js",
     "test:health": "node scripts/test-health.js",
     "test:db": "node scripts/test-db.js",
+    "test:db-privileges": "node scripts/test-db-privileges.js",
     "test:api": "node scripts/test-api.js",
     "test:kyc": "node scripts/test-kyc-protection.js",
     "test:gateway": "node scripts/test-payment-gateway-adapter.js",
