@@ -3,7 +3,7 @@
  * Full CSP-compliant external script.
  */
 
-document.addEventListener('DOMContentLoaded', () => {
+function initCartPage() {
 const WHATSAPP_NO = "918641033514";
     let currentUser = null;
     let userSavedAddresses = [];
@@ -1044,9 +1044,135 @@ const WHATSAPP_NO = "918641033514";
     }
 
     // ==================== LOW-FRICTION BOT VERIFICATION ====================
+    const CART_TURNSTILE_TIMEOUT_MS = 10000;
+    const CART_TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileApiLoad';
     let isCartBotVerified = false;
     let currentCartTurnstileToken = '';
     let cartTurnstileWidgetId = null;
+    let cartTurnstileRequested = false;
+    let cartTurnstileSiteKey = null;
+    let cartTurnstileTimer = null;
+    let cartTurnstileLoadFailed = false;
+
+    function isCartTurnstileApiReady() {
+      return Boolean(window.turnstile && typeof window.turnstile.render === 'function');
+    }
+
+    function clearCartTurnstileFallback(container) {
+      const existing = container?.querySelector('.turnstile-fallback-notice');
+      if (existing) existing.remove();
+    }
+
+    function bindCartTurnstileScriptError(scriptEl) {
+      if (!scriptEl || scriptEl.dataset.umErrorBound === '1') return;
+      scriptEl.dataset.umErrorBound = '1';
+      scriptEl.addEventListener('error', () => {
+        clearTimeout(cartTurnstileTimer);
+        cartTurnstileTimer = null;
+        if (!isCartTurnstileApiReady()) {
+          cartTurnstileLoadFailed = true;
+          if (cartTurnstileRequested) {
+            showCartTurnstileFallback('Could not load security verification. Please check your connection and retry.');
+          }
+        }
+      });
+    }
+
+    function showCartTurnstileFallback(msgText) {
+      const container = document.getElementById('cartTurnstile');
+      if (!container || cartTurnstileWidgetId !== null) return;
+      clearCartTurnstileFallback(container);
+      const notice = document.createElement('div');
+      notice.className = 'turnstile-fallback-notice';
+      notice.setAttribute('role', 'alert');
+      notice.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:8px; padding:10px 12px; border:1px solid #F59E0B; border-radius:10px; background:#FFFBEB; color:#92400E; font-size:0.84rem; text-align:center; width:100%;';
+
+      const msgEl = document.createElement('span');
+      msgEl.textContent = msgText || 'Security check is taking longer than expected. Check your connection and retry verification.';
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'turnstile-retry-btn';
+      retryBtn.textContent = 'Retry Verification';
+      retryBtn.style.cssText = 'min-height:44px; padding:8px 16px; border-radius:8px; border:1px solid #D97706; background:#FFFFFF; color:#92400E; font-weight:700; cursor:pointer;';
+      retryBtn.addEventListener('click', () => {
+        cartTurnstileLoadFailed = false;
+        clearTimeout(cartTurnstileTimer);
+        cartTurnstileTimer = null;
+        clearCartTurnstileFallback(container);
+        if (isCartTurnstileApiReady()) {
+          window.onTurnstileApiLoad();
+          return;
+        }
+        document.querySelectorAll('script[src*="challenges.cloudflare.com/turnstile"]').forEach((s) => s.remove());
+        const sc = document.createElement('script');
+        sc.src = CART_TURNSTILE_SCRIPT_URL;
+        sc.defer = true;
+        bindCartTurnstileScriptError(sc);
+        document.head.appendChild(sc);
+        ensureCartTurnstileWatchdog();
+      });
+
+      notice.appendChild(msgEl);
+      notice.appendChild(retryBtn);
+      container.appendChild(notice);
+    }
+
+    function ensureCartTurnstileWatchdog() {
+      if (isCartTurnstileApiReady()) {
+        return;
+      }
+      const existingScript = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+      if (existingScript) bindCartTurnstileScriptError(existingScript);
+      if (cartTurnstileTimer || cartTurnstileLoadFailed) return;
+      cartTurnstileTimer = setTimeout(() => {
+        cartTurnstileTimer = null;
+        if (isCartTurnstileApiReady()) {
+          window.onTurnstileApiLoad();
+          return;
+        }
+        cartTurnstileLoadFailed = true;
+        if (cartTurnstileRequested) {
+          showCartTurnstileFallback('Security check took too long to load. Please retry verification.');
+        }
+      }, CART_TURNSTILE_TIMEOUT_MS);
+    }
+
+    function renderCartTurnstile() {
+      const container = document.getElementById('cartTurnstile');
+      if (!container || !isCartTurnstileApiReady() || cartTurnstileWidgetId !== null) return;
+      clearCartTurnstileFallback(container);
+      const siteKey = cartTurnstileSiteKey || '0x4AAAAAAF5yxm-iBychLJBe';
+      try {
+        cartTurnstileWidgetId = window.turnstile.render('#cartTurnstile', {
+          sitekey: siteKey,
+          appearance: 'interaction-only',
+          size: window.innerWidth < 360 ? 'compact' : 'normal',
+          theme: 'light',
+          callback: (token) => {
+            currentCartTurnstileToken = token;
+          },
+          'expired-callback': () => {
+            currentCartTurnstileToken = '';
+            if (window.turnstile && cartTurnstileWidgetId !== null) {
+              try { window.turnstile.reset(cartTurnstileWidgetId); } catch (_) {}
+            }
+          },
+          'error-callback': () => {
+            currentCartTurnstileToken = '';
+            showCartTurnstileFallback('Security verification failed. Please retry.');
+          }
+        });
+      } catch (_) {}
+    }
+
+    window.onTurnstileApiLoad = function onTurnstileApiLoad() {
+      clearTimeout(cartTurnstileTimer);
+      cartTurnstileTimer = null;
+      cartTurnstileLoadFailed = false;
+      if (cartTurnstileRequested && !isCartBotVerified) {
+        renderCartTurnstile();
+      }
+    };
 
     async function checkBotVerificationStatus() {
       const container = document.getElementById('cartTurnstile');
@@ -1081,43 +1207,18 @@ const WHATSAPP_NO = "918641033514";
           if (cfg && cfg.turnstileSiteKey) siteKey = cfg.turnstileSiteKey;
         } catch (_) {}
       }
-      siteKey = siteKey || '0x4AAAAAAF5yxm-iBychLJBe';
+      cartTurnstileSiteKey = siteKey || '0x4AAAAAAF5yxm-iBychLJBe';
+      cartTurnstileRequested = true;
 
-      const render = () => {
-        if (window.turnstile && container && cartTurnstileWidgetId === null) {
-          try {
-            cartTurnstileWidgetId = window.turnstile.render('#cartTurnstile', {
-              sitekey: siteKey,
-              appearance: 'interaction-only',
-              size: window.innerWidth < 360 ? 'compact' : 'normal',
-              theme: 'light',
-              callback: (token) => {
-                currentCartTurnstileToken = token;
-              },
-              'expired-callback': () => {
-                currentCartTurnstileToken = '';
-                if (window.turnstile && cartTurnstileWidgetId !== null) {
-                  try { window.turnstile.reset(cartTurnstileWidgetId); } catch (_) {}
-                }
-              },
-              'error-callback': () => {
-                currentCartTurnstileToken = '';
-                if (window.turnstile && cartTurnstileWidgetId !== null) {
-                  try { window.turnstile.reset(cartTurnstileWidgetId); } catch (_) {}
-                }
-              }
-            });
-          } catch (_) {}
-        }
-      };
-
-      if (window.turnstile) {
-        try {
-          if (typeof window.turnstile.ready === 'function') window.turnstile.ready(render);
-          else render();
-        } catch (_) { render(); }
+      if (isCartTurnstileApiReady()) {
+        clearTimeout(cartTurnstileTimer);
+        cartTurnstileTimer = null;
+        cartTurnstileLoadFailed = false;
+        renderCartTurnstile();
+      } else if (cartTurnstileLoadFailed) {
+        showCartTurnstileFallback();
       } else {
-        window.addEventListener('load', () => setTimeout(render, 400));
+        ensureCartTurnstileWatchdog();
       }
     }
 
@@ -1255,4 +1356,10 @@ const WHATSAPP_NO = "918641033514";
     checkBotVerificationStatus();
     checkUserState();
     loadCart();
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initCartPage);
+} else {
+  initCartPage();
+}

@@ -612,8 +612,9 @@
       .qr-image { max-width: 200px; }
     }
   </style>
-  <!-- Cloudflare Turnstile Bot Defense -->
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <!-- Checkout Logic & Explicit Cloudflare Turnstile Loader -->
+  <script src="/js/cart.js?v=3.5" defer></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileApiLoad" defer></script>
 </head>
 <body style="background: var(--bg-primary);" data-sitekey="0x4AAAAAAF5yxm-iBychLJBe">
 
@@ -1119,8 +1120,6 @@
     </div>
   </footer>
 
-  <!-- Scripts -->
-  <script src="/js/cart.js?v=3.4" defer></script>
-
+  <!-- Cart script loaded in <head> with defer before explicit Turnstile API -->
 </body>
 </html>

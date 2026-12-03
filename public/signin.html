@@ -14,8 +14,9 @@
   <link rel="stylesheet" href="/css/style.css?v=3.3">
   <link rel="stylesheet" href="/css/signin.css?v=3.1">
   <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
-  <!-- Cloudflare Turnstile Bot Defense (Site key fetched securely via /api/config or data-sitekey fallback) -->
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <!-- External Auth Logic & Explicit Cloudflare Turnstile Loader -->
+  <script src="/js/auth.js?v=3.3" defer></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileApiLoad" defer></script>
 </head>
 <body class="signin-page-body" data-sitekey="0x4AAAAAAF5yxm-iBychLJBe">
 
@@ -419,7 +420,6 @@
     </div>
   </footer>
 
-  <!-- Scripts -->
-  <script src="/js/auth.js?v=3.2" defer></script>
+  <!-- Auth script loaded in <head> with defer before explicit Turnstile API -->
 </body>
 </html>

@@ -392,7 +392,13 @@ async function runBrowserTest() {
   });
 
   const referenceErrors = errors.filter(e => typeof e === 'string' && e.includes('ReferenceError'));
+  const turnstileReadyWarnings = consoleLogs.filter(c => /turnstile\.ready|before script loaded/i.test(c.text || ''));
   console.log(`   Total ReferenceErrors captured: ${referenceErrors.length}`);
+  console.log(`   Turnstile ready() warnings captured: ${turnstileReadyWarnings.length}`);
+  if (turnstileReadyWarnings.length > 0) {
+    console.error('   Turnstile ready() Warnings:', turnstileReadyWarnings);
+    throw new Error('Encountered deprecated Turnstile ready() warning before script loaded!');
+  }
   if (referenceErrors.length > 0) {
     console.error('   ReferenceErrors:', referenceErrors);
     throw new Error('Encountered ReferenceError in browser console!');
