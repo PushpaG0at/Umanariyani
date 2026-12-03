@@ -671,12 +671,31 @@ async function run() {
     const screenshotPages = new Set(['home', 'product', 'cart', 'signin', 'contact', 'admin']);
     const screenshotWidths = new Set([360, 390, 768, 1280, 1440]);
 
-    async function waitForPageReady(cdp, timeoutMs = 35000) {
+    async function waitForPageReady(cdp, timeoutMs = 35000, slug = '') {
       const started = Date.now();
       while (Date.now() - started < timeoutMs) {
         try {
-          const state = await cdp.eval(`document.readyState`);
-          if (state === 'complete') {
+          const readyCheck = await cdp.eval(`(() => {
+            if (document.readyState !== 'complete') return false;
+            const slug = ${JSON.stringify(slug)};
+            if (slug === 'home') {
+              const cards = document.querySelectorAll('#productsGrid .product-card');
+              if (cards.length === 0) return false;
+              const eagerImgs = Array.from(document.querySelectorAll('#productsGrid img')).filter((im) => im.getAttribute('loading') !== 'lazy');
+              return eagerImgs.every((im) => im.complete);
+            }
+            if (slug === 'product') {
+              const title = document.getElementById('productTitle')?.textContent || '';
+              if (!title || /Loading Product/i.test(title)) return false;
+              const activeImgs = Array.from(document.querySelectorAll('#mainImageStage img')).filter((im) => {
+                const st = getComputedStyle(im);
+                return st.display !== 'none' && im.offsetParent !== null && !im.hasAttribute('loading');
+              });
+              return activeImgs.every((im) => im.complete && im.naturalWidth > 0);
+            }
+            return true;
+          })()`);
+          if (readyCheck) {
             await cdp.eval(`Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, 4000))])`).catch(() => {});
             await new Promise((r) => setTimeout(r, args.throttle ? 450 : 250));
             return;
@@ -712,13 +731,13 @@ async function run() {
             await cdp.send('Page.navigate', { url: 'about:blank' }, 5000).catch(() => {});
             await cdp.send('Page.navigate', { url: targetUrl }, 45000);
           }
-          await waitForPageReady(cdp, args.throttle ? 40000 : 15000);
+          await waitForPageReady(cdp, args.throttle ? 45000 : 15000, p.slug);
 
           if (p.slug === 'cart') {
             await seedTestCartBeforeNav(cdp, firstProduct);
             tracker.resetPageRequests();
             await cdp.send('Page.reload', { ignoreCache: Boolean(args.cold) });
-            await waitForPageReady(cdp, args.throttle ? 40000 : 15000);
+            await waitForPageReady(cdp, args.throttle ? 45000 : 15000, p.slug);
           }
 
           const metrics = await collectPageMetrics(cdp, p.slug, width);
