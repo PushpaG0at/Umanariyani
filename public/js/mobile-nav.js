@@ -29,9 +29,26 @@
    * when one of our pre-generated static assets is used (skipping QR & uploads).
    */
   window.UM_IMG = {
-    pictureHtml(src, alt, attrs = {}) {
+    webpInfo(src) {
       const raw = String(src || '/images/hair-oil.jpg');
       const normalized = raw.startsWith('/') || raw.startsWith('http') ? raw : `/${raw}`;
+      const cleanUrl = normalized.split('?')[0].split('#')[0];
+      const m = cleanUrl.match(/^(\/(?:images|uploads)\/.+?)\.(jpe?g|png)$/i);
+      const base = m ? m[1] : '';
+      const isQr = Boolean(m && (/qr/i.test(base) || /-(400w|800w)$/i.test(base)));
+      if (m && !isQr) {
+        return {
+          normalized,
+          base,
+          srcset: `${base}-400w.webp 400w, ${base}-800w.webp 800w`
+        };
+      }
+      return { normalized, base: '', srcset: '' };
+    },
+
+    pictureHtml(src, alt, attrs = {}) {
+      const info = this.webpInfo(src);
+      const normalized = info.normalized;
       const cls = attrs.className ? ` class="${escapeAttr(attrs.className)}"` : '';
       const loading = attrs.loading ? ` loading="${escapeAttr(attrs.loading)}"` : '';
       const fetchPrio = attrs.fetchpriority ? ` fetchpriority="${escapeAttr(attrs.fetchpriority)}"` : '';
@@ -41,13 +58,8 @@
       const sizes = attrs.sizes || '(max-width: 480px) 46vw, (max-width: 960px) 32vw, 320px';
       const idAttr = attrs.id ? ` id="${escapeAttr(attrs.id)}"` : '';
 
-      const cleanUrl = normalized.split('?')[0].split('#')[0];
-      const m = cleanUrl.match(/^(\/(?:images|uploads)\/.+?)\.(jpe?g|png)$/i);
-      const base = m ? m[1] : '';
-      const isQr = Boolean(m && (/qr/i.test(base) || /-(400w|800w)$/i.test(base)));
-      if (m && !isQr) {
-        const srcset = `${base}-400w.webp 400w, ${base}-800w.webp 800w`;
-        return `<picture data-webp-fallback="1"><source type="image/webp" srcset="${escapeAttr(srcset)}" sizes="${escapeAttr(sizes)}"><img${idAttr} src="${escapeAttr(normalized)}" alt="${escapeAttr(alt)}"${cls}${width}${height}${loading}${fetchPrio}${decoding}></picture>`;
+      if (info.srcset) {
+        return `<picture data-webp-fallback="1"><source type="image/webp" srcset="${escapeAttr(info.srcset)}" sizes="${escapeAttr(sizes)}"><img${idAttr} src="${escapeAttr(normalized)}" alt="${escapeAttr(alt)}"${cls}${width}${height}${loading}${fetchPrio}${decoding}></picture>`;
       }
       return `<img${idAttr} src="${escapeAttr(normalized)}" alt="${escapeAttr(alt)}"${cls}${width}${height}${loading}${fetchPrio}${decoding}>`;
     }

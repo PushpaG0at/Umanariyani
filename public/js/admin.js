@@ -163,7 +163,7 @@ function renderCurrentEditingGallery() {
     item.innerHTML = `
       <button type="button" class="btn-remove-media" title="Delete this asset from product" data-action="remove-media" data-index="${index}">&times;</button>
       ${isVid 
-        ? `<video src="${escapeHtml(mUrl)}" muted autoplay loop playsinline></video><span class="badge-type"><i class="fa-solid fa-video"></i> Video</span>`
+        ? `<video src="${escapeHtml(mUrl)}" preload="none" muted playsinline></video><span class="badge-type"><i class="fa-solid fa-video"></i> Video</span>`
         : `<img src="${escapeHtml(mUrl)}" alt="Product media ${index + 1}"><span class="badge-type"><i class="fa-solid fa-image"></i> Image</span>`
       }
     `;

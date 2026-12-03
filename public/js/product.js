@@ -102,6 +102,7 @@ async function loadProductDetails(productId) {
     }
 
     currentProduct = data.product;
+    injectLcpPreload(currentProduct.image);
     renderProductPage(currentProduct);
     loadReviews(productId);
     loadReviewEligibility(productId);
@@ -257,29 +258,67 @@ function renderProductPage(p) {
 
   // Gallery (Desktop Zoom Stage + Mobile Scroll-Snap Slides & Dots + Video Poster Support)
   const mainImg = document.getElementById('mainStageImg');
-  mainImg.src = p.image;
-  mainImg.alt = p.name;
-
   const thumbsCol = document.getElementById('galleryThumbsCol');
   const galleryImgs = p.gallery && p.gallery.length ? p.gallery : [p.image];
-  thumbsCol.innerHTML = galleryImgs.map((img, idx) => {
-    const thumbPic = window.UM_IMG
-      ? window.UM_IMG.pictureHtml(img, `${p.name} view ${idx + 1}`, { width: 58, height: 58, sizes: '58px', loading: 'lazy' })
-      : `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)} view ${idx + 1}" width="58" height="58" loading="lazy">`;
-    return `<button type="button" class="thumb-item ${idx === 0 ? 'active' : ''}" data-img="${escapeHtml(img)}" data-idx="${idx}" aria-label="View image ${idx + 1} of ${galleryImgs.length}">${thumbPic}</button>`;
-  }).join('');
+  let activeStageMedia = p.image;
+  const isMobileViewport = () => window.innerWidth <= 767;
+
+  const ensureDesktopMedia = (mediaUrl) => {
+    if (!isMobileViewport() && mediaUrl) {
+      setDesktopStageMedia(mediaUrl, p.name);
+    } else if (mainImg) {
+      mainImg.alt = p.name;
+    }
+  };
+
+  ensureDesktopMedia(p.image);
+
+  const renderThumbs = () => {
+    if (!thumbsCol || thumbsCol.dataset.renderedProductId === String(p.id)) return;
+    if (isMobileViewport()) {
+      thumbsCol.innerHTML = '';
+      return;
+    }
+    thumbsCol.dataset.renderedProductId = String(p.id);
+    thumbsCol.innerHTML = galleryImgs.map((img, idx) => {
+      const thumbPic = window.UM_IMG
+        ? window.UM_IMG.pictureHtml(img, `${p.name} view ${idx + 1}`, { width: 58, height: 58, sizes: '58px', loading: 'lazy' })
+        : `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)} view ${idx + 1}" width="58" height="58" loading="lazy">`;
+      return `<button type="button" class="thumb-item ${idx === 0 ? 'active' : ''}" data-img="${escapeHtml(img)}" data-idx="${idx}" aria-label="View image ${idx + 1} of ${galleryImgs.length}">${thumbPic}</button>`;
+    }).join('');
+  };
+  thumbsCol.dataset.renderedProductId = '';
+  renderThumbs();
 
   const swipeSlides = document.getElementById('gallerySwipeSlides');
   const dotsWrap = document.getElementById('galleryDots');
 
-  if (swipeSlides && dotsWrap) {
+  const renderMobileSwipeSlides = () => {
+    if (!swipeSlides || !dotsWrap) return;
+    if (!isMobileViewport()) {
+      swipeSlides.innerHTML = '';
+      dotsWrap.innerHTML = '';
+      swipeSlides.dataset.renderedProductId = '';
+      return;
+    }
+    if (swipeSlides.dataset.renderedProductId === String(p.id)) return;
+    swipeSlides.dataset.renderedProductId = String(p.id);
     swipeSlides.innerHTML = galleryImgs.map((mediaUrl, idx) => {
       const isVideo = /\.(mp4|webm|ogg)$/i.test(mediaUrl);
       if (isVideo) {
+        const posterPic = window.UM_IMG
+          ? window.UM_IMG.pictureHtml(p.image, `${p.name} video preview`, {
+              width: 400,
+              height: 400,
+              sizes: '(max-width: 767px) 92vw, 460px',
+              fetchpriority: idx === 0 ? 'high' : undefined,
+              loading: idx === 0 ? 'eager' : 'lazy'
+            })
+          : `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)} video preview" width="400" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}">`;
         return `
           <div class="gallery-swipe-slide" data-idx="${idx}">
             <div class="gallery-video-poster-card">
-              <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)} video preview" width="400" height="400">
+              ${posterPic}
               <button type="button" class="gallery-video-play-btn" data-video-src="${escapeHtml(mediaUrl)}" aria-label="Play product video">
                 <i class="fa-solid fa-play"></i> Play Video
               </button>
@@ -293,9 +332,9 @@ function renderProductPage(p) {
             height: 400,
             sizes: '(max-width: 767px) 92vw, 460px',
             fetchpriority: idx === 0 ? 'high' : undefined,
-            loading: idx > 0 ? 'lazy' : undefined
+            loading: idx === 0 ? 'eager' : 'lazy'
           })
-        : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(p.name)} view ${idx + 1}" width="400" height="400"${idx > 0 ? ' loading="lazy"' : ''}>`;
+        : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(p.name)} view ${idx + 1}" width="400" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}">`;
       return `<div class="gallery-swipe-slide" data-idx="${idx}">${slidePic}</div>`;
     }).join('');
 
@@ -306,42 +345,63 @@ function renderProductPage(p) {
     } else {
       dotsWrap.innerHTML = '';
     }
+  };
+
+  if (swipeSlides && dotsWrap) {
+    swipeSlides.dataset.renderedProductId = '';
+    renderMobileSwipeSlides();
+
+    if (!window._umGalleryMqBound && window.matchMedia) {
+      window._umGalleryMqBound = true;
+      const mq = window.matchMedia('(max-width: 767px)');
+      const onMqChange = () => {
+        renderThumbs();
+        renderMobileSwipeSlides();
+        ensureDesktopMedia(activeStageMedia);
+      };
+      if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onMqChange);
+      else if (typeof mq.addListener === 'function') mq.addListener(onMqChange);
+    }
 
     const syncActiveSlide = (idx) => {
       dotsWrap.querySelectorAll('.gallery-dot-btn').forEach((d, i) => d.classList.toggle('active', i === idx));
       thumbsCol.querySelectorAll('.thumb-item').forEach((t, i) => t.classList.toggle('active', i === idx));
       if (galleryImgs[idx] && !/\.(mp4|webm|ogg)$/i.test(galleryImgs[idx])) {
-        mainImg.src = galleryImgs[idx];
+        activeStageMedia = galleryImgs[idx];
+        ensureDesktopMedia(activeStageMedia);
       }
     };
 
-    let scrollTimer;
-    swipeSlides.addEventListener('scroll', () => {
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => {
-        const w = swipeSlides.clientWidth || 1;
-        const idx = Math.max(0, Math.min(galleryImgs.length - 1, Math.round(swipeSlides.scrollLeft / w)));
+    if (!swipeSlides.dataset.eventsBound) {
+      swipeSlides.dataset.eventsBound = 'true';
+      let scrollTimer;
+      swipeSlides.addEventListener('scroll', () => {
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          const w = swipeSlides.clientWidth || 1;
+          const idx = Math.max(0, Math.min(galleryImgs.length - 1, Math.round(swipeSlides.scrollLeft / w)));
+          syncActiveSlide(idx);
+        }, 60);
+      }, { passive: true });
+
+      dotsWrap.addEventListener('click', (e) => {
+        const dot = e.target.closest('.gallery-dot-btn');
+        if (!dot) return;
+        const idx = Number(dot.getAttribute('data-idx')) || 0;
+        swipeSlides.scrollTo({ left: idx * swipeSlides.clientWidth, behavior: 'smooth' });
         syncActiveSlide(idx);
-      }, 60);
-    }, { passive: true });
+      });
 
-    dotsWrap.addEventListener('click', (e) => {
-      const dot = e.target.closest('.gallery-dot-btn');
-      if (!dot) return;
-      const idx = Number(dot.getAttribute('data-idx')) || 0;
-      swipeSlides.scrollTo({ left: idx * swipeSlides.clientWidth, behavior: 'smooth' });
-      syncActiveSlide(idx);
-    });
-
-    swipeSlides.addEventListener('click', (e) => {
-      const playBtn = e.target.closest('.gallery-video-play-btn');
-      if (!playBtn) return;
-      const vSrc = playBtn.getAttribute('data-video-src');
-      const card = playBtn.closest('.gallery-video-poster-card');
-      if (vSrc && card) {
-        card.innerHTML = `<video src="${escapeHtml(vSrc)}" controls autoplay playsinline style="width:100%; height:100%; max-height:100%; border-radius:10px;"></video>`;
-      }
-    });
+      swipeSlides.addEventListener('click', (e) => {
+        const playBtn = e.target.closest('.gallery-video-play-btn');
+        if (!playBtn) return;
+        const vSrc = playBtn.getAttribute('data-video-src');
+        const card = playBtn.closest('.gallery-video-poster-card');
+        if (vSrc && card) {
+          card.innerHTML = `<video src="${escapeHtml(vSrc)}" controls autoplay playsinline preload="none" style="width:100%; height:100%; max-height:100%; border-radius:10px;"></video>`;
+        }
+      });
+    }
   }
 
   if (!thumbsCol.dataset.eventsBound) {
@@ -464,12 +524,54 @@ function renderProductPage(p) {
 /* ==========================================================================
    IMAGE GALLERY & INTERACTIVE MAGNIFIER ZOOM LENS (AMAZON LOUPE)
    ========================================================================== */
+function injectLcpPreload(imgUrl) {
+  if (!imgUrl || document.getElementById('dynamicProductLcpPreload')) return;
+  const info = window.UM_IMG ? window.UM_IMG.webpInfo(imgUrl) : { normalized: imgUrl, srcset: '' };
+  const link = document.createElement('link');
+  link.id = 'dynamicProductLcpPreload';
+  link.rel = 'preload';
+  link.as = 'image';
+  link.setAttribute('fetchpriority', 'high');
+  if (info.srcset) {
+    link.type = 'image/webp';
+    link.imageSrcset = info.srcset;
+    link.imageSizes = '(max-width: 767px) 92vw, 460px';
+  } else {
+    link.href = info.normalized;
+  }
+  document.head.appendChild(link);
+}
+
+function setDesktopStageMedia(imgSrc, altText) {
+  const mainImg = document.getElementById('mainStageImg');
+  if (!mainImg) return;
+  const info = window.UM_IMG ? window.UM_IMG.webpInfo(imgSrc) : { normalized: imgSrc, srcset: '' };
+  let mainWebpSource = document.getElementById('mainStageWebpSource');
+  mainImg.dataset.webpFallbackApplied = '';
+
+  if (info.srcset) {
+    if (!mainWebpSource) {
+      mainWebpSource = document.createElement('source');
+      mainWebpSource.id = 'mainStageWebpSource';
+      mainWebpSource.type = 'image/webp';
+      mainImg.parentNode?.insertBefore(mainWebpSource, mainImg);
+    }
+    mainWebpSource.srcset = info.srcset;
+    mainWebpSource.sizes = '460px';
+  } else if (mainWebpSource) {
+    mainWebpSource.removeAttribute('srcset');
+    mainWebpSource.removeAttribute('sizes');
+  }
+
+  mainImg.src = info.normalized;
+  if (altText) mainImg.alt = altText;
+}
+
 function switchGalleryImage(imgSrc, thumbEl) {
   document.querySelectorAll('.thumb-item').forEach(t => t.classList.remove('active'));
-  thumbEl.classList.add('active');
+  if (thumbEl) thumbEl.classList.add('active');
 
-  const mainImg = document.getElementById('mainStageImg');
-  mainImg.src = imgSrc;
+  setDesktopStageMedia(imgSrc, currentProduct?.name || 'Product Photo');
   setupImageZoom(imgSrc);
 }
 
@@ -481,13 +583,37 @@ function setupImageZoom(imgSrc) {
 
   if (!stage || !img || !lens || !result) return;
 
-  // Set background of zoom window to image
-  result.style.backgroundImage = `url('${imgSrc}')`;
+  // Defer high-res zoom image fetch strictly until hover/click/tap on desktop
+  result.style.backgroundImage = '';
+  let zoomLoaded = false;
+  const safeUrl = String(imgSrc || '').replace(/['"\\]/g, '\\$&');
+  const ensureZoomLoaded = () => {
+    if (!zoomLoaded && safeUrl) {
+      result.style.backgroundImage = `url('${safeUrl}')`;
+      zoomLoaded = true;
+    }
+  };
 
   stage.onmouseenter = () => {
     if (window.innerWidth > 1080) {
+      ensureZoomLoaded();
       lens.style.display = 'block';
       result.style.display = 'block';
+    }
+  };
+
+  stage.onclick = () => {
+    if (window.innerWidth > 1080) {
+      ensureZoomLoaded();
+      const open = result.style.display === 'block';
+      lens.style.display = open ? 'none' : 'block';
+      result.style.display = open ? 'none' : 'block';
+    }
+  };
+
+  stage.ontouchstart = () => {
+    if (window.innerWidth > 1080) {
+      ensureZoomLoaded();
     }
   };
 
@@ -498,6 +624,7 @@ function setupImageZoom(imgSrc) {
 
   stage.onmousemove = (e) => {
     if (window.innerWidth <= 1080) return;
+    ensureZoomLoaded();
 
     const rect = stage.getBoundingClientRect();
     const x = e.clientX - rect.left - (lens.offsetWidth / 2);
@@ -617,7 +744,7 @@ async function loadRelatedProducts(current) {
 
     grid.innerHTML = list.map(p => {
       const pic = window.UM_IMG
-        ? window.UM_IMG.pictureHtml(p.image, p.name, { width: 240, height: 240, sizes: '46vw', loading: 'lazy' })
+        ? window.UM_IMG.pictureHtml(p.image, p.name, { width: 240, height: 240, sizes: '(max-width: 767px) 46vw, 240px', loading: 'lazy' })
         : `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" width="240" height="240" loading="lazy">`;
       return `
         <a href="product.html?id=${encodeURIComponent(p.id)}" class="related-card">

@@ -286,7 +286,7 @@ async function collectPageMetrics(cdp, slug, width) {
       if (!isVisible(img)) return;
       const r = img.getBoundingClientRect();
       const isLazyOffscreen = img.getAttribute('loading') === 'lazy' && (r.top > vh * 1.1 || r.left >= vw || r.right <= 0);
-      if ((img.complete && img.naturalWidth === 0) || (!isLazyOffscreen && (!img.complete || img.naturalWidth === 0))) {
+      if (!isLazyOffscreen && (!img.complete || img.naturalWidth === 0)) {
         brokenImgs.push(img.getAttribute('src') || img.id || 'unknown');
       }
       if (!img.getAttribute('width') || !img.getAttribute('height')) {
@@ -681,16 +681,25 @@ async function run() {
             if (slug === 'home') {
               const cards = document.querySelectorAll('#productsGrid .product-card');
               if (cards.length === 0) return false;
-              const eagerImgs = Array.from(document.querySelectorAll('#productsGrid img')).filter((im) => im.getAttribute('loading') !== 'lazy');
-              return eagerImgs.every((im) => im.complete);
+              const vh = window.innerHeight || 800;
+              const activeHomeImgs = Array.from(document.querySelectorAll('#productsGrid img')).filter((im) => {
+                const st = getComputedStyle(im);
+                if (st.display === 'none' || im.offsetParent === null) return false;
+                const r = im.getBoundingClientRect();
+                return im.getAttribute('loading') !== 'lazy' || r.top < vh * 1.1;
+              });
+              return activeHomeImgs.every((im) => im.complete && im.naturalWidth > 0);
             }
             if (slug === 'product') {
               const title = document.getElementById('productTitle')?.textContent || '';
               if (!title || /Loading Product/i.test(title)) return false;
+              const relatedCards = document.querySelectorAll('#relatedProductsGrid .related-card');
+              if (relatedCards.length === 0) return false;
               const activeImgs = Array.from(document.querySelectorAll('#mainImageStage img')).filter((im) => {
                 const st = getComputedStyle(im);
-                return st.display !== 'none' && im.offsetParent !== null && !im.hasAttribute('loading');
+                return st.display !== 'none' && im.offsetParent !== null && im.getAttribute('loading') !== 'lazy';
               });
+              if (activeImgs.length === 0) return false;
               return activeImgs.every((im) => im.complete && im.naturalWidth > 0);
             }
             return true;

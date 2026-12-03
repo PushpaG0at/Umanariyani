@@ -6,11 +6,10 @@
   <title>Product Details — Umanarayni Ayurveda</title>
   <link rel="icon" type="image/png" href="/images/logo-center.png">
 
-  <!-- Preload Above-the-Fold Fonts -->
+  <!-- Preload Above-the-Fold Fonts (Product LCP image preloaded dynamically by product.js) -->
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-600-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
-  <link rel="preload" as="image" href="/images/logo-center-400w.webp">
 
   <!-- Self-Hosted Typography & Font Awesome Icons -->
   <link rel="stylesheet" href="/css/fonts.css?v=1.1">
@@ -18,10 +17,10 @@
 
   <!-- Core & Product Stylesheets -->
   <link rel="stylesheet" href="/css/style.css?v=3.3">
-  <link rel="stylesheet" href="/css/product.css?v=3.7">
+  <link rel="stylesheet" href="/css/product.css?v=3.9">
   <link rel="stylesheet" href="/css/ai-consultant.css?v=3.1">
   <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
-  <script src="/js/mobile-nav.js?v=3.7" defer></script>
+  <script src="/js/mobile-nav.js?v=3.8" defer></script>
 </head>
 <body class="product-page-body">
 
@@ -135,7 +134,10 @@
         <!-- Main Magnifying Stage (Desktop loupe + Mobile scroll-snap gallery) -->
         <div style="flex-grow:1; min-width:0; position:relative;">
           <div class="main-image-stage" id="mainImageStage">
-            <img src="" alt="Product Photo" class="main-stage-img" id="mainStageImg" width="460" height="460" fetchpriority="high" decoding="async">
+            <picture id="mainStagePicture" class="main-stage-picture" data-webp-fallback="1">
+              <source id="mainStageWebpSource" type="image/webp">
+              <img alt="Product Photo" class="main-stage-img" id="mainStageImg" width="460" height="460" fetchpriority="high" loading="eager" decoding="async">
+            </picture>
             <div class="gallery-swipe-slides" id="gallerySwipeSlides" aria-label="Product gallery images"></div>
             <div class="zoom-lens" id="zoomLens"></div>
             <!-- High-Res Zoom Loupe Result -->
@@ -609,7 +611,7 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="/js/product.js?v=3.11" defer></script>
+  <script src="/js/product.js?v=3.12" defer></script>
   <script src="/js/ai-consultant.js?v=3.0" defer></script>
 
 </body>
