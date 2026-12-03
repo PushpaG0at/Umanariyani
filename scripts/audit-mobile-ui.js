@@ -338,12 +338,21 @@ async function collectPageMetrics(cdp, slug, width) {
       fontsLoadedCount,
       bodyFontSize,
       cls: window.__auditCLS ?? null,
+      clsSources: (window.__auditCLSSources || []).slice(0, 8),
       fcpMs,
       lcpMs: window.__auditLCP ?? null,
+      lcpElement: window.__auditLCPElement || null,
       dclMs: navTiming ? Math.round(navTiming.domContentLoadedEventEnd) : null,
       loadMs: navTiming ? Math.round(navTiming.loadEventEnd) : null,
       totalTransferKB: Math.round(totalTransferBytes / 1024),
-      imageTransferKB: Math.round(imageBytes / 1024)
+      imageTransferKB: Math.round(imageBytes / 1024),
+      perfResources: resources.map(r => ({
+        url: r.name,
+        initiator: r.initiatorType,
+        transferSize: r.transferSize || 0,
+        encodedBodySize: r.encodedBodySize || 0,
+        durationMs: Math.round(r.duration || 0)
+      }))
     };
   })()`);
 }
@@ -515,25 +524,51 @@ async function run() {
       await cdp.send('Performance.enable');
       const httpErrors = [];
       const failedRequests = [];
+      const requestMap = new Map();
+      let pageRequests = [];
       let currentAuditPage = 'init';
-      if (args.cold || args.throttle) {
-        await cdp.send('Network.enable');
-        if (args.cold) {
-          await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-        }
-        cdp.on('Network.responseReceived', (params) => {
-          const st = params.response?.status;
-          const u = params.response?.url || '';
-          if (st >= 400) {
-            httpErrors.push({ page: currentAuditPage, status: st, url: u });
-          }
-        });
-        cdp.on('Network.loadingFailed', (params) => {
-          if (!params.canceled) {
-            failedRequests.push({ page: currentAuditPage, error: params.errorText || 'failed', type: params.type || '' });
-          }
-        });
+      await cdp.send('Network.enable');
+      if (args.cold) {
+        await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
       }
+      cdp.on('Network.requestWillBeSent', (params) => {
+        requestMap.set(params.requestId, {
+          url: params.request?.url || '',
+          type: params.type || '',
+          encodedDataLength: 0,
+          status: null,
+          mimeType: ''
+        });
+      });
+      cdp.on('Network.responseReceived', (params) => {
+        const st = params.response?.status;
+        const u = params.response?.url || '';
+        const rec = requestMap.get(params.requestId) || { url: u, type: params.type || '', encodedDataLength: 0 };
+        rec.status = st;
+        rec.mimeType = params.response?.mimeType || '';
+        rec.type = params.type || rec.type || '';
+        rec.encodedDataLength = params.response?.encodedDataLength || rec.encodedDataLength || 0;
+        requestMap.set(params.requestId, rec);
+        if (st >= 400) {
+          httpErrors.push({ page: currentAuditPage, status: st, url: u });
+        }
+      });
+      cdp.on('Network.loadingFinished', (params) => {
+        const rec = requestMap.get(params.requestId);
+        if (rec) {
+          if (typeof params.encodedDataLength === 'number' && params.encodedDataLength > 0) {
+            rec.encodedDataLength = params.encodedDataLength;
+          }
+          pageRequests.push(rec);
+          requestMap.delete(params.requestId);
+        }
+      });
+      cdp.on('Network.loadingFailed', (params) => {
+        requestMap.delete(params.requestId);
+        if (!params.canceled) {
+          failedRequests.push({ page: currentAuditPage, error: params.errorText || 'failed', type: params.type || '' });
+        }
+      });
       if (args.throttle) {
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
         await cdp.send('Network.emulateNetworkConditions', {
@@ -556,11 +591,32 @@ async function run() {
       await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
         source: `(() => {
           window.__auditCLS = 0;
+          window.__auditCLSSources = [];
           window.__auditLCP = null;
+          window.__auditLCPElement = null;
+          const describeNode = (n) => {
+            if (!n || !n.tagName) return 'unknown';
+            const tag = n.tagName.toLowerCase();
+            const id = n.id ? '#' + n.id : '';
+            const cls = (typeof n.className === 'string' && n.className.trim()) ? '.' + n.className.trim().split(/\\s+/).slice(0, 2).join('.') : '';
+            return tag + id + cls;
+          };
           try {
             new PerformanceObserver((list) => {
               for (const entry of list.getEntries()) {
-                if (!entry.hadRecentInput) window.__auditCLS += entry.value;
+                if (!entry.hadRecentInput) {
+                  window.__auditCLS += entry.value;
+                  if (entry.value >= 0.001) {
+                    const srcs = (entry.sources || []).map(s => ({
+                      node: describeNode(s.node),
+                      prevY: s.previousRect ? Math.round(s.previousRect.y) : null,
+                      currY: s.currentRect ? Math.round(s.currentRect.y) : null,
+                      prevH: s.previousRect ? Math.round(s.previousRect.height) : null,
+                      currH: s.currentRect ? Math.round(s.currentRect.height) : null
+                    }));
+                    window.__auditCLSSources.push({ value: Number(entry.value.toFixed(4)), t: Math.round(entry.startTime), sources: srcs });
+                  }
+                }
               }
             }).observe({ type: 'layout-shift', buffered: true });
           } catch (_) {}
@@ -568,7 +624,14 @@ async function run() {
             new PerformanceObserver((list) => {
               const entries = list.getEntries();
               const last = entries[entries.length - 1];
-              if (last) window.__auditLCP = Math.round(last.startTime);
+              if (last) {
+                window.__auditLCP = Math.round(last.startTime);
+                window.__auditLCPElement = {
+                  node: describeNode(last.element),
+                  url: last.url || '',
+                  size: last.size || 0
+                };
+              }
             }).observe({ type: 'largest-contentful-paint', buffered: true });
           } catch (_) {}
         })()`
@@ -576,6 +639,8 @@ async function run() {
 
       return await fn(cdp, {
         setPageLabel: (lbl) => { currentAuditPage = lbl; },
+        resetPageRequests: () => { pageRequests = []; requestMap.clear(); },
+        getPageRequests: () => pageRequests.slice(),
         httpErrors,
         failedRequests
       });
@@ -637,6 +702,7 @@ async function run() {
         const tStart = Date.now();
         for (const p of pages) {
           tracker.setPageLabel(`${p.slug}@${width}`);
+          tracker.resetPageRequests();
           console.log(`[nav +${Math.round((Date.now() - tStart) / 1000)}s] ${width}px ${p.slug}`);
           const targetUrl = `${baseUrl}${p.path}`;
           try {
@@ -650,11 +716,27 @@ async function run() {
 
           if (p.slug === 'cart') {
             await seedTestCartBeforeNav(cdp, firstProduct);
+            tracker.resetPageRequests();
             await cdp.send('Page.reload', { ignoreCache: Boolean(args.cold) });
             await waitForPageReady(cdp, args.throttle ? 40000 : 15000);
           }
 
           const metrics = await collectPageMetrics(cdp, p.slug, width);
+          const wireReqs = tracker.getPageRequests();
+          const netTotalBytes = wireReqs.reduce((s, r) => s + (r.encodedDataLength || 0), 0);
+          const netImageBytes = wireReqs.filter(r => r.type === 'Image' || /\.(png|jpe?g|webp|gif|svg)/i.test(r.url)).reduce((s, r) => s + (r.encodedDataLength || 0), 0);
+          metrics.netTotalKB = Math.round(netTotalBytes / 1024);
+          metrics.netImageKB = Math.round(netImageBytes / 1024);
+          metrics.topRequests = wireReqs
+            .slice()
+            .sort((a, b) => (b.encodedDataLength || 0) - (a.encodedDataLength || 0))
+            .slice(0, 8)
+            .map(r => ({
+              url: r.url.replace(baseUrl, ''),
+              type: r.type,
+              bytes: r.encodedDataLength || 0,
+              kb: Number(((r.encodedDataLength || 0) / 1024).toFixed(1))
+            }));
 
           if (!args.cold && !args.throttle && screenshotPages.has(p.slug) && screenshotWidths.has(width)) {
             const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, 30000);
@@ -698,11 +780,11 @@ async function run() {
     for (const r of results) {
       if (r.overflowPx > 0 || r.clippedControlsCount > 0 || r.fixedOverlapCount > 0 || r.bottomCoveredCount > 0 || (r.width <= 412 && r.smallControlsCount > 0) || r.smallFontInputs.length > 0 || r.brokenImgs.length > 0 || r.missingIconsCount > 0) {
         console.log(
-          `[${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px clipped=${r.clippedControlsCount} smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms DCL=${r.dclMs}ms Load=${r.loadMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
+          `[${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px clipped=${r.clippedControlsCount} smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms DCL=${r.dclMs}ms Load=${r.loadMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB}, wireImgKB=${r.netImageKB})`
         );
       } else {
         console.log(
-          `[PASS ${r.slug} @ ${r.width}px] overflow=0 clipped=0 smallBtns=${r.smallControlsCount} overlap=0 botCov=0 missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms DCL=${r.dclMs}ms Load=${r.loadMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB}`
+          `[PASS ${r.slug} @ ${r.width}px] overflow=0 clipped=0 smallBtns=${r.smallControlsCount} overlap=0 botCov=0 missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms DCL=${r.dclMs}ms Load=${r.loadMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB}, wireImgKB=${r.netImageKB})`
         );
       }
     }
