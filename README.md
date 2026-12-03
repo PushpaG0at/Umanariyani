@@ -226,7 +226,7 @@ Umanarayni/
 
 The application includes an automated nightly backup routine (`scripts/backup.js`) powered by `node-cron`:
 - **Schedule**: Every night at 02:00 AM server time (configurable via `BACKUP_CRON_SCHEDULE`).
-- **Engine**: Executes `mysqldump` with `--single-transaction` and `--quick` flags to ensure complete transactional consistency for InnoDB tables without locking live customer transactions.
+- **Engine**: Executes `mysqldump` with `--single-transaction`, `--quick`, and `--no-tablespaces` (omitting `--routines`, since the schema contains zero stored procedures, functions, triggers, or views) for non-blocking InnoDB backups using minimal DB privileges (`BACKUP_DB_USER` / `BACKUP_DB_PASSWORD`, falling back to `DB_USER` / `DB_PASSWORD`). See [docs/DATABASE_PRIVILEGES.md](docs/DATABASE_PRIVILEGES.md) for least-privilege MySQL `GRANT` statements across runtime, migration, backup, and restore users.
 - **Local Retention**: Backups are written to `backups/backup_umanarayani_<timestamp>.sql`. Files older than 7 days are automatically purged to prevent disk exhaustion.
 - **Offsite Cloud Replication (Amazon S3)**: When `S3_BACKUP_BUCKET` is configured, each backup is immediately streamed to Amazon S3:
   - **Server-Side Encryption**: Enforced with SSE-S3 (`ServerSideEncryption: 'AES256'`).

@@ -112,6 +112,13 @@ class RevolvingMandalaEngine {
     this.orbitRadius = 265;
     this.nodeElements = [];
 
+    this.isInViewport = true;
+    this.prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (this.prefersReducedMotion) {
+      this.isPaused = true;
+      this.targetSpeed = 0;
+      this.speed = 0;
+    }
     this.init();
   }
 
@@ -120,19 +127,45 @@ class RevolvingMandalaEngine {
     this.updateDimensions();
     window.addEventListener('resize', () => this.updateDimensions());
 
+    if ('IntersectionObserver' in window) {
+      const obs = new IntersectionObserver((entries) => {
+        this.isInViewport = entries.some((entry) => entry.isIntersecting);
+      }, { threshold: 0.05 });
+      obs.observe(this.container);
+    }
+
     this.setupInteractivity();
-    this.startLoop();
+    this.positionAllNodes();
+    if (!this.prefersReducedMotion) {
+      this.startLoop();
+    }
   }
 
   updateDimensions() {
     const width = window.innerWidth;
-    if (width < 768) {
-      this.orbitRadius = 135;
+    if (width < 400) {
+      this.orbitRadius = 112;
+    } else if (width < 768) {
+      this.orbitRadius = 128;
     } else if (width <= 1024) {
       this.orbitRadius = 205;
     } else {
       this.orbitRadius = 265;
     }
+    if (this.nodeElements && this.nodeElements.length > 0) {
+      this.positionAllNodes();
+    }
+  }
+
+  positionAllNodes() {
+    const total = this.herbs.length;
+    const r = this.orbitRadius;
+    this.nodeElements.forEach((node, i) => {
+      const angle = this.baseAngle + (i * 2 * Math.PI / total);
+      const x = Math.round(r * Math.cos(angle));
+      const y = Math.round(r * Math.sin(angle));
+      node.style.transform = `translate(${x}px, ${y}px)`;
+    });
   }
 
   renderDOM() {
@@ -334,25 +367,13 @@ class RevolvingMandalaEngine {
 
   startLoop() {
     const loop = () => {
-      if (!this.isDragging) {
-        // Smooth speed easing
-        this.speed += (this.targetSpeed - this.speed) * 0.08;
-        this.baseAngle += this.speed * this.direction;
+      if (this.isInViewport && (!this.isPaused || this.isDragging)) {
+        if (!this.isDragging) {
+          this.speed += (this.targetSpeed - this.speed) * 0.08;
+          this.baseAngle += this.speed * this.direction;
+        }
+        this.positionAllNodes();
       }
-
-      const total = this.herbs.length;
-      const r = this.orbitRadius;
-
-      // Position each node
-      this.nodeElements.forEach((node, i) => {
-        const angle = this.baseAngle + (i * 2 * Math.PI / total);
-        const x = Math.round(r * Math.cos(angle));
-        const y = Math.round(r * Math.sin(angle));
-
-        // Keep upright via translate
-        node.style.transform = `translate(${x}px, ${y}px)`;
-      });
-
       requestAnimationFrame(loop);
     };
 

@@ -2,18 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Ayurvedic Sign In & Dosha Profile — UMANARAYNI</title>
   <link rel="icon" type="image/png" href="/images/logo-center.png">
-  
-  <!-- Font Awesome Icons with Subresource Integrity (SRI) -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css?v=1.1">
+  <link rel="stylesheet" href="/css/fontawesome.min.css?v=1.1">
 
   <!-- Core & Sign-in Stylesheets -->
-  <link rel="stylesheet" href="/css/style.css?v=2.5">
-  <link rel="stylesheet" href="/css/signin.css?v=2.6">
-  <!-- Cloudflare Turnstile Bot Defense (Site key fetched securely via /api/config or data-sitekey fallback) -->
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <link rel="stylesheet" href="/css/style.css?v=3.3">
+  <link rel="stylesheet" href="/css/signin.css?v=3.1">
+  <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
+  <!-- External Auth Logic & Explicit Cloudflare Turnstile Loader -->
+  <script src="/js/auth.js?v=3.3" defer></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileApiLoad" defer></script>
 </head>
 <body class="signin-page-body" data-sitekey="0x4AAAAAAF5yxm-iBychLJBe">
 
@@ -38,15 +41,15 @@
 
       <!-- Card Header -->
       <div class="auth-card-header">
-        <img src="/images/logo-center.png" alt="Umanarayni Logo" class="auth-logo-img">
+        <img src="/images/logo-center-400w.webp" alt="Umanarayni Logo" class="auth-logo-img" width="72" height="72">
         <h2 class="auth-card-title">UMANARAYNI</h2>
         <span class="auth-card-tagline">Pure Nature, Pure Care.</span>
       </div>
 
       <!-- Tab Switcher -->
       <div class="auth-tabs-toggle" id="authTabsWrap">
-        <button class="auth-tab-btn active" data-mode="login">Sign In</button>
-        <button class="auth-tab-btn" data-mode="register">Create Account</button>
+        <button type="button" class="auth-tab-btn active" data-mode="login">Sign In</button>
+        <button type="button" class="auth-tab-btn" data-mode="register">Create Account</button>
       </div>
 
       <!-- Forms Container -->
@@ -58,26 +61,29 @@
             <label class="form-label" for="loginEmail">Email Address or Mobile Number</label>
             <div class="input-with-icon">
               <i class="fa-regular fa-envelope"></i>
-              <input type="text" id="loginEmail" class="herbal-input" placeholder="name@domain.com or +91 9876543210" required>
+              <input type="text" id="loginEmail" class="herbal-input" placeholder="name@domain.com or +91 9876543210" autocomplete="username" required>
             </div>
           </div>
 
           <div class="form-group" id="loginPasswordGroup">
             <label class="form-label" for="loginPassword">Password</label>
-            <div class="input-with-icon">
+            <div class="input-with-icon" style="position: relative;">
               <i class="fa-solid fa-lock"></i>
-              <input type="password" id="loginPassword" class="herbal-input" placeholder="••••••••" required>
+              <input type="password" id="loginPassword" class="herbal-input has-toggle" placeholder="••••••••" autocomplete="current-password" required>
+              <button type="button" class="btn-toggle-pwd" data-target="loginPassword" aria-label="Toggle password visibility">
+                <i class="fa-regular fa-eye"></i>
+              </button>
             </div>
           </div>
 
-          <div class="forgot-pwd-row" style="display:flex; justify-content:flex-end; margin-top:-12px; margin-bottom:14px;">
+          <div class="forgot-pwd-row" style="display:flex; justify-content:flex-end; margin-top:-10px; margin-bottom:14px;">
             <button type="button" id="linkForgotPassword" class="link-button" aria-haspopup="dialog">Forgot password?</button>
           </div>
 
           <!-- Cloudflare Turnstile Bot Mitigation Widget Hook -->
-          <div id="loginTurnstile" style="margin:10px auto; min-height:48px; display:flex; justify-content:center;"></div>
+          <div id="loginTurnstile" style="margin:10px auto; min-height:48px; display:flex; justify-content:center; max-width:100%; overflow:hidden;"></div>
 
-          <button type="submit" class="btn-herbal-submit" id="btnLoginSubmit">
+          <button type="submit" class="btn-herbal-submit" id="btnLoginSubmit" style="min-height:48px;">
             <i class="fa-solid fa-spa"></i>
             <span>Continue to Verification</span>
           </button>
@@ -89,7 +95,7 @@
             <label class="form-label" for="regName">Full Name</label>
             <div class="input-with-icon">
               <i class="fa-regular fa-user"></i>
-              <input type="text" id="regName" class="herbal-input" placeholder="Your Full Name" required>
+              <input type="text" id="regName" class="herbal-input" placeholder="Your Full Name" autocomplete="name" required>
             </div>
           </div>
 
@@ -97,7 +103,7 @@
             <label class="form-label" for="regEmail">Email Address</label>
             <div class="input-with-icon">
               <i class="fa-regular fa-envelope"></i>
-              <input type="email" id="regEmail" class="herbal-input" placeholder="your@email.com" required>
+              <input type="email" id="regEmail" class="herbal-input" placeholder="your@email.com" autocomplete="email" inputmode="email" required>
             </div>
           </div>
 
@@ -105,15 +111,18 @@
             <label class="form-label" for="regPhone">Mobile Number (Optional for SMS OTP)</label>
             <div class="input-with-icon">
               <i class="fa-solid fa-phone"></i>
-              <input type="tel" id="regPhone" class="herbal-input" placeholder="+91 9876543210">
+              <input type="tel" id="regPhone" class="herbal-input" placeholder="+91 9876543210" autocomplete="tel" inputmode="tel">
             </div>
           </div>
 
           <div class="form-group" id="regPasswordGroup">
             <label class="form-label" for="regPassword">Password</label>
-            <div class="input-with-icon">
+            <div class="input-with-icon" style="position: relative;">
               <i class="fa-solid fa-lock"></i>
-              <input type="password" id="regPassword" class="herbal-input" placeholder="Create strong password" required>
+              <input type="password" id="regPassword" class="herbal-input has-toggle" placeholder="Create strong password" autocomplete="new-password" required>
+              <button type="button" class="btn-toggle-pwd" data-target="regPassword" aria-label="Toggle password visibility">
+                <i class="fa-regular fa-eye"></i>
+              </button>
             </div>
           </div>
 
@@ -121,21 +130,21 @@
           <div class="form-group">
             <label class="form-label">Select Your Ayurvedic Dosha</label>
             <div class="dosha-picker-grid">
-              <div class="dosha-choice-pill" data-dosha="Vata (Dry/Frizz)">
+              <button type="button" class="dosha-choice-pill" data-dosha="Vata (Dry/Frizz)">
                 <span class="dosha-icon">💨</span>
                 <span class="dosha-name">Vata</span>
                 <span class="dosha-trait">Dry / Brittle</span>
-              </div>
-              <div class="dosha-choice-pill active" data-dosha="Pitta (Sensitive/Warm)">
+              </button>
+              <button type="button" class="dosha-choice-pill active" data-dosha="Pitta (Sensitive/Warm)">
                 <span class="dosha-icon">🔥</span>
                 <span class="dosha-name">Pitta</span>
                 <span class="dosha-trait">Warm / Fine</span>
-              </div>
-              <div class="dosha-choice-pill" data-dosha="Kapha (Oily/Dense)">
+              </button>
+              <button type="button" class="dosha-choice-pill" data-dosha="Kapha (Oily/Dense)">
                 <span class="dosha-icon">🌿</span>
                 <span class="dosha-name">Kapha</span>
                 <span class="dosha-trait">Oily / Heavy</span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -194,11 +203,11 @@
             <span>Verify & Enter Sanctuary</span>
           </button>
 
-          <div class="otp-action-row" style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:0.82rem;">
-            <button type="button" id="btnBackToCredentials" style="background:none; border:none; color:var(--text-muted); cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+          <div class="otp-action-row" style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:0.86rem;">
+            <button type="button" id="btnBackToCredentials" style="min-height:44px; padding:8px 6px; background:none; border:none; color:var(--text-muted); cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
               <i class="fa-solid fa-arrow-left"></i> Change account
             </button>
-            <button type="button" id="btnResendOtp" disabled style="background:none; border:none; color:var(--gold-deep); font-weight:600; cursor:pointer;">
+            <button type="button" id="btnResendOtp" disabled style="min-height:44px; padding:8px 6px; background:none; border:none; color:var(--gold-deep); font-weight:600; cursor:pointer;">
               Resend OTP in <span id="otpCountdown">60</span>s
             </button>
           </div>
@@ -236,8 +245,8 @@
               <span>Send Recovery Code</span>
             </button>
 
-            <div style="text-align:center; margin-top:16px;">
-              <button type="button" id="btnForgotBackToLogin" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.84rem; display:inline-flex; align-items:center; gap:6px;">
+            <div style="text-align:center; margin-top:12px;">
+              <button type="button" id="btnForgotBackToLogin" style="min-height:44px; padding:8px 12px; background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;">
                 <i class="fa-solid fa-arrow-left"></i> Back to Sign In
               </button>
             </div>
@@ -273,11 +282,11 @@
               <span>Verify Code & Proceed</span>
             </button>
 
-            <div class="otp-action-row" style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:0.82rem;">
-              <button type="button" id="btnForgotBackToRequest" style="background:none; border:none; color:var(--text-muted); cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+            <div class="otp-action-row" style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:0.86rem;">
+              <button type="button" id="btnForgotBackToRequest" style="min-height:44px; padding:8px 6px; background:none; border:none; color:var(--text-muted); cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                 <i class="fa-solid fa-arrow-left"></i> Change account
               </button>
-              <button type="button" id="btnForgotResendOtp" disabled style="background:none; border:none; color:var(--gold-deep); font-weight:600; cursor:pointer;">
+              <button type="button" id="btnForgotResendOtp" disabled style="min-height:44px; padding:8px 6px; background:none; border:none; color:var(--gold-deep); font-weight:600; cursor:pointer;">
                 Resend OTP in <span id="forgotOtpCountdown">60</span>s
               </button>
             </div>
@@ -326,9 +335,9 @@
               <span>Update Password & Sign In</span>
             </button>
 
-            <div style="text-align:center; margin-top:16px;">
-              <button type="button" id="btnForgotCancel" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.84rem; display:inline-flex; align-items:center; gap:6px;">
-                <i class="fa-solid fa-xmark"></i> Cancel & Return to Sign In
+            <div style="text-align:center; margin-top:12px;">
+              <button type="button" id="btnForgotCancel" style="min-height:44px; padding:8px 12px; background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;">
+                <i class="fa-solid fa-xmark"></i> Cancel &amp; Return to Sign In
               </button>
             </div>
           </form>
@@ -345,10 +354,10 @@
         <div class="success-user-dosha" id="successUserDosha">Ayurvedic Constitution: Pitta-Vata</div>
 
         <!-- PROMINENT LIVE & TOTAL COMMUNITY USERS BANNER -->
-        <div class="active-users-featured-banner">
+        <div class="active-users-featured-banner" hidden aria-hidden="true">
           <div class="banner-pulse-halo"></div>
           <span class="active-banner-label">
-            <i class="fa-solid fa-circle-nodes" style="color:var(--gold-light);"></i> COMMUNITY ENGAGEMENT & REACH
+            <i class="fa-solid fa-circle-nodes" style="color:var(--gold-light);"></i> LIVE STOREFRONT STATS
           </span>
 
           <div class="community-stats-grid">
@@ -366,20 +375,20 @@
             <!-- Divider -->
             <div class="community-stat-divider"></div>
 
-            <!-- Metric 2: Total Users / Patrons -->
+            <!-- Metric 2: Registered Users -->
             <div class="community-stat-card">
               <span class="stat-card-badge total-badge">
-                <i class="fa-solid fa-users"></i> TOTAL USERS
+                <i class="fa-solid fa-users"></i> MEMBERS
               </span>
               <div class="active-count-huge total-count">
-                <span id="totalUsersNumber">1,245+</span>
+                <span id="totalUsersNumber">&mdash;</span>
               </div>
-              <span class="stat-caption">Patrons Using Website</span>
+              <span class="stat-caption">Registered Accounts</span>
             </div>
           </div>
 
           <p class="active-banner-sub">
-            <span id="liveUsersSubCount">1</span> Nature Lover is exploring right now &bull; Over <strong id="totalUsersSubText">1,245+</strong> seekers across India rely on Umanarayni Ayurvedic personal care!
+            <span id="liveUsersSubCount">1</span> active session right now &bull; <strong id="totalUsersSubText">&mdash;</strong> verified member accounts.
           </p>
         </div>
 
@@ -401,7 +410,7 @@
   <footer class="main-footer" style="padding:24px 0; text-align:center; font-size:0.8rem; color:#4a5568;">
     <div class="container">
       <p style="margin-bottom:6px;">&copy; 2026 UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ &bull; Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, MP - 462022.</p>
-      <p>
+      <p class="footer-bottom-links">
         <a href="/privacy.html" style="color:var(--green-primary); margin:0 8px; text-decoration:none;">Privacy Policy</a> &bull;
         <a href="/terms.html" style="color:var(--green-primary); margin:0 8px; text-decoration:none;">Terms of Service</a> &bull;
         <a href="/shipping.html" style="color:var(--green-primary); margin:0 8px; text-decoration:none;">Shipping Policy</a> &bull;
@@ -411,7 +420,6 @@
     </div>
   </footer>
 
-  <!-- Scripts -->
-  <script src="/js/auth.js?v=2.5"></script>
+  <!-- Auth script loaded in <head> with defer before explicit Turnstile API -->
 </body>
 </html>

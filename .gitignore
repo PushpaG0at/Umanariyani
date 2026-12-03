@@ -9,4 +9,5 @@ public/uploads/*
 !public/uploads/.gitkeep
 data/uploads/*
 !data/uploads/.gitkeep
+screenshots-audit/
 

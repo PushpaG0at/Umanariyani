@@ -7,7 +7,10 @@ console.log('🔍 Starting Comprehensive End-to-End System & Asset Verification.
 let errors = 0;
 
 // 1. Check all HTML files for asset integrity
-const htmlFiles = ['index.html', 'product.html', 'signin.html', 'cart.html', 'admin.html', 'success.html'];
+const htmlFiles = [
+  'index.html', 'product.html', 'signin.html', 'cart.html', 'admin.html', 'success.html',
+  'contact.html', 'privacy.html', 'terms.html', 'shipping.html', 'refund.html'
+];
 
 for (const file of htmlFiles) {
   const filePath = path.join(__dirname, '..', 'public', file);
@@ -81,12 +84,17 @@ function fetchJson(urlPath) {
 
 (async () => {
   try {
-    const health = await fetchJson('/api/health');
-    if (health.status !== 200 || !health.data.success) {
+    const health = await fetchJson('/health');
+    const isHealthy =
+      health.status === 200 &&
+      health.data &&
+      (health.data.status === 'ok' || health.data.success === true) &&
+      health.data.database === 'connected';
+    if (!isHealthy) {
       console.error('❌ Server health failed:', health);
       errors++;
     } else {
-      console.log('✅ Server Health: OK (Status: healthy, DB: connected, Gemini: active)');
+      console.log(`✅ Server Health: OK (status: ${health.data.status || 'ok'}, database: ${health.data.database})`);
     }
 
     const prods = await fetchJson('/api/products');

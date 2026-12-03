@@ -1,0 +1,1273 @@
+/* ==========================================================================
+   UMANARAYNI AYURVEDA — MOBILE-FIRST DESIGN SYSTEM & SHARED NAVIGATION
+   Defines spacing/type/color/contrast tokens, accessible focus & tap targets,
+   safe-area support, sticky 56px mobile header, and responsive slide-out drawer.
+   ========================================================================== */
+
+:root {
+  /* Core Spacing Scale (4/8/12/16/24/32) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Consistent Radii (12-16px UI surfaces) */
+  --radius-ui-sm: 12px;
+  --radius-ui-md: 14px;
+  --radius-ui-lg: 16px;
+
+  /* Typography Scale */
+  --font-base-px: 16px;
+  --font-title-mobile: 1rem;
+  --font-price-mobile: 1.125rem;
+  --tap-min: 44px;
+  --tap-gap: 8px;
+
+  /* WCAG AA Contrast-Safe Overrides (>= 4.5:1 on white & light mint surfaces) */
+  --gold-deep: #7A5C1E;
+  --gold-badge-bg: #725418;
+  --text-muted: #43594F;
+  --text-light: #566B61;
+  --green-sage: #2D6A4F;
+}
+
+/* Prevent horizontal overflow without breaking position:sticky */
+html {
+  font-size: 16px;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-x: clip;
+  touch-action: manipulation;
+  color: var(--text-main);
+}
+
+/* Global accessible focus ring & touch response */
+:where(a, button, summary, [role="button"], input:not([type="hidden"]), select, textarea) {
+  touch-action: manipulation;
+}
+
+:where(a, button, summary, [role="button"], input:not([type="hidden"]), select, textarea):focus-visible {
+  outline: 3px solid var(--green-primary);
+  outline-offset: 2px;
+}
+
+/* Stop iOS Safari input zoom (ensure >= 16px on all form controls) */
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),
+select,
+textarea {
+  font-size: max(16px, 1rem);
+}
+
+/* Ensure contrast on gold pills/badges over light backgrounds */
+.product-badge-flag {
+  background: linear-gradient(135deg, #6E5015, #8A6824);
+  color: #FFFFFF;
+}
+
+.section-tag,
+.product-card-category,
+.ratings-count {
+  color: var(--green-forest);
+}
+
+.hero-badge span,
+.hero-badge i {
+  color: var(--green-primary);
+}
+
+.top-nav .brand-title,
+.brand-name {
+  color: var(--green-primary);
+}
+
+.brand-tagline {
+  color: var(--gold-deep);
+}
+
+.btn-signin i,
+.btn-icon i,
+.mobile-menu-toggle i,
+.contact-card h2 i,
+.status-badge-pill i,
+.btn-live-store i,
+.btn-admin-logout i {
+  display: inline-block;
+  min-width: 1.15em;
+  text-align: center;
+}
+
+.top-bar {
+  min-height: 38px;
+}
+
+.btn-signin {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-icon {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.top-whatsapp-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.brand-link,
+.top-nav .brand-logo,
+.helpline-number,
+.btn-helpline-action,
+.breadcrumb-back-pill,
+.store-brand-link,
+.ai-tab-btn,
+.ai-quick-chip,
+.btn-back-to-store,
+.top-nav .nav-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.search-input,
+#globalSearchInput {
+  min-height: 44px;
+}
+
+.floating-back-btn {
+  display: none !important;
+}
+
+body:not(.scroll-past-hero) .ai-floating-assistant-btn,
+body:not(.scroll-past-hero) .whatsapp-floating-bubble,
+.whatsapp-floating-bubble.fab-hidden {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translateY(14px);
+}
+
+.direct-wa-btn {
+  min-height: 44px;
+}
+
+/* Hamburger button hidden on wide desktop (>960px), visible on tablet/phone */
+.mobile-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-light);
+  color: var(--green-primary);
+  font-size: 1.15rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.mobile-menu-toggle:hover {
+  background: var(--green-subtle);
+}
+
+/* Screen reader helper for compact icon buttons */
+.mobile-icon-label {
+  display: inline;
+}
+
+/* ==========================================================================
+   SINGLE-LINE CONFIG ANNOUNCEMENT BAR
+   ========================================================================== */
+.top-bar {
+  background: linear-gradient(90deg, var(--green-deep), var(--green-primary));
+  color: #FFFFFF;
+  font-size: 0.8rem;
+  padding: 0 12px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.top-bar-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  min-height: 36px;
+}
+
+.top-bar-announcement {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+/* ==========================================================================
+   MOBILE NAVIGATION DRAWER & BACKDROP (100dvh + SAFE AREAS)
+   ========================================================================== */
+.mobile-nav-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 40, 24, 0.56);
+  backdrop-filter: blur(4px);
+  z-index: 1090;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.mobile-nav-backdrop.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.mobile-nav-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 88vw);
+  height: 100dvh;
+  background: #FFFFFF;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -12px 0 36px rgba(13, 40, 24, 0.24);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.25s ease, visibility 0.25s ease;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.mobile-nav-drawer.active {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+.mobile-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-surface-alt);
+}
+
+.mobile-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mobile-drawer-brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold-primary);
+}
+
+.mobile-drawer-title {
+  font-family: 'Cinzel', 'Cinzel Fallback', Georgia, serif;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--green-primary);
+  letter-spacing: 0.8px;
+}
+
+.mobile-drawer-close {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border-light);
+  background: #FFFFFF;
+  color: var(--green-primary);
+  font-size: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mobile-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobile-drawer-section-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+  margin: 12px 0 4px;
+}
+
+.mobile-drawer-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-light);
+  color: var(--text-main);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mobile-drawer-link-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-drawer-link i {
+  color: var(--green-primary);
+  width: 18px;
+  text-align: center;
+}
+
+.mobile-drawer-badge {
+  background: var(--green-primary);
+  color: #FFFFFF;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 9999px;
+}
+
+.mobile-drawer-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-surface-alt);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mobile-drawer-helpline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.mobile-drawer-helpline.call {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  color: var(--green-primary);
+}
+
+.mobile-drawer-helpline.wa {
+  background: #0B5E46;
+  color: #FFFFFF;
+}
+
+/* Mobile inline search strip under sticky header (where #mobileSearchStrip is placed) */
+.mobile-search-strip {
+  display: none;
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--border-light);
+  padding: 8px 12px;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS (<= 960px TABLET, <= 768px PHONE, <= 480px COMPACT)
+   ========================================================================== */
+@media (max-width: 960px) {
+  .mobile-menu-toggle {
+    display: inline-flex;
+  }
+
+  .nav-links,
+  .search-bar-wrap,
+  .nav-actions .btn-back-to-store {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 0 12px;
+  }
+
+  /* Strict 1-line announcement bar on mobile */
+  .top-bar {
+    padding: 0 12px;
+    min-height: 34px;
+    font-size: 0.75rem;
+  }
+
+  .top-bar-inner {
+    justify-content: center;
+    min-height: 34px;
+  }
+
+  .top-bar-left {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .top-bar-left .ayush-badge {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .top-bar-left .live-users-pill,
+  .top-bar-right {
+    display: none;
+  }
+
+  /* 56px Sticky Header — never overflows or clips right icons */
+  .main-header,
+  .top-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .main-header .nav-wrapper,
+  .top-nav .nav-container {
+    height: 56px;
+    padding: 0 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .btn-back-to-store,
+  .floating-back-btn {
+    display: none !important;
+  }
+
+  .mobile-menu-toggle {
+    flex-shrink: 0;
+  }
+
+  .main-header .container.nav-wrapper {
+    padding: 0 12px;
+  }
+
+  .brand-link,
+  .top-nav .brand-logo {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+
+  .brand-logo-img {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .brand-text-block {
+    min-width: 0;
+  }
+
+  .brand-name,
+  .top-nav .brand-title {
+    font-size: 1.05rem;
+    letter-spacing: 0.8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* Compact icon buttons (>= 44x44px) so Cart icon never clips off screen */
+  .nav-actions .btn-signin {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .nav-actions .btn-signin span:not(.user-avatar-chip):not(.sr-only) {
+    display: none;
+  }
+
+  .nav-actions .btn-icon {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .nav-actions .btn-icon .badge-count {
+    top: 2px;
+    right: 2px;
+  }
+
+  .top-nav .nav-links {
+    display: none !important;
+  }
+
+  .top-nav .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobile-search-strip {
+    display: block;
+  }
+
+  .mobile-search-strip .search-bar-wrap {
+    display: block;
+    width: 100%;
+  }
+
+  .mobile-search-strip .search-input,
+  .mobile-search-strip .search-input:focus {
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  /* Footer links at least 44px tap targets on mobile */
+  .footer-links-list a,
+  .footer-bottom-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  .floating-back-btn {
+    position: static;
+    width: fit-content;
+    margin: 4px 0 6px;
+    min-height: 44px;
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-tagline {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .floating-leaf {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   HOME CATALOG: STICKY SNAP CHIPS, RESPONSIVE GRID & COMPACT CARDS
+   ========================================================================== */
+.section-products {
+  padding: 28px 0 56px;
+}
+
+.section-header-wrap {
+  margin-bottom: 20px;
+}
+
+.category-filter-tabs {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.cat-tab-btn {
+  min-height: 44px;
+  padding: 8px 18px;
+  font-size: 0.9rem;
+  border-radius: var(--radius-full);
+}
+
+/* Multi-breakpoint grid: 1-col <340px, 2-col 340-767px, 3-col tablet, 4-col desktop */
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+@media (max-width: 1140px) {
+  .products-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+/* Fixed square media box eliminates stretched cards & CLS */
+.product-card-img-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  height: auto !important;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.product-card-img-wrap picture {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.product-card-img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+.product-wishlist-btn {
+  width: 44px;
+  height: 44px;
+  top: 8px;
+  right: 8px;
+}
+
+.product-card-title {
+  font-size: 1.05rem;
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+
+.product-card-title .product-card-title-link {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 44px;
+}
+
+.product-price-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: auto;
+  margin-bottom: 12px;
+  padding-top: 10px;
+}
+
+.price-current {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.price-mrp {
+  font-size: 0.88rem;
+  color: var(--text-light);
+}
+
+/* Clear Action Hierarchy: Primary Add-to-Cart / Stepper + Secondary Compact Row */
+.product-card-cta-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.btn-card-add-cart {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--green-primary), var(--green-forest));
+  color: #FFFFFF;
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(27, 67, 50, 0.18);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.btn-card-add-cart:hover {
+  box-shadow: 0 6px 16px rgba(27, 67, 50, 0.26);
+}
+
+.btn-card-add-cart:disabled {
+  background: #9CA3AF;
+  color: #1F2937;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.card-qty-stepper {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  border: 1.5px solid var(--green-primary);
+  overflow: hidden;
+}
+
+.btn-card-qty-dec,
+.btn-card-qty-inc {
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: var(--green-primary);
+  color: #FFFFFF;
+  font-size: 1.1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.card-qty-val {
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.98rem;
+  color: var(--green-primary);
+}
+
+.product-card-secondary-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.product-card-secondary-row .btn-card-details {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+}
+
+.product-card-secondary-row .btn-card-whatsapp,
+.product-card-secondary-row .btn-card-ai {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.product-card-secondary-row .btn-card-ai {
+  background: #F0F7F2;
+  border: 1px solid rgba(45, 106, 79, 0.25);
+  color: var(--green-primary);
+}
+
+/* Skeleton Loader Cards (Zero CLS) */
+.product-skeleton-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 769px) {
+  .product-skeleton-card {
+    min-height: 560px;
+  }
+}
+
+.skeleton-box {
+  border-radius: 12px;
+  background: linear-gradient(90deg, #EAF2EC 25%, #F4FAF6 50%, #EAF2EC 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s infinite linear;
+}
+
+.skeleton-img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.skeleton-line {
+  height: 16px;
+}
+
+.skeleton-line.short {
+  width: 60%;
+}
+
+.skeleton-btn {
+  height: 44px;
+}
+
+@keyframes skeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.botanical-artwork-img {
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 16px;
+}
+
+@media (max-width: 767px) {
+  .section-products {
+    padding: 16px 0 40px;
+  }
+
+  .section-header-wrap {
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+
+  .section-desc {
+    font-size: 0.9rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Sticky horizontally scrollable snap-aligned category chip strip */
+  .category-filter-tabs {
+    position: sticky;
+    top: 56px;
+    z-index: 80;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    background: rgba(247, 250, 247, 0.96);
+    backdrop-filter: blur(8px);
+    padding: 8px 12px;
+    margin: 0 -12px 16px;
+    border-bottom: 1px solid var(--border-light);
+    gap: 8px;
+  }
+
+  .category-filter-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cat-tab-btn {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    white-space: nowrap;
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 0.875rem;
+  }
+
+  /* 2-col compact mobile cards (340-767px) */
+  .products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .product-card {
+    border-radius: 14px;
+  }
+
+  .product-card:hover {
+    transform: none;
+  }
+
+  .product-card-img-wrap {
+    padding: 6px;
+  }
+
+  .quick-view-overlay {
+    display: none;
+  }
+
+  .product-badge-flag {
+    top: 6px;
+    left: 6px;
+    font-size: 0.62rem;
+    padding: 2px 6px;
+    max-width: calc(100% - 76px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .product-wishlist-btn {
+    top: 4px;
+    right: 4px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .product-card-body {
+    padding: 10px;
+  }
+
+  .product-category-sub {
+    font-size: 0.72rem;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .product-card-title {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
+  .product-card-subtitle,
+  .featured-herbs-chips {
+    display: none;
+  }
+
+  .product-rating-row {
+    margin-bottom: 6px;
+    font-size: 0.78rem;
+  }
+
+  .product-price-row {
+    margin-bottom: 8px;
+    padding-top: 6px;
+    gap: 4px 6px;
+  }
+
+  .price-current {
+    font-size: 1.15rem;
+  }
+
+  .price-mrp {
+    font-size: 0.78rem;
+  }
+
+  .btn-card-add-cart {
+    font-size: 0.84rem;
+    padding: 8px 10px;
+  }
+
+  .product-card-secondary-row .desktop-only-label {
+    display: none;
+  }
+
+  .section-botanical-showcase,
+  .section-ai-sanctuary {
+    padding: 36px 0;
+  }
+}
+
+@media (max-width: 820px) {
+  .product-card-secondary-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .product-card-secondary-row .btn-card-details {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+  }
+
+  .product-card-secondary-row .btn-card-whatsapp,
+  .product-card-secondary-row .btn-card-ai {
+    width: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 339px) {
+  .products-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+
+/* ==========================================================================
+   FLOATING ACTION CONTROLS & SAFE-AREA BOTTOM PADDING
+   ========================================================================== */
+.main-footer {
+  padding-bottom: calc(156px + env(safe-area-inset-bottom)) !important;
+}
+
+@media (min-width: 769px) {
+  .ai-floating-assistant-btn {
+    bottom: 24px;
+    right: 96px;
+  }
+}
+
+@media (max-width: 768px) {
+  .whatsapp-popup-teaser {
+    display: none !important;
+  }
+
+  .whatsapp-floating-bubble {
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    right: 14px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(16px);
+    transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
+    z-index: 980;
+  }
+
+  .whatsapp-floating-bubble.fab-visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .whatsapp-floating-bubble.fab-hidden,
+  body.keyboard-open .whatsapp-floating-bubble,
+  body.ai-sheet-open .whatsapp-floating-bubble {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: translateY(20px) !important;
+  }
+
+  .whatsapp-main-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    font-size: 1.35rem;
+    box-shadow: 0 6px 18px rgba(13, 40, 24, 0.28);
+  }
+
+  .whatsapp-modal {
+    left: 12px;
+    right: 12px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: calc(100dvh - 88px);
+    z-index: 1220;
+  }
+
+  .whatsapp-modal .close-modal-btn,
+  .whatsapp-modal .wa-send-btn,
+  .whatsapp-modal .quick-q-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* ==========================================================================
+   POLICY, CONTACT & ORDER STATUS PAGES (READABLE MEASURE, TOC & ACCORDIONS)
+   ========================================================================== */
+.policy-container {
+  max-width: 780px;
+  margin: 32px auto 64px;
+  padding: 0 16px;
+}
+
+.policy-toc {
+  background: #F4F9F5;
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+}
+
+.policy-toc-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--green-primary);
+  margin-bottom: 10px;
+}
+
+.policy-toc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .policy-toc-links {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.policy-toc-links a {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  color: var(--green-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+details.policy-section {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  padding: 6px 16px 12px;
+  margin-bottom: 14px;
+}
+
+details.policy-section summary.policy-summary {
+  list-style: none;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+details.policy-section summary.policy-summary::-webkit-details-marker {
+  display: none;
+}
+
+details.policy-section summary.policy-summary h2 {
+  margin: 0;
+  font-size: 1.18rem;
+  line-height: 1.35;
+}
+
+details.policy-section[open] summary.policy-summary .policy-chevron {
+  transform: rotate(180deg);
+}
+
+.policy-chevron {
+  color: var(--green-primary);
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.contact-card a[href^="tel:"],
+.contact-card a[href^="mailto:"],
+.policy-section a[href^="tel:"],
+.policy-section a[href^="mailto:"],
+.policy-quick-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.contact-card a[href^="tel:"],
+.contact-card a[href^="mailto:"] {
+  display: flex;
+  width: fit-content;
+}
+
+.footer-bottom-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 6px;
+}
+
+@media (max-width: 767px) {
+  .policy-header h1 {
+    font-size: 1.65rem;
+  }
+  .success-container {
+    margin: 20px auto 48px !important;
+    padding: 22px 16px !important;
+    border-radius: 16px !important;
+  }
+  #successHeading {
+    font-size: 1.5rem !important;
+  }
+  .action-btns-wrap {
+    flex-direction: column;
+  }
+  .action-btns-wrap a {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+  }
+  .order-items-table {
+    display: block;
+    overflow-x: auto;
+  }
+}

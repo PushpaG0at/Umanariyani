@@ -23,6 +23,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const askAiBtn = document.getElementById('btnAskAiAboutProduct');
   if (askAiBtn) {
     askAiBtn.addEventListener('click', () => {
+      if (window.innerWidth <= 767 && typeof window.openAiFloatingSheet === 'function') {
+        const title = currentProduct ? currentProduct.name : 'this formulation';
+        window.openAiFloatingSheet(`Tell me how to use ${title} and its key botanical benefits.`);
+        return;
+      }
       const aiTabBtn = document.querySelector('[data-target="tabAiConsultant"]');
       if (aiTabBtn) {
         aiTabBtn.click();
@@ -34,6 +39,21 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // Hide sticky mobile action bar when typing inside inputs
+  document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.matches('input, textarea, select')) {
+      document.body.classList.add('keyboard-open');
+    }
+  });
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (!a || !a.matches('input, textarea, select')) {
+        document.body.classList.remove('keyboard-open');
+      }
+    }, 150);
+  });
 
   // Attach back button listeners without inline onclick
   document.querySelectorAll('#floatingBackBtn, .btn-back-to-store, .breadcrumb-back-pill').forEach(btn => {
@@ -59,6 +79,10 @@ async function loadShippingConfig() {
     if (resultMsg && !document.getElementById('pincodeInput')?.value) {
       resultMsg.innerHTML = `<span class="delivery-free">Free Delivery Above ₹${freeShippingThreshold}</span> (₹${standardShippingFee} standard shipping below ₹${freeShippingThreshold}).`;
     }
+    const deliveryFeeRule = document.getElementById('tabDeliveryFeeRule');
+    if (deliveryFeeRule) {
+      deliveryFeeRule.textContent = `Free standard delivery on orders ₹${freeShippingThreshold} and above; ₹${standardShippingFee} flat fee below ₹${freeShippingThreshold}.`;
+    }
   } catch (_) {}
 }
 
@@ -78,16 +102,69 @@ async function loadProductDetails(productId) {
     }
 
     currentProduct = data.product;
+    injectLcpPreload(currentProduct.image);
     renderProductPage(currentProduct);
     loadReviews(productId);
+    loadReviewEligibility(productId);
+    loadRelatedProducts(currentProduct);
   } catch (err) {
     console.error("Error loading product:", err);
   }
 }
 
+function updateProductJsonLd(p) {
+  if (!p) return;
+  const rScore = Number(p.rating);
+  const rCount = Number(p.ratingCount);
+  const hasRealReviews = Number.isFinite(rScore) && rScore > 0 && Number.isFinite(rCount) && rCount > 0;
+
+  const imgUrl = p.image
+    ? (String(p.image).startsWith('http') ? p.image : new URL(p.image.startsWith('/') ? p.image : `/${p.image}`, window.location.origin).href)
+    : undefined;
+
+  const ld = {
+    '@context': 'https://schema.org/',
+    '@type': 'Product',
+    name: p.name,
+    description: p.shortDescription || p.description || '',
+    sku: p.id,
+    brand: {
+      '@type': 'Brand',
+      name: 'UMANARAYNI'
+    },
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'INR',
+      price: String(p.price),
+      availability: (p.inStock !== false && p.inStock !== 0)
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+      url: window.location.href
+    }
+  };
+  if (imgUrl) ld.image = imgUrl;
+  if (hasRealReviews) {
+    ld.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: Number(rScore.toFixed(2)),
+      reviewCount: rCount
+    };
+  }
+
+  let script = document.getElementById('productJsonLd');
+  if (!script) {
+    script = document.createElement('script');
+    script.id = 'productJsonLd';
+    script.type = 'application/ld+json';
+    document.head.appendChild(script);
+  }
+  script.textContent = JSON.stringify(ld);
+}
+
 function renderProductPage(p) {
-  // Page Title
+  // Page Title & Structured Data (never emit aggregateRating unless real reviews exist)
   document.title = `${p.name} — Umanarayni Ayurveda`;
+  updateProductJsonLd(p);
 
   // Breadcrumbs
   document.getElementById('breadcrumbCategory').textContent = p.category;
@@ -97,31 +174,235 @@ function renderProductPage(p) {
   document.getElementById('productTitle').textContent = p.name;
   document.getElementById('productSubtitle').textContent = p.subtitle || '';
 
-  // Rating Stars
-  const starsHtml = '★'.repeat(Math.floor(p.rating)) + (p.rating % 1 !== 0 ? '½' : '');
-  document.getElementById('starRatingText').textContent = p.rating;
-  document.getElementById('starsContainer').textContent = starsHtml;
-  document.getElementById('ratingsCountLink').textContent = `${p.ratingCount || 100} ratings`;
+  // Rating Stars (strictly data-driven; hide stars cleanly and show product prompt when 0 reviews)
+  const ratingBar = document.getElementById('amazonRatingBar');
+  const starTextEl = document.getElementById('starRatingText');
+  const starsEl = document.getElementById('starsContainer');
+  const countLinkEl = document.getElementById('ratingsCountLink');
+  const badgeEl = document.getElementById('productChoiceBadge');
+  const rScore = Number(p.rating);
+  const rCount = Number(p.ratingCount);
+  const hasRealReviews = Number.isFinite(rScore) && rScore > 0 && Number.isFinite(rCount) && rCount > 0;
+  const rawBadge = typeof p.badge === 'string' ? p.badge.trim() : '';
+  const safeBadge = rawBadge && !/bestseller|amazon'?s choice/i.test(rawBadge) ? rawBadge : '';
 
-  // Price & MRP
-  document.getElementById('dealDiscount').textContent = `-${p.discountPercent}%`;
-  document.getElementById('dealPrice').textContent = p.price;
-  document.getElementById('mrpPrice').textContent = `₹${p.mrp}`;
-  document.getElementById('savingsAmount').textContent = `₹${p.mrp - p.price} (${p.discountPercent}%)`;
-  document.getElementById('buyBoxPrice').textContent = `₹${p.price}.00`;
+  if (ratingBar) {
+    ratingBar.classList.remove('rating-placeholder');
+    ratingBar.style.display = 'flex';
+    ratingBar.style.visibility = 'visible';
 
-  // Gallery
+    if (hasRealReviews) {
+      const starsHtml = '★'.repeat(Math.floor(rScore)) + (rScore % 1 !== 0 ? '½' : '');
+      if (starTextEl) {
+        starTextEl.style.display = '';
+        starTextEl.textContent = rScore.toFixed(1);
+      }
+      if (starsEl) {
+        starsEl.style.display = '';
+        starsEl.textContent = starsHtml;
+      }
+      if (countLinkEl) {
+        countLinkEl.textContent = `${rCount} verified review${rCount === 1 ? '' : 's'}`;
+      }
+    } else {
+      if (starTextEl) {
+        starTextEl.textContent = '';
+        starTextEl.style.display = 'none';
+      }
+      if (starsEl) {
+        starsEl.textContent = '';
+        starsEl.style.display = 'none';
+      }
+      if (countLinkEl) {
+        countLinkEl.innerHTML = 'No reviews yet &bull; <strong>Be the first to review</strong>';
+      }
+    }
+
+    if (badgeEl) {
+      if (safeBadge) {
+        badgeEl.style.display = 'inline-block';
+        badgeEl.textContent = safeBadge;
+      } else {
+        badgeEl.style.display = 'none';
+      }
+    }
+  }
+
+  // Price & MRP (data-driven; only show discount when mrp > price)
+  const priceNum = Number(p.price);
+  const mrpNum = Number(p.mrp);
+  const hasDiscount = Number.isFinite(mrpNum) && mrpNum > priceNum;
+  const discPct = hasDiscount ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
+
+  const dealFlag = document.getElementById('dealFlagBadge');
+  const dealDiscEl = document.getElementById('dealDiscount');
+  const mrpLine = document.getElementById('mrpLine');
+  const mrpPriceEl = document.getElementById('mrpPrice');
+  const savEl = document.getElementById('savingsAmount');
+
+  document.getElementById('dealPrice').textContent = priceNum;
+  document.getElementById('buyBoxPrice').textContent = `₹${priceNum}.00`;
+
+  if (hasDiscount && discPct > 0) {
+    if (dealFlag) dealFlag.style.display = 'inline-block';
+    if (dealDiscEl) dealDiscEl.textContent = `-${discPct}%`;
+    if (mrpLine) mrpLine.style.display = 'block';
+    if (mrpPriceEl) mrpPriceEl.textContent = `₹${mrpNum}`;
+    if (savEl) savEl.textContent = ` • You Save: ₹${mrpNum - priceNum} (${discPct}%)`;
+  } else {
+    if (dealFlag) dealFlag.style.display = 'none';
+    if (dealDiscEl) dealDiscEl.textContent = '';
+    if (mrpLine) mrpLine.style.display = 'none';
+    if (savEl) savEl.textContent = '';
+  }
+
+  // Gallery (Desktop Zoom Stage + Mobile Scroll-Snap Slides & Dots + Video Poster Support)
   const mainImg = document.getElementById('mainStageImg');
-  mainImg.src = p.image;
-  mainImg.alt = p.name;
-
   const thumbsCol = document.getElementById('galleryThumbsCol');
   const galleryImgs = p.gallery && p.gallery.length ? p.gallery : [p.image];
-  thumbsCol.innerHTML = galleryImgs.map((img, idx) => `
-    <div class="thumb-item ${idx === 0 ? 'active' : ''}" data-img="${img}">
-      <img src="${img}" alt="${p.name} view ${idx + 1}">
-    </div>
-  `).join('');
+  let activeStageMedia = p.image;
+  const isMobileViewport = () => window.innerWidth <= 767;
+
+  const ensureDesktopMedia = (mediaUrl) => {
+    if (!isMobileViewport() && mediaUrl) {
+      setDesktopStageMedia(mediaUrl, p.name);
+    } else if (mainImg) {
+      mainImg.alt = p.name;
+    }
+  };
+
+  ensureDesktopMedia(p.image);
+
+  const renderThumbs = () => {
+    if (!thumbsCol || thumbsCol.dataset.renderedProductId === String(p.id)) return;
+    if (isMobileViewport()) {
+      thumbsCol.innerHTML = '';
+      return;
+    }
+    thumbsCol.dataset.renderedProductId = String(p.id);
+    thumbsCol.innerHTML = galleryImgs.map((img, idx) => {
+      const thumbPic = window.UM_IMG
+        ? window.UM_IMG.pictureHtml(img, `${p.name} view ${idx + 1}`, { width: 58, height: 58, sizes: '58px', loading: 'lazy' })
+        : `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)} view ${idx + 1}" width="58" height="58" loading="lazy">`;
+      return `<button type="button" class="thumb-item ${idx === 0 ? 'active' : ''}" data-img="${escapeHtml(img)}" data-idx="${idx}" aria-label="View image ${idx + 1} of ${galleryImgs.length}">${thumbPic}</button>`;
+    }).join('');
+  };
+  thumbsCol.dataset.renderedProductId = '';
+  renderThumbs();
+
+  const swipeSlides = document.getElementById('gallerySwipeSlides');
+  const dotsWrap = document.getElementById('galleryDots');
+
+  const renderMobileSwipeSlides = () => {
+    if (!swipeSlides || !dotsWrap) return;
+    if (!isMobileViewport()) {
+      swipeSlides.innerHTML = '';
+      dotsWrap.innerHTML = '';
+      swipeSlides.dataset.renderedProductId = '';
+      return;
+    }
+    if (swipeSlides.dataset.renderedProductId === String(p.id)) return;
+    swipeSlides.dataset.renderedProductId = String(p.id);
+    swipeSlides.innerHTML = galleryImgs.map((mediaUrl, idx) => {
+      const isVideo = /\.(mp4|webm|ogg)$/i.test(mediaUrl);
+      if (isVideo) {
+        const posterPic = window.UM_IMG
+          ? window.UM_IMG.pictureHtml(p.image, `${p.name} video preview`, {
+              width: 400,
+              height: 400,
+              sizes: '(max-width: 767px) 92vw, 460px',
+              fetchpriority: idx === 0 ? 'high' : undefined,
+              loading: idx === 0 ? 'eager' : 'lazy'
+            })
+          : `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)} video preview" width="400" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}">`;
+        return `
+          <div class="gallery-swipe-slide" data-idx="${idx}">
+            <div class="gallery-video-poster-card">
+              ${posterPic}
+              <button type="button" class="gallery-video-play-btn" data-video-src="${escapeHtml(mediaUrl)}" aria-label="Play product video">
+                <i class="fa-solid fa-play"></i> Play Video
+              </button>
+            </div>
+          </div>
+        `;
+      }
+      const slidePic = window.UM_IMG
+        ? window.UM_IMG.pictureHtml(mediaUrl, `${p.name} view ${idx + 1}`, {
+            width: 400,
+            height: 400,
+            sizes: '(max-width: 767px) 92vw, 460px',
+            fetchpriority: idx === 0 ? 'high' : undefined,
+            loading: idx === 0 ? 'eager' : 'lazy'
+          })
+        : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(p.name)} view ${idx + 1}" width="400" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}">`;
+      return `<div class="gallery-swipe-slide" data-idx="${idx}">${slidePic}</div>`;
+    }).join('');
+
+    if (galleryImgs.length > 1) {
+      dotsWrap.innerHTML = galleryImgs.map((_, idx) => `
+        <button type="button" class="gallery-dot-btn ${idx === 0 ? 'active' : ''}" data-idx="${idx}" aria-label="Show slide ${idx + 1}"></button>
+      `).join('');
+    } else {
+      dotsWrap.innerHTML = '';
+    }
+  };
+
+  if (swipeSlides && dotsWrap) {
+    swipeSlides.dataset.renderedProductId = '';
+    renderMobileSwipeSlides();
+
+    if (!window._umGalleryMqBound && window.matchMedia) {
+      window._umGalleryMqBound = true;
+      const mq = window.matchMedia('(max-width: 767px)');
+      const onMqChange = () => {
+        renderThumbs();
+        renderMobileSwipeSlides();
+        ensureDesktopMedia(activeStageMedia);
+      };
+      if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onMqChange);
+      else if (typeof mq.addListener === 'function') mq.addListener(onMqChange);
+    }
+
+    const syncActiveSlide = (idx) => {
+      dotsWrap.querySelectorAll('.gallery-dot-btn').forEach((d, i) => d.classList.toggle('active', i === idx));
+      thumbsCol.querySelectorAll('.thumb-item').forEach((t, i) => t.classList.toggle('active', i === idx));
+      if (galleryImgs[idx] && !/\.(mp4|webm|ogg)$/i.test(galleryImgs[idx])) {
+        activeStageMedia = galleryImgs[idx];
+        ensureDesktopMedia(activeStageMedia);
+      }
+    };
+
+    if (!swipeSlides.dataset.eventsBound) {
+      swipeSlides.dataset.eventsBound = 'true';
+      let scrollTimer;
+      swipeSlides.addEventListener('scroll', () => {
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          const w = swipeSlides.clientWidth || 1;
+          const idx = Math.max(0, Math.min(galleryImgs.length - 1, Math.round(swipeSlides.scrollLeft / w)));
+          syncActiveSlide(idx);
+        }, 60);
+      }, { passive: true });
+
+      dotsWrap.addEventListener('click', (e) => {
+        const dot = e.target.closest('.gallery-dot-btn');
+        if (!dot) return;
+        const idx = Number(dot.getAttribute('data-idx')) || 0;
+        swipeSlides.scrollTo({ left: idx * swipeSlides.clientWidth, behavior: 'smooth' });
+        syncActiveSlide(idx);
+      });
+
+      swipeSlides.addEventListener('click', (e) => {
+        const playBtn = e.target.closest('.gallery-video-play-btn');
+        if (!playBtn) return;
+        const vSrc = playBtn.getAttribute('data-video-src');
+        const card = playBtn.closest('.gallery-video-poster-card');
+        if (vSrc && card) {
+          card.innerHTML = `<video src="${escapeHtml(vSrc)}" controls autoplay playsinline preload="none" style="width:100%; height:100%; max-height:100%; border-radius:10px;"></video>`;
+        }
+      });
+    }
+  }
 
   if (!thumbsCol.dataset.eventsBound) {
     thumbsCol.dataset.eventsBound = 'true';
@@ -129,7 +410,12 @@ function renderProductPage(p) {
       const item = e.target.closest('.thumb-item');
       if (item) {
         const imgUrl = item.getAttribute('data-img');
+        const idx = Number(item.getAttribute('data-idx')) || 0;
         if (imgUrl) switchGalleryImage(imgUrl, item);
+        if (swipeSlides && window.innerWidth <= 767) {
+          swipeSlides.scrollTo({ left: idx * swipeSlides.clientWidth, behavior: 'smooth' });
+          dotsWrap?.querySelectorAll('.gallery-dot-btn').forEach((d, i) => d.classList.toggle('active', i === idx));
+        }
       }
     });
   }
@@ -238,12 +524,54 @@ function renderProductPage(p) {
 /* ==========================================================================
    IMAGE GALLERY & INTERACTIVE MAGNIFIER ZOOM LENS (AMAZON LOUPE)
    ========================================================================== */
+function injectLcpPreload(imgUrl) {
+  if (!imgUrl || document.getElementById('dynamicProductLcpPreload')) return;
+  const info = window.UM_IMG ? window.UM_IMG.webpInfo(imgUrl) : { normalized: imgUrl, srcset: '' };
+  const link = document.createElement('link');
+  link.id = 'dynamicProductLcpPreload';
+  link.rel = 'preload';
+  link.as = 'image';
+  link.setAttribute('fetchpriority', 'high');
+  if (info.srcset) {
+    link.type = 'image/webp';
+    link.imageSrcset = info.srcset;
+    link.imageSizes = '(max-width: 767px) 92vw, 460px';
+  } else {
+    link.href = info.normalized;
+  }
+  document.head.appendChild(link);
+}
+
+function setDesktopStageMedia(imgSrc, altText) {
+  const mainImg = document.getElementById('mainStageImg');
+  if (!mainImg) return;
+  const info = window.UM_IMG ? window.UM_IMG.webpInfo(imgSrc) : { normalized: imgSrc, srcset: '' };
+  let mainWebpSource = document.getElementById('mainStageWebpSource');
+  mainImg.dataset.webpFallbackApplied = '';
+
+  if (info.srcset) {
+    if (!mainWebpSource) {
+      mainWebpSource = document.createElement('source');
+      mainWebpSource.id = 'mainStageWebpSource';
+      mainWebpSource.type = 'image/webp';
+      mainImg.parentNode?.insertBefore(mainWebpSource, mainImg);
+    }
+    mainWebpSource.srcset = info.srcset;
+    mainWebpSource.sizes = '460px';
+  } else if (mainWebpSource) {
+    mainWebpSource.removeAttribute('srcset');
+    mainWebpSource.removeAttribute('sizes');
+  }
+
+  mainImg.src = info.normalized;
+  if (altText) mainImg.alt = altText;
+}
+
 function switchGalleryImage(imgSrc, thumbEl) {
   document.querySelectorAll('.thumb-item').forEach(t => t.classList.remove('active'));
-  thumbEl.classList.add('active');
+  if (thumbEl) thumbEl.classList.add('active');
 
-  const mainImg = document.getElementById('mainStageImg');
-  mainImg.src = imgSrc;
+  setDesktopStageMedia(imgSrc, currentProduct?.name || 'Product Photo');
   setupImageZoom(imgSrc);
 }
 
@@ -255,13 +583,37 @@ function setupImageZoom(imgSrc) {
 
   if (!stage || !img || !lens || !result) return;
 
-  // Set background of zoom window to image
-  result.style.backgroundImage = `url('${imgSrc}')`;
+  // Defer high-res zoom image fetch strictly until hover/click/tap on desktop
+  result.style.backgroundImage = '';
+  let zoomLoaded = false;
+  const safeUrl = String(imgSrc || '').replace(/['"\\]/g, '\\$&');
+  const ensureZoomLoaded = () => {
+    if (!zoomLoaded && safeUrl) {
+      result.style.backgroundImage = `url('${safeUrl}')`;
+      zoomLoaded = true;
+    }
+  };
 
   stage.onmouseenter = () => {
     if (window.innerWidth > 1080) {
+      ensureZoomLoaded();
       lens.style.display = 'block';
       result.style.display = 'block';
+    }
+  };
+
+  stage.onclick = () => {
+    if (window.innerWidth > 1080) {
+      ensureZoomLoaded();
+      const open = result.style.display === 'block';
+      lens.style.display = open ? 'none' : 'block';
+      result.style.display = open ? 'none' : 'block';
+    }
+  };
+
+  stage.ontouchstart = () => {
+    if (window.innerWidth > 1080) {
+      ensureZoomLoaded();
     }
   };
 
@@ -272,6 +624,7 @@ function setupImageZoom(imgSrc) {
 
   stage.onmousemove = (e) => {
     if (window.innerWidth <= 1080) return;
+    ensureZoomLoaded();
 
     const rect = stage.getBoundingClientRect();
     const x = e.clientX - rect.left - (lens.offsetWidth / 2);
@@ -328,26 +681,81 @@ function setupPincodeChecker() {
 
     resultMsg.innerHTML = `
       <span style="color: #007600; font-weight: 700;">✓ In Stock for PIN ${code}</span><br>
-      <span>${deliveryLabel} by <strong>${dateStr}</strong>. Order within 3 hrs.</span>
+      <span>${deliveryLabel} by <strong>${dateStr}</strong>.</span>
     `;
   });
 }
 
 /* ==========================================================================
-   TABS SWITCHER
+   TABS & MOBILE ACCORDIONS SWITCHER
    ========================================================================== */
 function setupTabs() {
   const tabs = document.querySelectorAll('.product-tab-btn');
   tabs.forEach(tab => {
     tab.addEventListener('click', () => {
       tabs.forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.tab-content-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-content-panel').forEach(p => {
+        p.classList.remove('active');
+        p.classList.remove('accordion-open');
+      });
 
       tab.classList.add('active');
-      const targetPanel = document.getElementById(tab.getAttribute('data-target'));
-      if (targetPanel) targetPanel.classList.add('active');
+      const targetId = tab.getAttribute('data-target');
+      const targetPanel = document.getElementById(targetId);
+      if (targetPanel) {
+        targetPanel.classList.add('active');
+        targetPanel.classList.add('accordion-open');
+      }
+      document.querySelectorAll('.mobile-accordion-trigger').forEach(btn => {
+        btn.setAttribute('aria-expanded', btn.getAttribute('data-acc-target') === targetId ? 'true' : 'false');
+      });
     });
   });
+
+  const accTriggers = document.querySelectorAll('.mobile-accordion-trigger');
+  accTriggers.forEach(trigger => {
+    trigger.addEventListener('click', () => {
+      const targetId = trigger.getAttribute('data-acc-target');
+      const panel = document.getElementById(targetId);
+      if (!panel) return;
+      const isOpen = panel.classList.contains('accordion-open');
+      panel.classList.toggle('accordion-open', !isOpen);
+      trigger.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+    });
+  });
+}
+
+async function loadRelatedProducts(current) {
+  const section = document.getElementById('relatedProductsSection');
+  const grid = document.getElementById('relatedProductsGrid');
+  if (!section || !grid || !current) return;
+
+  try {
+    const res = await fetch('/api/products');
+    const data = await res.json();
+    if (!data.success || !Array.isArray(data.products)) return;
+
+    const others = data.products.filter(p => p.id !== current.id);
+    const sameCategory = others.filter(p => p.categorySlug === current.categorySlug || p.category === current.category);
+    const remaining = others.filter(p => !sameCategory.includes(p));
+    const list = [...sameCategory, ...remaining].slice(0, 4);
+
+    if (list.length === 0) return;
+
+    grid.innerHTML = list.map(p => {
+      const pic = window.UM_IMG
+        ? window.UM_IMG.pictureHtml(p.image, p.name, { width: 240, height: 240, sizes: '(max-width: 767px) 46vw, 240px', loading: 'lazy' })
+        : `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" width="240" height="240" loading="lazy">`;
+      return `
+        <a href="product.html?id=${encodeURIComponent(p.id)}" class="related-card">
+          <div class="related-card-img-wrap">${pic}</div>
+          <div class="related-card-name">${escapeHtml(p.name)}</div>
+          <div class="related-card-price">₹${escapeHtml(p.price)}</div>
+        </a>
+      `;
+    }).join('');
+    section.style.display = 'block';
+  } catch (_) {}
 }
 
 /* ==========================================================================
@@ -385,8 +793,125 @@ function handleBuyNow(product) {
 }
 
 /* ==========================================================================
-   CUSTOMER REVIEWS & RATING SUBMISSION
+   CUSTOMER REVIEWS & RATING SUBMISSION (Data-Driven Only)
    ========================================================================== */
+function openReviewsSectionAndScroll() {
+  const revTabBtn = document.getElementById('reviewsTab');
+  if (revTabBtn) revTabBtn.click();
+  const revAccBtn = document.querySelector('.mobile-accordion-trigger[data-acc-target="tabReviews"]');
+  const revPanel = document.getElementById('tabReviews');
+  if (revPanel) revPanel.classList.add('accordion-open');
+  if (revAccBtn) revAccBtn.setAttribute('aria-expanded', 'true');
+  const formEl = document.getElementById('reviewFormSection') || revPanel;
+  if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderDynamicReviewBreakdown(reviews) {
+  const box = document.getElementById('ratingOverviewBox');
+  if (!box) return;
+  if (!Array.isArray(reviews) || reviews.length === 0) {
+    box.innerHTML = `
+      <div class="big-rating-number" style="font-size:1.35rem; color:#43594F;">No reviews yet</div>
+      <div style="font-size:0.88rem; color:#43594F; margin-top:6px;">Be the first to review this formulation below.</div>
+    `;
+    return;
+  }
+  const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  let sum = 0;
+  for (const r of reviews) {
+    const val = Math.max(1, Math.min(5, Math.round(Number(r.rating) || 1)));
+    counts[val]++;
+    sum += val;
+  }
+  const total = reviews.length;
+  const avg = (sum / total).toFixed(1);
+  const fullStars = '★'.repeat(Math.round(sum / total));
+  box.innerHTML = `
+    <div class="big-rating-number">${avg}</div>
+    <div style="color:#FFA41C; font-size:1.2rem; margin-bottom:4px;">${fullStars}</div>
+    <div style="font-size:0.85rem; color:#43594F; margin-bottom:16px;">Based on ${total} verified review${total === 1 ? '' : 's'}</div>
+    ${[5, 4, 3, 2, 1].map(star => {
+      const pct = Math.round((counts[star] / total) * 100);
+      return `
+        <div class="rating-bar-row">
+          <span>${star} star</span>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          <span>${pct}%</span>
+        </div>
+      `;
+    }).join('')}
+  `;
+}
+
+async function loadReviewEligibility(productId) {
+  const statusEl = document.getElementById('reviewEligibilityStatus');
+  const formEl = document.getElementById('newReviewForm');
+  const orderWrap = document.getElementById('reviewOrderSelectWrap');
+  const orderSel = document.getElementById('reviewOrderSelect');
+  const authorEl = document.getElementById('reviewAuthor');
+  if (!statusEl || !formEl) return;
+
+  try {
+    const res = await fetch(`/api/reviews/${encodeURIComponent(productId)}/eligibility`, {
+      credentials: 'include'
+    });
+    const data = await res.json();
+
+    if (!data || !data.authenticated) {
+      formEl.style.display = 'none';
+      statusEl.innerHTML = `Only customers with a delivered order for this product can leave a review. <a href="signin.html" style="color:var(--green-primary); font-weight:700; text-decoration:underline;">Sign in to your account</a> to check eligibility.`;
+      return;
+    }
+
+    if (data.eligible && Array.isArray(data.eligibleOrders) && data.eligibleOrders.length > 0) {
+      statusEl.textContent = `Eligible delivered order${data.eligibleOrders.length > 1 ? 's' : ''} found (${data.eligibleOrders.length} order item remaining to review). Submitted reviews are published after moderation approval.`;
+      if (orderWrap && orderSel) {
+        orderSel.innerHTML = data.eligibleOrders.map((o) => {
+          const dt = o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+          return `<option value="${escapeHtml(o.orderId)}">Order #${escapeHtml(o.orderId)}${dt ? ` (${escapeHtml(dt)})` : ''} — ${escapeHtml(o.orderStatus || o.paymentStatus)}</option>`;
+        }).join('');
+        orderWrap.style.display = 'block';
+      }
+      if (authorEl && data.userName && !authorEl.value) {
+        authorEl.value = data.userName;
+      }
+      formEl.style.display = 'block';
+    } else if (Number(data.alreadyReviewedCount) > 0) {
+      formEl.style.display = 'none';
+      statusEl.textContent = 'Thank you! You have already submitted a review for each delivered order of this formulation.';
+    } else {
+      formEl.style.display = 'none';
+      statusEl.textContent = 'Reviews are limited to verified customers with a delivered order for this product.';
+    }
+  } catch (err) {
+    formEl.style.display = 'none';
+    statusEl.textContent = 'Reviews are limited to verified purchasers of this formulation.';
+  }
+}
+
+function sanitizeReviewInputText(raw, maxLen = 2000) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[<>]/g, '')
+    .replace(/(?:https?:\/\/|ftp:\/\/|mailto:|tel:|javascript:|vbscript:|data:)\S*/gi, '')
+    .replace(/\bwww\.[^\s]+/gi, '')
+    .replace(/\b(?=[a-z0-9.-]*[a-z])[a-z0-9-]{2,}(?:\.[a-z0-9-]+)*\.(?:com|org|net|co\.in|in|co|io|ly|me|biz|info|xyz|top|site|online|shop|store|link|click|app|dev|ai)\b(?:\/\S*)?/g, '')
+    .replace(/\b(?=[A-Z0-9.-]*[A-Z])[A-Z0-9-]{2,}(?:\.[A-Z0-9-]+)*\.(?:COM|ORG|NET|CO\.IN|IN|CO|IO|LY|BIZ|INFO|XYZ)\b(?:\/\S*)?/g, '')
+    .replace(/\b(?=[a-zA-Z0-9.-]*[a-zA-Z])[a-zA-Z0-9-]{2,}(?:\.[a-zA-Z0-9-]+)*\.(?:com|org|net|co\.in|in|co|io|ly|me|biz|info|xyz|top|site|online|shop|store|link|click|app|dev|ai)\/\S*/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function createTextEl(tag, className, text, styleText = '') {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (styleText) el.setAttribute('style', styleText);
+  if (text !== undefined && text !== null) el.textContent = String(text);
+  return el;
+}
+
 async function loadReviews(productId) {
   const container = document.getElementById('customerReviewsContainer');
   if (!container) return;
@@ -394,25 +919,45 @@ async function loadReviews(productId) {
   try {
     const res = await fetch(`/api/reviews/${productId}`);
     const data = await res.json();
+    const reviews = (data.success && Array.isArray(data.reviews)) ? data.reviews : [];
+    renderDynamicReviewBreakdown(reviews);
 
-    if (data.success && data.reviews && data.reviews.length) {
-      container.innerHTML = data.reviews.map(r => `
-        <div class="customer-review-item">
-          <div class="review-author-line">
-            <div class="review-avatar-circ">${escapeHtml(r.author ? r.author.charAt(0) : 'U')}</div>
-            <span class="review-author-name">${escapeHtml(r.author)}</span>
-            ${r.verifiedPurchase ? '<span class="review-badge-verified">✓ Verified Purchase</span>' : ''}
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="color:#FFA41C; font-size:0.9rem;">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5)))}</span>
-            <span class="review-title-bold">${escapeHtml(r.title)}</span>
-          </div>
-          <div style="font-size:0.75rem; color:#565959; margin-bottom:6px;">Reviewed in ${escapeHtml(r.location || 'India')} on ${escapeHtml(r.date)}</div>
-          <p class="review-text-content">${escapeHtml(r.body)}</p>
-        </div>
-      `).join('');
+    container.replaceChildren();
+
+    if (reviews.length) {
+      const frag = document.createDocumentFragment();
+      reviews.forEach(r => {
+        const cleanAuthor = sanitizeReviewInputText(r.author || 'Verified Customer', 80) || 'Verified Customer';
+        const cleanLocation = sanitizeReviewInputText(r.location || 'India', 100) || 'India';
+        const cleanTitle = sanitizeReviewInputText(r.title || '', 150);
+        const cleanBody = sanitizeReviewInputText(r.body || '', 2000);
+        const cleanDate = String(r.date || '');
+
+        const item = createTextEl('div', 'customer-review-item');
+
+        const authorLine = createTextEl('div', 'review-author-line');
+        authorLine.appendChild(createTextEl('div', 'review-avatar-circ', cleanAuthor.charAt(0).toUpperCase() || 'U'));
+        authorLine.appendChild(createTextEl('span', 'review-author-name', cleanAuthor));
+        if (r.verifiedPurchase) {
+          authorLine.appendChild(createTextEl('span', 'review-badge-verified', '✓ Verified purchase'));
+        }
+        item.appendChild(authorLine);
+
+        const ratingRow = createTextEl('div', '', null, 'display:flex; align-items:center; gap:8px;');
+        const starsSpan = createTextEl('span', '', '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 1))), 'color:#FFA41C; font-size:0.9rem;');
+        ratingRow.appendChild(starsSpan);
+        ratingRow.appendChild(createTextEl('span', 'review-title-bold', cleanTitle));
+        item.appendChild(ratingRow);
+
+        const metaDiv = createTextEl('div', '', `Reviewed in ${cleanLocation} on ${cleanDate}`, 'font-size:0.75rem; color:#565959; margin-bottom:6px;');
+        item.appendChild(metaDiv);
+
+        item.appendChild(createTextEl('p', 'review-text-content', cleanBody));
+        frag.appendChild(item);
+      });
+      container.appendChild(frag);
     } else {
-      container.innerHTML = `<p style="color:#565959; font-size:0.9rem;">No reviews yet. Be the first to review this Ayurvedic preparation!</p>`;
+      container.appendChild(createTextEl('p', '', 'No reviews yet. Be the first to review this Ayurvedic preparation!', 'color:#43594F; font-size:0.92rem;'));
     }
   } catch (err) {
     console.error("Error loading reviews:", err);
@@ -420,35 +965,68 @@ async function loadReviews(productId) {
 }
 
 function setupReviewForm(productId) {
+  const countLink = document.getElementById('ratingsCountLink');
+  if (countLink) {
+    countLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      openReviewsSectionAndScroll();
+    });
+  }
+
   const form = document.getElementById('newReviewForm');
   if (!form) return;
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const author = document.getElementById('reviewAuthor').value.trim();
+    const msgEl = document.getElementById('reviewSubmitMsg');
+    const rawAuthor = document.getElementById('reviewAuthor').value.trim();
     const rating = document.getElementById('reviewRating').value;
-    const title = document.getElementById('reviewTitle').value.trim();
-    const body = document.getElementById('reviewBody').value.trim();
+    const rawTitle = document.getElementById('reviewTitle').value.trim();
+    const rawBody = document.getElementById('reviewBody').value.trim();
+    const orderId = document.getElementById('reviewOrderSelect')?.value || '';
 
-    if (!author || !body) {
-      alert("Please enter your name and review thoughts.");
+    const showMsg = (txt, ok) => {
+      if (!msgEl) return;
+      msgEl.style.display = 'block';
+      msgEl.style.background = ok ? '#DCFCE7' : '#FEE2E2';
+      msgEl.style.color = ok ? '#14532D' : '#991B1B';
+      msgEl.textContent = txt;
+    };
+
+    if (rawAuthor.length > 80 || rawTitle.length > 150 || rawBody.length > 2000) {
+      showMsg('Review text exceeds maximum allowed length (Name: 80, Headline: 150, Review: 2000 characters).', false);
+      return;
+    }
+
+    const author = sanitizeReviewInputText(rawAuthor, 80);
+    const title = sanitizeReviewInputText(rawTitle, 150);
+    const body = sanitizeReviewInputText(rawBody, 2000);
+
+    if (author.length < 2 || !rating || body.length < 10) {
+      showMsg('Please provide your name, a star rating (1–5), and at least 10 characters without HTML tags or web links.', false);
       return;
     }
 
     try {
-      const res = await fetch(`/api/reviews/${productId}`, {
+      const res = await fetch(`/api/reviews/${encodeURIComponent(productId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ author, rating, title, body })
+        credentials: 'include',
+        body: JSON.stringify({ author, rating: Number(rating), title, body, orderId: orderId || undefined })
       });
       const data = await res.json();
-      if (data.success) {
-        showToast("Review submitted successfully! Dhanyavaad 🌿");
+      if (res.ok && data.success) {
+        showMsg(data.message || 'Review submitted and awaiting moderation approval.', true);
+        showToast('Verified review submitted for moderation approval 🌿');
         form.reset();
+        loadReviewEligibility(productId);
         loadReviews(productId);
+      } else {
+        showMsg(data.message || 'Could not submit review.', false);
       }
     } catch (err) {
       console.error("Error submitting review:", err);
+      showMsg('Network error submitting review. Please try again.', false);
     }
   });
 }
@@ -465,6 +1043,10 @@ function getClientSessionId() {
 function setupActiveUsersTracker() {
   const el = document.getElementById('liveUsersCount');
   if (!el) return;
+  const pillEl = el.closest('.live-users-pill');
+  if (pillEl && (pillEl.hasAttribute('hidden') || window.getComputedStyle(pillEl).display === 'none')) {
+    return;
+  }
 
   const sessionId = getClientSessionId();
 
@@ -512,18 +1094,21 @@ function updateProductUserDisplay(activeCount, totalCount) {
     el.textContent = activeCount;
   }
   const totalEl = document.getElementById('totalUsersCount');
-  if (totalEl && totalCount) {
-    totalEl.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') + '+' : totalCount;
+  if (totalEl && totalCount !== undefined && totalCount !== null) {
+    totalEl.textContent = typeof totalCount === 'number' ? totalCount.toLocaleString('en-IN') : String(totalCount);
   }
 }
 
 function updateCartBadge() {
   const badge = document.getElementById('cartBadgeCount');
-  if (!badge) return;
   const cart = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
-  const count = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
-  badge.textContent = count;
-  badge.style.display = count > 0 ? 'flex' : 'none';
+  const count = cart.reduce((sum, item) => sum + (Number(item.quantity ?? item.qty ?? 1) || 0), 0);
+  if (badge) {
+    badge.textContent = count;
+    badge.style.display = count > 0 ? 'flex' : 'none';
+  }
+  const drawerBadge = document.getElementById('mobileDrawerCartCount');
+  if (drawerBadge) drawerBadge.textContent = String(count);
 }
 
 function showToast(message) {
@@ -708,20 +1293,24 @@ function renderSearchDropdown(products, query) {
     return;
   }
 
-  const itemsHtml = products.map(p => `
+  const itemsHtml = products.map(p => {
+    const rVal = Number(p.rating);
+    const rCnt = Number(p.ratingCount);
+    const hasRating = Number.isFinite(rVal) && rVal > 0 && Number.isFinite(rCnt) && rCnt > 0;
+    return `
     <a href="product.html?id=${encodeURIComponent(p.id)}" class="search-dropdown-item">
       <img src="${escapeHtml(p.image)}" class="search-item-thumb" alt="${escapeHtml(p.name)}">
       <div class="search-item-info">
         <span class="search-item-name">${highlightMatch(p.name, query)}</span>
         <div class="search-item-cat">
           <span>🌿 ${escapeHtml(p.category)}</span>
-          <span>&bull;</span>
-          <span>★ ${escapeHtml(p.rating)}</span>
+          ${hasRating ? `<span>&bull;</span><span>★ ${escapeHtml(rVal.toFixed(1))} (${escapeHtml(rCnt)})</span>` : '<span>&bull;</span><span>No reviews yet</span>'}
         </div>
       </div>
       <div class="search-item-price">₹${escapeHtml(p.price)}</div>
     </a>
-  `).join('');
+  `;
+  }).join('');
 
   dropdown.innerHTML = `
     <div class="search-dropdown-header">

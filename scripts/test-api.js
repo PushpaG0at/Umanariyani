@@ -236,13 +236,21 @@ async function runTests() {
     }
   });
 
-  // 5. Auth Two-Step OTP Verification Flow
+  // 5. Auth Two-Step OTP Verification Flow (self-provisioned ephemeral test customer; does not depend on seed users)
   let authCookie = '';
+  const ephemeralCustomerEmail = `api_customer_${Date.now()}@umanarayni-test.com`;
+  const ephemeralCustomerPassword = 'Ayurveda_Test_Pass_2026!';
+  const ephemeralCustomerId = `usr_api_test_${Date.now()}`;
+  const hashedCustPwd = await bcrypt.hash(ephemeralCustomerPassword, 10);
+  await db.query(`
+    INSERT INTO users (id, name, email, password, role, is_verified, joinedDate)
+    VALUES (?, 'API Test Customer', ?, ?, 'user', TRUE, NOW())
+  `, [ephemeralCustomerId, ephemeralCustomerEmail, hashedCustPwd]);
 
   await test('POST /api/auth/login validates credentials and triggers Step 1 OTP dispatch', async () => {
     const res = await request('POST', '/api/auth/login', {
-      email: 'pushpendra@example.com',
-      password: 'ayurveda_pass'
+      email: ephemeralCustomerEmail,
+      password: ephemeralCustomerPassword
     });
     if ((res.status === 200 && res.data.success && res.data.requireOtp) || (res.data && res.data.retryAfter)) {
       // Step 1 passed (either fresh OTP dispatched or rate-limit cooldown enforced)
@@ -259,10 +267,10 @@ async function runTests() {
     const testOtp = '753190';
     const hashedOtp = await bcrypt.hash(testOtp, 10);
     const expiry = new Date(Date.now() + 5 * 60 * 1000);
-    await db.saveUserOtp('pushpendra@example.com', hashedOtp, expiry);
+    await db.saveUserOtp(ephemeralCustomerEmail, hashedOtp, expiry);
 
     const res = await request('POST', '/api/verify-otp', {
-      identifier: 'pushpendra@example.com',
+      identifier: ephemeralCustomerEmail,
       otp: testOtp
     });
     if (res.status !== 200 || !res.data.success || !res.data.user) {
@@ -283,7 +291,7 @@ async function runTests() {
 
   await test('POST /api/resend-otp respects cooldown rate limiter or dispatches fresh OTP', async () => {
     const res = await request('POST', '/api/resend-otp', {
-      identifier: 'pushpendra@example.com'
+      identifier: ephemeralCustomerEmail
     });
     if (res.status === 200 && res.data.success) {
       // Fresh OTP dispatched
@@ -371,12 +379,15 @@ async function runTests() {
   });
 
   await test('Admin user (ADMIN_EMAIL) receives role: admin and redirectUrl: /admin.html on OTP verification', async () => {
-    const adminEmails = (process.env.ADMIN_EMAIL || process.env.ADMIN_EMAILS || 'admin@umanarayni.com,raoa6526@gmail.com,singhpushpendra95734@gmail.com')
+    const adminEmails = (process.env.ADMIN_EMAIL || '')
       .split(',')
       .map(e => e.trim().toLowerCase())
       .filter(Boolean);
+    if (adminEmails.length === 0) {
+      throw new Error('ADMIN_EMAIL environment variable must be configured to run admin API tests');
+    }
     const adminEmail = adminEmails[0]; // primary admin
-    const pushpendraAdminEmail = adminEmails.find(e => e.includes('pushpendra')) || (adminEmails[1] || 'singhpushpendra95734@gmail.com');
+    const secondaryAdminEmail = adminEmails[1] || null;
 
     // 1. Ensure primary admin exists in DB
     const existingAdmin = await db.findUserByIdentifier(adminEmail);
@@ -415,35 +426,37 @@ async function runTests() {
       throw new Error(`Expected authenticated admin GET /admin to return 200 OK, got: ${adminPageRes.status}`);
     }
 
-    // 2. Ensure secondary admin email (singhpushpendra95734@gmail.com) exists and verifies role: admin on OTP verification
-    const existingPAdmin = await db.findUserByIdentifier(pushpendraAdminEmail);
-    if (!existingPAdmin) {
-      const pHashPass = await bcrypt.hash('admin_secure_pass', 10);
-      await db.query(`
-        INSERT INTO users (id, name, email, password, role, is_verified, joinedDate)
-        VALUES ('usr_admin_pushpendra', 'Pushpendra Admin', ?, ?, 'user', TRUE, NOW())
-      `, [pushpendraAdminEmail, pHashPass]);
-    }
+    // 2. Ensure secondary admin email (if multiple ADMIN_EMAIL entries configured) receives role: admin on OTP verification
+    if (secondaryAdminEmail) {
+      const existingSecondary = await db.findUserByIdentifier(secondaryAdminEmail);
+      if (!existingSecondary) {
+        const sHashPass = await bcrypt.hash('admin_secure_pass', 10);
+        await db.query(`
+          INSERT INTO users (id, name, email, password, role, is_verified, joinedDate)
+          VALUES ('usr_admin_secondary', 'Secondary Admin', ?, ?, 'user', TRUE, NOW())
+        `, [secondaryAdminEmail, sHashPass]);
+      }
 
-    const pTestOtp = '849202';
-    const pHashedOtp = await bcrypt.hash(pTestOtp, 10);
-    await db.saveUserOtp(pushpendraAdminEmail, pHashedOtp, new Date(Date.now() + 5 * 60 * 1000));
+      const sTestOtp = '849202';
+      const sHashedOtp = await bcrypt.hash(sTestOtp, 10);
+      await db.saveUserOtp(secondaryAdminEmail, sHashedOtp, new Date(Date.now() + 5 * 60 * 1000));
 
-    const pRes = await request('POST', '/api/verify-otp', {
-      identifier: pushpendraAdminEmail,
-      otp: pTestOtp
-    });
+      const sRes = await request('POST', '/api/verify-otp', {
+        identifier: secondaryAdminEmail,
+        otp: sTestOtp
+      });
 
-    if (pRes.status !== 200 || !pRes.data.success) {
-      throw new Error(`Secondary admin OTP verification failed: ${JSON.stringify(pRes.data)}`);
-    }
-    if (pRes.data.role !== 'admin' || pRes.data.redirectUrl !== '/admin.html') {
-      throw new Error(`Expected ${pushpendraAdminEmail} to receive role 'admin' and redirectUrl '/admin.html', got: ${JSON.stringify(pRes.data)}`);
-    }
+      if (sRes.status !== 200 || !sRes.data.success) {
+        throw new Error(`Secondary admin OTP verification failed: ${JSON.stringify(sRes.data)}`);
+      }
+      if (sRes.data.role !== 'admin' || sRes.data.redirectUrl !== '/admin.html') {
+        throw new Error(`Expected ${secondaryAdminEmail} to receive role 'admin' and redirectUrl '/admin.html', got: ${JSON.stringify(sRes.data)}`);
+      }
 
-    const pUser = await db.findUserByIdentifier(pushpendraAdminEmail);
-    if (!pUser || pUser.role !== 'admin') {
-      throw new Error(`Expected ${pushpendraAdminEmail} to have role 'admin' in database, got: ${pUser ? pUser.role : 'not found'}`);
+      const sUser = await db.findUserByIdentifier(secondaryAdminEmail);
+      if (!sUser || sUser.role !== 'admin') {
+        throw new Error(`Expected ${secondaryAdminEmail} to have role 'admin' in database, got: ${sUser ? sUser.role : 'not found'}`);
+      }
     }
   });
 
@@ -636,6 +649,9 @@ async function runTests() {
       throw new Error(`Expected 409 Conflict with duplicate: true for repeated UTR, got ${dupRes.status}`);
     }
   });
+
+  // Clean up ephemeral test customer created above
+  await db.query('DELETE FROM users WHERE id = ?', [ephemeralCustomerId]).catch(() => {});
 
   console.log(`\n==================================================`);
   console.log(`RESULTS: ${passed} Passed, ${failed} Failed`);

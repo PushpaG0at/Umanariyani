@@ -13,6 +13,7 @@ let catalogProductsCache = [];
 let reconcileOrdersCache = {};
 let currentEditingGallery = [];
 let isSettingUpTotp = false;
+let currentReviewFilter = 'pending';
 
 // Strict HTML escaping utility for XSS defense
 function escapeHtml(str) {
@@ -72,7 +73,7 @@ async function verifyAdminAuth() {
     const res = await fetch('/api/auth/me', { credentials: 'include' });
     const data = await res.json();
 
-    if (!data || !data.authenticated || !data.user || data.user.role !== 'admin') {
+    if (!data || !data.authenticated || !data.user || data.user.role !== 'admin' || !data.user.totpVerified) {
       if (emailSpan) emailSpan.textContent = 'Session Error';
       if (legacyEmailSpan) legacyEmailSpan.textContent = 'Session Error';
       showAdminLoginModal();
@@ -162,7 +163,7 @@ function renderCurrentEditingGallery() {
     item.innerHTML = `
       <button type="button" class="btn-remove-media" title="Delete this asset from product" data-action="remove-media" data-index="${index}">&times;</button>
       ${isVid 
-        ? `<video src="${escapeHtml(mUrl)}" muted autoplay loop playsinline></video><span class="badge-type"><i class="fa-solid fa-video"></i> Video</span>`
+        ? `<video src="${escapeHtml(mUrl)}" preload="none" muted playsinline></video><span class="badge-type"><i class="fa-solid fa-video"></i> Video</span>`
         : `<img src="${escapeHtml(mUrl)}" alt="Product media ${index + 1}"><span class="badge-type"><i class="fa-solid fa-image"></i> Image</span>`
       }
     `;
@@ -224,12 +225,14 @@ async function loadCatalogProducts() {
             ${escapeHtml(herbs + extraHerbs) || 'Classical herbs'}
           </td>
           <td style="text-align: right; white-space: nowrap;">
-            <button type="button" class="btn-edit-prod" data-action="edit-product" data-id="${escapeHtml(p.id)}">
-              <i class="fa-solid fa-pen-to-square"></i> Edit
-            </button>
-            <button type="button" class="btn-delete-prod" data-action="delete-product" data-id="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">
-              <i class="fa-solid fa-trash-can"></i> Delete
-            </button>
+            <div class="admin-row-actions">
+              <button type="button" class="btn-edit-prod" data-action="edit-product" data-id="${escapeHtml(p.id)}">
+                <i class="fa-solid fa-pen-to-square"></i> Edit
+              </button>
+              <button type="button" class="btn-delete-prod" data-action="delete-product" data-id="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">
+                <i class="fa-solid fa-trash-can"></i> Delete
+              </button>
+            </div>
           </td>
         </tr>
       `;
@@ -319,13 +322,19 @@ async function handleDeleteProduct(id, name) {
 /**
  * 4. UPI / UTR Reconciliation Functions
  */
-async function loadPendingUtrOrders() {
+async function loadPendingUtrOrders(searchQuery = '') {
   const tbody = document.getElementById('reconcileTableBody');
   const badge = document.getElementById('reconcileCountBadge');
   if (!tbody || !badge) return;
 
+  const searchInput = document.getElementById('reconcileSearchInput');
+  const cleanSearch = String(searchQuery !== undefined && searchQuery !== '' ? searchQuery : (searchInput?.value || '')).trim();
+  const apiUrl = cleanSearch
+    ? `/api/admin/reconciliation/pending-utr?q=${encodeURIComponent(cleanSearch)}`
+    : '/api/admin/reconciliation/pending-utr';
+
   try {
-    const res = await fetch('/api/admin/reconciliation/pending-utr', { credentials: 'include' });
+    const res = await fetch(apiUrl, { credentials: 'include' });
     const data = await res.json();
     const orders = data.orders || [];
 
@@ -341,7 +350,10 @@ async function loadPendingUtrOrders() {
     }
 
     if (orders.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#888;"><i class="fa-solid fa-circle-check" style="color:#2D6A4F;"></i> All manual UPI payments have been reconciled. No orders awaiting verification.</td></tr>`;
+      const emptyMsg = cleanSearch
+        ? `No pending UPI orders matching "${escapeHtml(cleanSearch)}".`
+        : 'All manual UPI payments have been reconciled. No orders awaiting verification.';
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#888;"><i class="fa-solid fa-circle-check" style="color:#2D6A4F;"></i> ${emptyMsg}</td></tr>`;
       return;
     }
 
@@ -355,6 +367,9 @@ async function loadPendingUtrOrders() {
       const addr = o.shipping_address_json || {};
       const addressLine1 = addr.addressLine1 || o.shippingAddress || 'Address details in notes';
       const cityStatePin = (addr.city && addr.state) ? `${addr.city}, ${addr.state} - ${addr.pincode}` : (o.city ? `${o.city}, ${o.state || ''} - ${o.pincode || ''}` : '');
+      const upiRefBadge = o.upiReference
+        ? `<div style="margin-top:4px; font-size:0.75rem; color:#1B4332;">UPI Ref (tn): <code class="reconcile-upi-ref" style="background:#ECFDF5; color:#065F46; padding:2px 6px; border-radius:4px; font-weight:600;">${escapeHtml(String(o.upiReference))}</code></div>`
+        : '';
 
       return `
         <tr id="reconcile-row-${o.id}">
@@ -379,15 +394,20 @@ async function loadPendingUtrOrders() {
             </div>
           </td>
           <td><span class="price-tag">₹${escapeHtml(String(o.total || 0))}</span></td>
-          <td><code style="background:#F3F4F6; padding:3px 8px; border-radius:4px; font-weight:700; color:#1F2937;">${escapeHtml(o.transactionId || 'None')}</code></td>
+          <td>
+            <div><code style="background:#F3F4F6; padding:3px 8px; border-radius:4px; font-weight:700; color:#1F2937;">${escapeHtml(o.transactionId || 'None')}</code></div>
+            ${upiRefBadge}
+          </td>
           <td><span style="font-size:0.82rem; color:#6B7280;">${ageText}</span></td>
           <td style="text-align: right;">
-            <button type="button" class="btn-approve-utr" data-action="reconcile-approve" data-id="${o.id}">
-              <i class="fa-solid fa-check"></i> Approve
-            </button>
-            <button type="button" class="btn-reject-utr" data-action="reconcile-reject" data-id="${o.id}">
-              <i class="fa-solid fa-xmark"></i> Reject
-            </button>
+            <div class="admin-row-actions">
+              <button type="button" class="btn-approve-utr" data-action="reconcile-approve" data-id="${o.id}">
+                <i class="fa-solid fa-check"></i> Approve
+              </button>
+              <button type="button" class="btn-reject-utr" data-action="reconcile-reject" data-id="${o.id}">
+                <i class="fa-solid fa-xmark"></i> Reject
+              </button>
+            </div>
           </td>
         </tr>
       `;
@@ -548,6 +568,17 @@ function initAdmin() {
   }
 
   // 2. Event Delegation for Dynamic Table and Gallery Action Buttons
+  const reconcileSearchInput = document.getElementById('reconcileSearchInput');
+  if (reconcileSearchInput) {
+    let searchTimer = null;
+    reconcileSearchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        loadPendingUtrOrders(reconcileSearchInput.value);
+      }, 220);
+    });
+  }
+
   document.addEventListener('click', (e) => {
     const target = e.target.closest('[data-action]');
     if (!target) return;
@@ -578,6 +609,17 @@ function initAdmin() {
         break;
       case 'reconcile-reject':
         if (id) reconcileUtrOrder(id, 'reject');
+        break;
+      case 'filter-reviews': {
+        const nextStatus = target.getAttribute('data-status') || 'pending';
+        loadReviewsModeration(nextStatus);
+        break;
+      }
+      case 'review-approve':
+        if (id) moderateReview(id, 'approve');
+        break;
+      case 'review-reject':
+        if (id) moderateReview(id, 'reject');
         break;
     }
   });
@@ -633,6 +675,8 @@ function initAdmin() {
 
           loadCatalogProducts();
           loadPendingUtrOrders();
+          loadReviewsModeration();
+          loadReviewAuditLogs();
         } else {
           showAdminLoginAlert(data.message || 'Authentication failed. Please verify credentials.');
         }
@@ -852,8 +896,205 @@ function initAdmin() {
     if (authorized) {
       loadCatalogProducts();
       loadPendingUtrOrders();
+      loadReviewsModeration();
+      loadReviewAuditLogs();
     }
   })();
+}
+
+function makeEl(tag, text, styleText = '', className = '') {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (styleText) el.setAttribute('style', styleText);
+  if (text !== undefined && text !== null) el.textContent = String(text);
+  return el;
+}
+
+function makeActionBtn(className, action, id, iconClass, labelText) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = className;
+  btn.setAttribute('data-action', action);
+  btn.setAttribute('data-id', String(id));
+  const icon = document.createElement('i');
+  icon.className = iconClass;
+  btn.appendChild(icon);
+  btn.appendChild(document.createTextNode(` ${labelText}`));
+  return btn;
+}
+
+function setTableMessageRow(tbody, colSpan, text, styleText) {
+  tbody.replaceChildren();
+  const tr = document.createElement('tr');
+  tr.appendChild(makeEl('td', text, styleText));
+  tr.firstChild.colSpan = colSpan;
+  tbody.appendChild(tr);
+}
+
+/**
+ * 5. Review Moderation & Audit Log Controllers (Approve / Reject ONLY; no manual rating edits)
+ */
+async function loadReviewsModeration(statusFilter = currentReviewFilter) {
+  currentReviewFilter = statusFilter || 'pending';
+  const tbody = document.getElementById('reviewModerationTableBody');
+  const badge = document.getElementById('reviewModerationCountBadge');
+  if (!tbody) return;
+
+  document.querySelectorAll('[data-action="filter-reviews"]').forEach((btn) => {
+    const active = btn.getAttribute('data-status') === currentReviewFilter;
+    btn.style.background = active ? '#1B4332' : '';
+    btn.style.color = active ? '#FFFFFF' : '';
+  });
+
+  try {
+    const res = await fetch(`/api/admin/reviews?status=${encodeURIComponent(currentReviewFilter)}`, {
+      credentials: 'include'
+    });
+    const data = await res.json();
+    const reviews = data.reviews || [];
+    const counts = data.counts || { pending: 0, approved: 0, rejected: 0 };
+
+    if (badge) {
+      badge.textContent = `${counts.pending || 0} Pending | ${counts.approved || 0} Approved`;
+    }
+
+    if (reviews.length === 0) {
+      const label = currentReviewFilter === 'all' ? '' : `${currentReviewFilter} `;
+      setTableMessageRow(tbody, 5, `No ${label}customer reviews found.`, 'text-align:center; padding:24px; color:#6B7280;');
+      return;
+    }
+
+    const statusColors = {
+      pending: 'display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#FEF3C7; color:#92400E;',
+      approved: 'display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#DCFCE7; color:#15803D;',
+      rejected: 'display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#FEE2E2; color:#991B1B;'
+    };
+
+    const frag = document.createDocumentFragment();
+    reviews.forEach((r) => {
+      const ratingNum = Math.max(1, Math.min(5, Number(r.rating) || 1));
+      const stars = '★'.repeat(ratingNum);
+      const pillStyle = statusColors[r.status] || statusColors.pending;
+      const canApprove = Boolean(r.verifiedPurchase && r.orderId && r.status !== 'approved');
+      const canReject = r.status !== 'rejected';
+
+      const tr = document.createElement('tr');
+      tr.id = `review-row-${String(r.id || '')}`;
+
+      const tdProduct = document.createElement('td');
+      tdProduct.appendChild(makeEl('div', r.productName || r.productId || '', 'font-weight:700; color:#1B4332; font-size:0.88rem;'));
+      const prodCodeWrap = document.createElement('div');
+      prodCodeWrap.setAttribute('style', 'font-size:0.75rem; color:#6B7280;');
+      prodCodeWrap.appendChild(makeEl('code', r.productId || ''));
+      tdProduct.appendChild(prodCodeWrap);
+      tr.appendChild(tdProduct);
+
+      const tdAuthor = document.createElement('td');
+      tdAuthor.appendChild(makeEl('div', r.author || '', 'font-weight:600; color:#111827;'));
+      const orderDiv = r.orderId
+        ? makeEl('div', `Order #${r.orderId}`, 'font-size:0.78rem; color:#4B5563;')
+        : makeEl('div', 'Unlinked / Legacy Seed', 'font-size:0.78rem; color:#B91C1C;');
+      tdAuthor.appendChild(orderDiv);
+      if (r.verifiedPurchase && r.orderId) {
+        tdAuthor.appendChild(makeEl('span', '✓ Verified purchase', 'font-size:0.72rem; color:#15803D; font-weight:700;'));
+      }
+      tr.appendChild(tdAuthor);
+
+      const tdBody = document.createElement('td');
+      tdBody.appendChild(makeEl('div', `${stars} (${ratingNum}/5)`, 'color:#B45309; font-size:0.9rem; font-weight:700;'));
+      tdBody.appendChild(makeEl('div', r.title || '', 'font-weight:600; font-size:0.85rem; margin:2px 0;'));
+      tdBody.appendChild(makeEl('div', r.body || '', 'font-size:0.82rem; color:#374151; line-height:1.4;'));
+      tr.appendChild(tdBody);
+
+      const tdStatus = document.createElement('td');
+      tdStatus.appendChild(makeEl('span', String(r.status || 'pending').toUpperCase(), pillStyle));
+      if (r.moderationNote) {
+        tdStatus.appendChild(makeEl('div', `Note: ${r.moderationNote}`, 'font-size:0.74rem; color:#6B7280; margin-top:4px;'));
+      }
+      tr.appendChild(tdStatus);
+
+      const tdActions = document.createElement('td');
+      tdActions.setAttribute('style', 'text-align:right; white-space:nowrap;');
+      const actionsWrap = makeEl('div', null, '', 'admin-row-actions');
+      if (canApprove) actionsWrap.appendChild(makeActionBtn('btn-approve-utr', 'review-approve', r.id, 'fa-solid fa-check', 'Approve'));
+      if (canReject) actionsWrap.appendChild(makeActionBtn('btn-reject-utr', 'review-reject', r.id, 'fa-solid fa-xmark', 'Reject'));
+      tdActions.appendChild(actionsWrap);
+      tr.appendChild(tdActions);
+
+      frag.appendChild(tr);
+    });
+
+    tbody.replaceChildren(frag);
+  } catch (err) {
+    setTableMessageRow(tbody, 5, 'Error loading customer reviews.', 'text-align:center; padding:24px; color:#DC2626;');
+  }
+}
+
+async function moderateReview(reviewId, action) {
+  let note = '';
+  if (action === 'reject') {
+    note = prompt('Optional reason for rejecting this review:') || '';
+  } else if (!confirm(`Approve verified review ${reviewId} and publish its rating?`)) {
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/admin/reviews/${encodeURIComponent(reviewId)}/moderate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ action, note: note.trim() || undefined })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      showAlert(`Review ${reviewId} marked as ${action === 'approve' ? 'approved' : 'rejected'} cleanly.`, true);
+      loadReviewsModeration(currentReviewFilter);
+      loadReviewAuditLogs();
+      loadCatalogProducts();
+    } else {
+      showAlert(data.message || 'Moderation update failed', false);
+    }
+  } catch (err) {
+    showAlert('Network error updating review moderation status.', false);
+  }
+}
+
+async function loadReviewAuditLogs() {
+  const tbody = document.getElementById('reviewAuditLogBody');
+  if (!tbody) return;
+  try {
+    const res = await fetch('/api/admin/audit-logs?resourceType=review', { credentials: 'include' });
+    const data = await res.json();
+    const logs = data.logs || [];
+    if (logs.length === 0) {
+      setTableMessageRow(tbody, 5, 'No review moderation audit entries yet.', 'text-align:center; padding:16px; color:#6B7280;');
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    logs.slice(0, 25).forEach((log) => {
+      const ts = log.created_at ? new Date(log.created_at).toLocaleString('en-IN') : '';
+      const d = log.details || {};
+      const summary = [
+        d.productId ? `Product: ${d.productId}` : '',
+        d.newStatus ? `Status: ${d.newStatus}` : '',
+        d.note ? `Note: ${d.note}` : ''
+      ].filter(Boolean).join(' • ');
+      const tr = document.createElement('tr');
+      tr.appendChild(makeEl('td', ts, 'font-size:0.78rem; color:#4B5563;'));
+      tr.appendChild(makeEl('td', log.admin_email || '', 'font-size:0.8rem;'));
+      const tdAct = document.createElement('td');
+      tdAct.appendChild(makeEl('code', log.action || '', 'font-size:0.78rem;'));
+      tr.appendChild(tdAct);
+      const tdRes = document.createElement('td');
+      tdRes.appendChild(makeEl('code', log.resource_id || '', 'font-size:0.78rem;'));
+      tr.appendChild(tdRes);
+      tr.appendChild(makeEl('td', summary, 'font-size:0.78rem; color:#374151;'));
+      frag.appendChild(tr);
+    });
+    tbody.replaceChildren(frag);
+  } catch (_) {
+    setTableMessageRow(tbody, 5, 'Could not load audit log.', 'text-align:center; padding:16px; color:#DC2626;');
+  }
 }
 
 // Window function exposures for backward compatibility and testing
@@ -872,6 +1113,9 @@ window.openShippingLabelModal = openShippingLabelModal;
 window.closeShippingLabelModal = closeShippingLabelModal;
 window.reconcileUtrOrder = reconcileUtrOrder;
 window.removeExistingMedia = removeExistingMedia;
+window.loadReviewsModeration = loadReviewsModeration;
+window.loadReviewAuditLogs = loadReviewAuditLogs;
+window.moderateReview = moderateReview;
 
 // Resilient initialization: handles already-loaded DOM states safely
 if (document.readyState === 'loading') {

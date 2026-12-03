@@ -584,7 +584,7 @@
     });
   }
 
-  /* ==================== 4. FLOATING AI QUICK BUTTON & MODAL ==================== */
+  /* ==================== 4. FLOATING AI QUICK BUTTON & BOTTOM SHEET ==================== */
   function initFloatingAiBtn() {
     const floatBtn = document.getElementById('floatingAiBtn');
     const modal = document.getElementById('aiFloatingModal');
@@ -594,36 +594,79 @@
     const sendBtn = document.getElementById('aiFloatingSendBtn');
     const chips = document.querySelectorAll('.ai-mini-chip');
 
-    if (!floatBtn || !modal) return;
+    if (!modal) return;
 
-    // Toggle Modal
-    floatBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isActive = modal.classList.contains('active');
-      if (isActive) {
-        modal.classList.remove('active');
-      } else {
-        // Close WhatsApp modal if open to prevent overlap
-        const waModal = document.getElementById('whatsappModal');
-        if (waModal) waModal.classList.remove('active');
-
-        modal.classList.add('active');
-        if (input) setTimeout(() => input.focus(), 300);
+    function syncSheetViewport() {
+      if (!modal.classList.contains('active')) {
+        modal.style.height = '';
+        return;
       }
-    });
+      if (window.innerWidth <= 768 && window.visualViewport) {
+        modal.style.height = `${Math.round(window.visualViewport.height)}px`;
+        if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
+      } else {
+        modal.style.height = '';
+      }
+    }
 
-    // Close button
-    if (closeBtn) {
-      closeBtn.addEventListener('click', (e) => {
+    function openFloatingAiModal(initialPrompt) {
+      const waModal = document.getElementById('whatsappModal');
+      if (waModal) waModal.classList.remove('active');
+      modal.classList.add('active');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('ai-sheet-open');
+      syncSheetViewport();
+      if (initialPrompt && typeof initialPrompt === 'string' && initialPrompt.trim()) {
+        sendModalMessage(initialPrompt.trim());
+      } else if (input) {
+        setTimeout(() => input.focus(), 250);
+      }
+    }
+
+    function closeFloatingAiModal() {
+      modal.classList.remove('active');
+      modal.setAttribute('aria-hidden', 'true');
+      modal.style.height = '';
+      document.body.classList.remove('ai-sheet-open');
+    }
+
+    window.openAiFloatingSheet = openFloatingAiModal;
+    window.closeAiFloatingSheet = closeFloatingAiModal;
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncSheetViewport);
+    }
+
+    if (floatBtn) {
+      floatBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        modal.classList.remove('active');
+        if (modal.classList.contains('active')) closeFloatingAiModal();
+        else openFloatingAiModal();
       });
     }
 
+    // Close button & Escape
+    if (closeBtn) {
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFloatingAiModal();
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('active')) {
+        closeFloatingAiModal();
+      }
+    });
+
     // Close on outside click
     document.addEventListener('click', (e) => {
-      if (modal.classList.contains('active') && !modal.contains(e.target) && e.target !== floatBtn && !floatBtn.contains(e.target)) {
-        modal.classList.remove('active');
+      const clickedFloatingTrigger = (floatBtn && (e.target === floatBtn || floatBtn.contains(e.target))) ||
+        e.target.closest('.btn-card-ai') ||
+        e.target.closest('#btnAskAiAboutProduct') ||
+        e.target.closest('[data-action="open-ai-sheet"]');
+      if (modal.classList.contains('active') && !modal.contains(e.target) && !clickedFloatingTrigger) {
+        closeFloatingAiModal();
       }
     });
 

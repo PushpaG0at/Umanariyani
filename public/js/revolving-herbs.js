@@ -147,12 +147,24 @@ class RevolvingHerbsOrbit {
   }
 
   init() {
+    this.prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.updateRadius();
     window.addEventListener('resize', () => this.updateRadius());
 
     this.renderOrbit();
     this.bindControls();
     this.setupModal();
+
+    if (this.rotator && this.prefersReducedMotion) {
+      this.rotator.classList.add('paused');
+    } else if (this.rotator && 'IntersectionObserver' in window) {
+      const obs = new IntersectionObserver((entries) => {
+        const visible = entries.some((entry) => entry.isIntersecting);
+        if (!visible || this.isPaused) this.rotator.classList.add('paused');
+        else this.rotator.classList.remove('paused');
+      }, { threshold: 0.05 });
+      obs.observe(this.container);
+    }
   }
 
   updateRadius() {

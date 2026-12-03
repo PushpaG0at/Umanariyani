@@ -37,6 +37,7 @@ const {
   checkAndIncrementDailySms
 } = require('./services/otpSecurityService');
 const { SECURE_UPLOAD_DIR, validateAllUploadedFiles } = require('./services/uploadValidator');
+const { generateWebpForUploadedFiles } = require('./services/webpGenerator');
 const {
   INDIAN_STATES_AND_UTS,
   normalizeIndianPhone,
@@ -70,6 +71,7 @@ function validateStartupEnv() {
     'TURNSTILE_SECRET_KEY',
     'SMTP_EMAIL',
     'SMTP_PASS',
+    'ADMIN_EMAIL',
     'ADMIN_ALERT_EMAIL',
     'S3_BACKUP_BUCKET',
     'AWS_REGION',
@@ -77,6 +79,13 @@ function validateStartupEnv() {
   ];
 
   const missingProd = requiredProdVars.filter(key => !process.env[key] || !process.env[key].trim());
+  const configuredAdminEmails = (process.env.ADMIN_EMAIL || '')
+    .split(',')
+    .map(e => e.trim().toLowerCase())
+    .filter(e => e.includes('@'));
+  if (!missingProd.includes('ADMIN_EMAIL') && configuredAdminEmails.length === 0) {
+    missingProd.push('ADMIN_EMAIL');
+  }
   if (isProduction && missingProd.length > 0) {
     console.error('\n=============================================================');
     console.error('❌ FATAL STARTUP CONFIGURATION ERROR: MISSING ENV VARIABLES');
@@ -237,20 +246,15 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: [
         "'self'",
-        "https://challenges.cloudflare.com",
-        "https://cdnjs.cloudflare.com"
+        "https://challenges.cloudflare.com"
       ],
       scriptSrcAttr: ["'none'"], // Strict: No inline event handlers or javascript: URLs
       styleSrc: [
         "'self'",
-        "'unsafe-inline'", // Allowed for CSS styling
-        "https://fonts.googleapis.com",
-        "https://cdnjs.cloudflare.com"
+        "'unsafe-inline'" // Allowed for CSS styling
       ],
       fontSrc: [
         "'self'",
-        "https://fonts.gstatic.com",
-        "https://cdnjs.cloudflare.com",
         "data:"
       ],
       imgSrc: [
@@ -443,10 +447,9 @@ function csrfOriginProtection(req, res, next) {
 
 app.use(csrfOriginProtection);
 
-// Helper to retrieve all designated admin emails
+// Helper to retrieve all designated admin emails strictly from ADMIN_EMAIL
 function getAdminEmails() {
-  const envVal = process.env.ADMIN_EMAIL || process.env.ADMIN_EMAILS || 'admin@umanarayni.com,raoa6526@gmail.com,singhpushpendra95734@gmail.com';
-  return envVal.split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+  return db.getAdminEmails();
 }
 
 // Admin Panel Route: Protected on the front via TOTP 2FA modal gate & on the backend via requireAdmin
@@ -456,6 +459,8 @@ app.get(['/admin', '/admin.html'], (req, res) => {
 
 // ==================== STATIC FILE SERVING ====================
 // Properly configure static serving for storefront assets
+app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '30d', immutable: true }));
+app.use('/webfonts', express.static(path.join(__dirname, 'public', 'webfonts'), { maxAge: '30d', immutable: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/css', express.static(path.join(__dirname, 'public', 'css')));
 app.use('/js', express.static(path.join(__dirname, 'public', 'js')));
@@ -528,19 +533,47 @@ const orderLimiter = rateLimit({
   }
 });
 
+// Dedicated Review Submission Limiter (anti-spam / flood protection per verified customer or IP)
+const REVIEW_RATE_LIMIT_MAX = parseInt(process.env.REVIEW_RATE_LIMIT_MAX || '10', 10);
+const reviewLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: REVIEW_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { keyGeneratorIpFallback: false },
+  keyGenerator: (req) => {
+    return req.user?.id ? `rev_${req.user.id}` : req.ip;
+  },
+  message: {
+    success: false,
+    code: 'REVIEW_RATE_LIMIT',
+    message: 'Too many review submissions. Please wait 15 minutes before submitting another review.'
+  }
+});
+
 app.use('/api/', globalApiLimiter);
 
 // Public configuration endpoint (serves Turnstile Site Key & safe checkout flags dynamically to client)
 app.get(['/api/config', '/api/checkout/config'], (req, res) => {
   const shippingConfig = getShippingConfig();
-  res.json({
+  const upiVpa = (process.env.UPI_VPA || '').trim();
+  const upiPayeeName = (process.env.UPI_PAYEE_NAME || '').trim();
+  const payload = {
     success: true,
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '1x00000000000000000000AA',
     env: process.env.NODE_ENV || 'development',
     phonepeEnabled: paymentGateway.isEnabled(),
     freeShippingThreshold: shippingConfig.freeShippingThreshold,
     shippingFee: shippingConfig.shippingFee
-  });
+  };
+  if (upiVpa) {
+    payload.upiVpa = upiVpa;
+    payload.upiId = upiVpa;
+  }
+  if (upiPayeeName) {
+    payload.upiPayeeName = upiPayeeName;
+  }
+  res.json(payload);
 });
 
 // ==================== 4. TURNSTILE BOT VERIFICATION HELPER ====================
@@ -1000,108 +1033,147 @@ async function sendPasswordChangedNotification({ user, channel, identifier }) {
   }
 }
 
+function validateAndSanitizeUpiReference(raw) {
+  if (raw === undefined || raw === null || raw === '') {
+    return { valid: true, value: null };
+  }
+  if (typeof raw !== 'string') {
+    return { valid: false, value: null, message: 'UPI reference must be a string.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: true, value: null };
+  }
+  if (trimmed.length > 64) {
+    return { valid: false, value: null, message: 'UPI reference cannot exceed 64 characters.' };
+  }
+  const sanitized = trimmed
+    .replace(/<[^>]*>/g, '')
+    .replace(/[^A-Za-z0-9 _.:/-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 64);
+  return { valid: true, value: sanitized || null };
+}
+
+function buildOrderConfirmationEmailHtml({ orderId, customerName, customerPhone, addressSnapshot, items, subtotal, discount, shippingFee = 0, total, paymentMethod, upiReference = null }) {
+  const itemListHtml = (items || []).map(item => `
+    <tr>
+      <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; color: #1B4332;">
+        <strong>${escapeHtml(item.name)}</strong>${item.volume ? ` <span style="color:#718096; font-size:12px;">(${escapeHtml(item.volume)})</span>` : ''}
+      </td>
+      <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; text-align: center; color: #4A5568;">
+        ${Number(item.quantity) || 1}
+      </td>
+      <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; text-align: right; font-weight: 600; color: #1B4332;">
+        ₹${(Number(item.price) || 0) * (Number(item.quantity) || 1)}
+      </td>
+    </tr>
+  `).join('');
+
+  return `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
+      <div style="background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%); padding: 32px 24px; text-align: center; color: #FAFDF7;">
+        <div style="font-size: 40px; margin-bottom: 8px;">🌿</div>
+        <h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 1px;">UMANARAYNI AYURVEDA</h1>
+        <p style="margin: 6px 0 0; font-size: 13px; color: #D8F3DC; letter-spacing: 2px; text-transform: uppercase;">Pure Nature, Pure Care</p>
+      </div>
+      
+      <div style="padding: 28px 24px;">
+        <h2 style="color: #1B4332; font-size: 20px; margin-top: 0;">Order Confirmed! 🙏</h2>
+        <p style="color: #4A5568; font-size: 14px; line-height: 1.6;">
+          Namaste <strong>${escapeHtml(customerName || 'Ayurvedic Patron')}</strong>, thank you for your sacred order. Our Vaidyas are preparing your handcrafted botanical formulations with authentic care.
+        </p>
+
+        <div style="background: #F4F7F5; padding: 12px 16px; border-radius: 8px; margin: 18px 0; font-size: 13px; color: #1B4332; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;">
+          <span><strong>Order ID:</strong> ${escapeHtml(orderId)}</span>
+          <span><strong>Payment:</strong> ${escapeHtml(paymentMethod || 'Prepaid')}</span>
+          ${upiReference ? `<span><strong>UPI Reference:</strong> ${escapeHtml(upiReference)}</span>` : ''}
+        </div>
+
+        <!-- Items Table -->
+        <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+          <thead>
+            <tr style="background: #FAFDF7; border-bottom: 2px solid #D8F3DC;">
+              <th style="padding: 10px 12px; text-align: left; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Formulation</th>
+              <th style="padding: 10px 12px; text-align: center; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Qty</th>
+              <th style="padding: 10px 12px; text-align: right; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemListHtml}
+          </tbody>
+        </table>
+
+        <!-- Price Breakdown -->
+        <div style="margin: 16px 0; border-top: 1px dashed #CBD5E0; padding-top: 12px;">
+          <div style="display: flex; justify-content: space-between; font-size: 13px; color: #718096; margin-bottom: 6px;">
+            <span>Subtotal:</span>
+            <span>₹${subtotal}</span>
+          </div>
+          ${Number(discount) > 0 ? `
+          <div style="display: flex; justify-content: space-between; font-size: 13px; color: #007600; margin-bottom: 6px;">
+            <span>Ayurvedic Discount:</span>
+            <span>-₹${discount}</span>
+          </div>` : ''}
+          <div style="display: flex; justify-content: space-between; font-size: 13px; color: ${Number(shippingFee) > 0 ? '#4A5568' : '#007600'}; margin-bottom: 6px;">
+            <span>Delivery:</span>
+            <span>${Number(shippingFee) > 0 ? `₹${Number(shippingFee)}` : 'FREE (Express Dispatched)'}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; color: #1B4332; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0;">
+            <span>Total Amount:</span>
+            <span>₹${total}</span>
+          </div>
+        </div>
+
+        <!-- Delivery Address Card -->
+        <div style="background: #FAFCFA; border: 1px solid #D8F3DC; border-radius: 10px; padding: 16px; margin: 24px 0;">
+          <h3 style="margin: 0 0 10px; font-size: 14px; color: #1B4332; display: flex; align-items: center; gap: 6px;">
+            📍 Express Delivery Destination
+          </h3>
+          <p style="margin: 0; font-size: 13px; color: #2D3748; line-height: 1.5;">
+            <strong>${escapeHtml(customerName || '')}</strong> (${escapeHtml(customerPhone || '')})<br>
+            ${escapeHtml(addressSnapshot?.addressLine1 || '')}${addressSnapshot?.addressLine2 ? ', ' + escapeHtml(addressSnapshot.addressLine2) : ''}<br>
+            ${addressSnapshot?.landmark ? 'Landmark: Near ' + escapeHtml(addressSnapshot.landmark) + '<br>' : ''}
+            ${escapeHtml(addressSnapshot?.city || '')}, ${escapeHtml(addressSnapshot?.state || '')} - <strong>${escapeHtml(addressSnapshot?.pincode || '')}</strong>
+          </p>
+        </div>
+
+        <div style="text-align: center; margin-top: 24px; font-size: 12px; color: #718096;">
+          <p style="margin: 4px 0;">Need help with your dispatch? WhatsApp or call <strong>+91 8641033514</strong> or email <strong>Contact_67@umanarayni.com</strong></p>
+          <p style="margin: 4px 0;">Trade Name: UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ</p>
+          <p style="margin: 4px 0;">Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, Madhya Pradesh - 462022</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 /**
  * Sends a rich order confirmation email to the customer with full items, prices, and delivery address snapshot.
  */
-async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail, customerPhone, addressSnapshot, items, subtotal, discount, shippingFee = 0, total, paymentMethod }) {
+async function sendOrderConfirmationEmail({ orderId, customerName, customerEmail, customerPhone, addressSnapshot, items, subtotal, discount, shippingFee = 0, total, paymentMethod, upiReference = null }) {
   try {
     const transporter = getMailTransporter();
     if (!transporter || !customerEmail) return false;
-
-    const formattedAddr = addressSnapshot?.formatted || formatAddressString(addressSnapshot);
-    const itemListHtml = (items || []).map(item => `
-      <tr>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; color: #1B4332;">
-          <strong>${item.name}</strong>${item.volume ? ` <span style="color:#718096; font-size:12px;">(${item.volume})</span>` : ''}
-        </td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; text-align: center; color: #4A5568;">
-          ${item.quantity}
-        </td>
-        <td style="padding: 10px 12px; border-bottom: 1px solid #EAEAEA; font-size: 14px; text-align: right; font-weight: 600; color: #1B4332;">
-          ₹${item.price * item.quantity}
-        </td>
-      </tr>
-    `).join('');
 
     const mailOptions = {
       from: `"UMANARAYNI AYURVEDA" <${process.env.SMTP_EMAIL || 'Contact_67@umanarayni.com'}>`,
       to: customerEmail,
       subject: `🌿 Order Confirmed [${orderId}] — UMANARAYNI AYURVEDA`,
-      html: `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
-          <div style="background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%); padding: 32px 24px; text-align: center; color: #FAFDF7;">
-            <div style="font-size: 40px; margin-bottom: 8px;">🌿</div>
-            <h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 1px;">UMANARAYNI AYURVEDA</h1>
-            <p style="margin: 6px 0 0; font-size: 13px; color: #D8F3DC; letter-spacing: 2px; text-transform: uppercase;">Pure Nature, Pure Care</p>
-          </div>
-          
-          <div style="padding: 28px 24px;">
-            <h2 style="color: #1B4332; font-size: 20px; margin-top: 0;">Order Confirmed! 🙏</h2>
-            <p style="color: #4A5568; font-size: 14px; line-height: 1.6;">
-              Namaste <strong>${customerName || 'Ayurvedic Patron'}</strong>, thank you for your sacred order. Our Vaidyas are preparing your handcrafted botanical formulations with authentic care.
-            </p>
-
-            <div style="background: #F4F7F5; padding: 12px 16px; border-radius: 8px; margin: 18px 0; font-size: 13px; color: #1B4332; display: flex; justify-content: space-between;">
-              <span><strong>Order ID:</strong> ${orderId}</span>
-              <span><strong>Payment:</strong> ${paymentMethod || 'Prepaid'}</span>
-            </div>
-
-            <!-- Items Table -->
-            <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
-              <thead>
-                <tr style="background: #FAFDF7; border-bottom: 2px solid #D8F3DC;">
-                  <th style="padding: 10px 12px; text-align: left; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Formulation</th>
-                  <th style="padding: 10px 12px; text-align: center; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Qty</th>
-                  <th style="padding: 10px 12px; text-align: right; font-size: 12px; color: #2D6A4F; text-transform: uppercase;">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${itemListHtml}
-              </tbody>
-            </table>
-
-            <!-- Price Breakdown -->
-            <div style="margin: 16px 0; border-top: 1px dashed #CBD5E0; padding-top: 12px;">
-              <div style="display: flex; justify-content: space-between; font-size: 13px; color: #718096; margin-bottom: 6px;">
-                <span>Subtotal:</span>
-                <span>₹${subtotal}</span>
-              </div>
-              ${Number(discount) > 0 ? `
-              <div style="display: flex; justify-content: space-between; font-size: 13px; color: #007600; margin-bottom: 6px;">
-                <span>Ayurvedic Discount:</span>
-                <span>-₹${discount}</span>
-              </div>` : ''}
-              <div style="display: flex; justify-content: space-between; font-size: 13px; color: ${Number(shippingFee) > 0 ? '#4A5568' : '#007600'}; margin-bottom: 6px;">
-                <span>Delivery:</span>
-                <span>${Number(shippingFee) > 0 ? `₹${Number(shippingFee)}` : 'FREE (Express Dispatched)'}</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; color: #1B4332; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0;">
-                <span>Total Amount:</span>
-                <span>₹${total}</span>
-              </div>
-            </div>
-
-            <!-- Delivery Address Card -->
-            <div style="background: #FAFCFA; border: 1px solid #D8F3DC; border-radius: 10px; padding: 16px; margin: 24px 0;">
-              <h3 style="margin: 0 0 10px; font-size: 14px; color: #1B4332; display: flex; align-items: center; gap: 6px;">
-                📍 Express Delivery Destination
-              </h3>
-              <p style="margin: 0; font-size: 13px; color: #2D3748; line-height: 1.5;">
-                <strong>${customerName}</strong> (${customerPhone})<br>
-                ${addressSnapshot?.addressLine1 || ''}${addressSnapshot?.addressLine2 ? ', ' + addressSnapshot.addressLine2 : ''}<br>
-                ${addressSnapshot?.landmark ? 'Landmark: Near ' + addressSnapshot.landmark + '<br>' : ''}
-                ${addressSnapshot?.city || ''}, ${addressSnapshot?.state || ''} - <strong>${addressSnapshot?.pincode || ''}</strong>
-              </p>
-            </div>
-
-            <div style="text-align: center; margin-top: 24px; font-size: 12px; color: #718096;">
-              <p style="margin: 4px 0;">Need help with your dispatch? WhatsApp or call <strong>+91 8641033514</strong> or email <strong>Contact_67@umanarayni.com</strong></p>
-              <p style="margin: 4px 0;">Trade Name: UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ</p>
-              <p style="margin: 4px 0;">Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, Madhya Pradesh - 462022</p>
-            </div>
-          </div>
-        </div>
-      `
+      html: buildOrderConfirmationEmailHtml({
+        orderId,
+        customerName,
+        customerPhone,
+        addressSnapshot,
+        items,
+        subtotal,
+        discount,
+        shippingFee,
+        total,
+        paymentMethod,
+        upiReference
+      })
     };
 
     const info = await transporter.sendMail(mailOptions);
@@ -1147,11 +1219,59 @@ function appendReconciliationNote(existingNote, addition) {
   return combined.length > 4000 ? combined.slice(-4000) : combined;
 }
 
+function buildAdminPaymentAlertText({ orderId, summary, details = {}, upiReference = null }) {
+  const effectiveDetails = upiReference && !details.upiReference
+    ? { ...details, upiReference }
+    : details;
+  const upiLine = upiReference ? `UPI Reference (tn): ${upiReference}\n` : '';
+  return `${summary}\n\nOrder ID: ${orderId}\n${upiLine}Details: ${JSON.stringify(effectiveDetails, null, 2)}`;
+}
+
+function buildUpiQrAdminAlertEmail({ orderId, customerName, customerPhone, total, transactionId, upiReference = null }) {
+  const lines = [
+    `New Manual UPI QR payment awaiting verification:`,
+    `Order ID: ${orderId}`,
+    `Customer: ${customerName || ''} (+91 ${customerPhone || ''})`,
+    `Amount: ₹${total}`,
+    `UTR / Transaction ID: ${transactionId}`
+  ];
+  if (upiReference) {
+    lines.push(`UPI Reference (tn): ${upiReference}`);
+  }
+  return {
+    subject: `🔔 UPI QR Verification Needed [${orderId}] — ₹${total}`,
+    text: lines.join('\n')
+  };
+}
+
+async function sendUpiQrAdminAlertEmail(payload) {
+  if (process.env.NODE_ENV === 'test' && process.env.ENABLE_TEST_SMTP !== 'true') {
+    return true;
+  }
+  try {
+    const transporter = getMailTransporter();
+    const recipient = (process.env.ADMIN_ALERT_EMAIL || '').trim() || getAdminEmails()[0];
+    if (!transporter || !recipient) return false;
+    const msg = buildUpiQrAdminAlertEmail(payload);
+    transporter.sendMail({
+      from: `"UMANARAYNI Orders" <${process.env.SMTP_EMAIL || 'Contact_67@umanarayni.com'}>`,
+      to: recipient,
+      subject: msg.subject,
+      text: msg.text
+    }).catch((err) => console.warn('[UPI QR Admin Email Error]:', err.message));
+    return true;
+  } catch (err) {
+    console.warn('[UPI QR Admin Email Error]:', err.message);
+    return false;
+  }
+}
+
 /**
  * Records an admin audit alert and sends an email alert to ADMIN_ALERT_EMAIL for critical
  * payment integrity events (amount mismatch, unfulfilled late payment requiring refund, failed refund).
  */
-async function sendAdminPaymentAlert({ action, orderId, subject, summary, details = {} }) {
+async function sendAdminPaymentAlert({ action, orderId, subject, summary, details = {}, upiReference = null }) {
+  const enrichedDetails = upiReference && !details.upiReference ? { ...details, upiReference } : details;
   try {
     await db.recordAdminAuditLog({
       adminId: null,
@@ -1159,7 +1279,7 @@ async function sendAdminPaymentAlert({ action, orderId, subject, summary, detail
       action,
       resourceType: 'order',
       resourceId: orderId,
-      details
+      details: enrichedDetails
     });
   } catch (auditErr) {
     console.warn(`[Admin Audit Log Warn] ${action} for ${orderId}:`, auditErr.message);
@@ -1178,7 +1298,7 @@ async function sendAdminPaymentAlert({ action, orderId, subject, summary, detail
       from: `"UMANARAYNI Payment Guard" <${process.env.SMTP_EMAIL || 'Contact_67@umanarayni.com'}>`,
       to: recipient,
       subject: subject || `⚠️ Payment Alert [${action}] — Order ${orderId}`,
-      text: `${summary}\n\nOrder ID: ${orderId}\nDetails: ${JSON.stringify(details, null, 2)}`
+      text: buildAdminPaymentAlertText({ orderId, summary, details: enrichedDetails, upiReference })
     }).catch((mailErr) => {
       console.warn(`[Admin Alert Email Error] ${action} for ${orderId}:`, mailErr.message);
     });
@@ -1271,43 +1391,109 @@ function checkAdminIpAllowlist(req) {
   return isAllowed;
 }
 
-function requireAdmin(req, res, next) {
-  // 1. Optional IP Allowlist Verification
-  if (!checkAdminIpAllowlist(req)) {
-    const clientIp = (req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.ip;
-    console.warn(`[Admin Security] Access denied from unauthorized IP: ${clientIp}`);
+async function requireAdmin(req, res, next) {
+  try {
+    // 1. Optional IP Allowlist Verification
+    if (!checkAdminIpAllowlist(req)) {
+      const clientIp = (req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.ip;
+      console.warn(`[Admin Security] Access denied from unauthorized IP: ${clientIp}`);
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: IP address not authorized for administrator access.'
+      });
+    }
+
+    // 2. Strict Admin User Session & TOTP Authentication
+    if (!req.user) {
+      let token = null;
+      if (req.cookies && (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth)) {
+        token = (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth);
+      } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
+        token = req.headers.authorization.slice(7);
+      }
+      if (token) {
+        try {
+          req.user = jwt.verify(token, SESSION_SECRET);
+        } catch (_) {}
+      }
+    }
+
+    const adminEmails = getAdminEmails();
+    const userEmail = (req.user && req.user.email) ? req.user.email.trim().toLowerCase() : '';
+    const hasAdminRole = Boolean(req.user && (req.user.role === 'admin' || adminEmails.includes(userEmail)));
+
+    if (!hasAdminRole) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Administrator role privileges required.'
+      });
+    }
+
+    if (req.user.totpVerified === true) {
+      return next();
+    }
+
+    // Single-use short-lived CLI break-glass token validation
+    if (req.user.breakGlass === true) {
+      const jti = typeof req.user.jti === 'string' ? req.user.jti.trim() : '';
+      const adminId = String(req.user.id || '');
+      if (jti.length < 8 || !adminId) {
+        await db.recordAdminAuditLog({
+          adminId: adminId || null,
+          adminEmail: userEmail || 'unknown',
+          action: 'BREAK_GLASS_TOKEN_REJECTED',
+          resourceType: 'admin_auth',
+          details: { reason: 'Missing jti or adminId claim' },
+          req
+        });
+        return res.status(403).json({
+          success: false,
+          code: 'BREAK_GLASS_TOKEN_INVALID',
+          message: 'Access Denied: Invalid emergency break-glass token.'
+        });
+      }
+
+      const [claimRes] = await db.pool.query(
+        'UPDATE admin_break_glass_tokens SET used_at = NOW(), used_route = ? WHERE jti = ? AND admin_id = ? AND used_at IS NULL AND expires_at > NOW()',
+        [`${req.method} ${req.originalUrl}`.slice(0, 255), jti, adminId]
+      );
+      if (Number(claimRes.affectedRows || 0) !== 1) {
+        await db.recordAdminAuditLog({
+          adminId,
+          adminEmail: userEmail || 'unknown',
+          action: 'BREAK_GLASS_TOKEN_REJECTED',
+          resourceType: 'admin_auth',
+          resourceId: adminId,
+          details: { jti, reason: 'Already consumed or expired' },
+          req
+        });
+        return res.status(403).json({
+          success: false,
+          code: 'BREAK_GLASS_TOKEN_INVALID',
+          message: 'Access Denied: Emergency break-glass token has already been used or expired.'
+        });
+      }
+
+      await db.recordAdminAuditLog({
+        adminId,
+        adminEmail: userEmail || 'unknown',
+        action: 'BREAK_GLASS_TOKEN_CONSUMED',
+        resourceType: 'admin_account',
+        resourceId: adminId,
+        details: { jti, route: `${req.method} ${req.originalUrl}` },
+        req
+      });
+      return next();
+    }
+
     return res.status(403).json({
       success: false,
-      message: 'Access Denied: IP address not authorized for administrator access.'
+      code: 'ADMIN_2FA_REQUIRED',
+      message: 'Access Denied: TOTP 2FA verification is required for administrator access.'
     });
+  } catch (err) {
+    return next(err);
   }
-
-  // 2. Strict Admin User Session & TOTP Authentication
-  if (!req.user) {
-    let token = null;
-    if (req.cookies && (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth)) {
-      token = (req.cookies.umanarayni_auth || req.cookies.umanarayani_auth);
-    } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-      token = req.headers.authorization.slice(7);
-    }
-    if (token) {
-      try {
-        req.user = jwt.verify(token, SESSION_SECRET);
-      } catch (_) {}
-    }
-  }
-
-  const adminEmails = getAdminEmails();
-  const userEmail = (req.user && req.user.email) ? req.user.email.trim().toLowerCase() : '';
-
-  if (req.user && (req.user.role === 'admin' || adminEmails.includes(userEmail))) {
-    return next();
-  }
-
-  return res.status(403).json({
-    success: false,
-    message: 'Access Denied: Administrator role privileges required.'
-  });
 }
 
 /**
@@ -1494,40 +1680,29 @@ function cleanStaleSessions() {
 
 function getActualActiveUserCount() {
   cleanStaleSessions();
-  // Return actual unique sessions count (minimum 1 when requested by a browsing visitor)
-  return Math.max(1, activeSessions.size);
+  return activeSessions.size;
 }
 
-// Persistent Total Users & Community Patrons Analytics
-const seenVisitorSessions = new Set();
+// Persistent Registered Member Analytics (strictly derived from real database users; zero seeded inflation)
 async function getTotalWebsiteUsersCount() {
   try {
     const [userRows] = await db.query('SELECT COUNT(*) as count FROM users');
-    const registeredCount = (userRows && userRows[0]) ? Number(userRows[0].count) : 5;
-
-    const [statRows] = await db.query('SELECT stat_value FROM site_stats WHERE stat_key = "total_visitors"');
-    const visitorCount = (statRows && statRows[0]) ? Number(statRows[0].stat_value) : 1240;
+    const registeredCount = (userRows && userRows[0]) ? Number(userRows[0].count) : 0;
 
     return {
-      totalUsers: visitorCount + registeredCount,
-      registeredUsers: registeredCount,
-      totalVisitors: visitorCount
+      totalUsers: registeredCount,
+      registeredUsers: registeredCount
     };
   } catch (err) {
     return {
-      totalUsers: 1245,
-      registeredUsers: 5,
-      totalVisitors: 1240
+      totalUsers: 0,
+      registeredUsers: 0
     };
   }
 }
 
-async function recordVisitorSession(sessionId) {
-  if (!sessionId || seenVisitorSessions.has(sessionId)) return;
-  seenVisitorSessions.add(sessionId);
-  try {
-    await db.query('UPDATE site_stats SET stat_value = stat_value + 1 WHERE stat_key = "total_visitors"');
-  } catch (err) {}
+async function recordVisitorSession() {
+  // Intentionally a no-op: visitor counts are never inflated or pre-seeded.
 }
 
 async function broadcastActiveUserCount() {
@@ -1562,13 +1737,19 @@ function formatProduct(p) {
     }
   };
 
+  const count = Math.max(0, Number(p.ratingCount) || 0);
+  const rawRating = Number(p.rating);
+  const ratingVal = count > 0 && Number.isFinite(rawRating) && rawRating > 0
+    ? Number(rawRating.toFixed(2))
+    : 0;
+
   return {
     ...p,
     price: Number(p.price),
     mrp: p.mrp != null ? Number(p.mrp) : undefined,
     discountPercent: Number(p.discountPercent) || 0,
-    rating: Number(p.rating) || 5.0,
-    ratingCount: Number(p.ratingCount) || 0,
+    rating: ratingVal,
+    ratingCount: count,
     stockCount: Number(p.stockCount) || 0,
     inStock: Boolean(p.inStock),
     gallery: parseJsonField(p.gallery, [p.image || "images/ayurvedic_herbs_circle.jpg"]),
@@ -1600,13 +1781,142 @@ function formatHerb(h) {
   };
 }
 
+function sanitizeReviewField(raw, maxLen = 2000) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[<>]/g, '')
+    .replace(/(?:https?:\/\/|ftp:\/\/|mailto:|tel:|javascript:|vbscript:|data:)\S*/gi, '')
+    .replace(/\bwww\.[^\s]+/gi, '')
+    .replace(/\b(?=[a-z0-9.-]*[a-z])[a-z0-9-]{2,}(?:\.[a-z0-9-]+)*\.(?:com|org|net|co\.in|in|co|io|ly|me|biz|info|xyz|top|site|online|shop|store|link|click|app|dev|ai)\b(?:\/\S*)?/g, '')
+    .replace(/\b(?=[A-Z0-9.-]*[A-Z])[A-Z0-9-]{2,}(?:\.[A-Z0-9-]+)*\.(?:COM|ORG|NET|CO\.IN|IN|CO|IO|LY|BIZ|INFO|XYZ)\b(?:\/\S*)?/g, '')
+    .replace(/\b(?=[a-zA-Z0-9.-]*[a-zA-Z])[a-zA-Z0-9-]{2,}(?:\.[a-zA-Z0-9-]+)*\.(?:com|org|net|co\.in|in|co|io|ly|me|biz|info|xyz|top|site|online|shop|store|link|click|app|dev|ai)\/\S*/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
 function formatReview(r) {
   if (!r) return null;
   return {
-    ...r,
-    rating: Number(r.rating) || 5,
-    helpfulCount: Number(r.helpfulCount) || 0,
+    id: r.id,
+    productId: r.productId,
+    author: sanitizeReviewField(r.author || '', 80) || 'Verified Customer',
+    location: sanitizeReviewField(r.location || 'India', 100) || 'India',
+    rating: Number(r.rating) || 0,
+    date: r.date,
+    title: sanitizeReviewField(r.title || '', 150),
+    body: sanitizeReviewField(r.body || '', 2000),
     verifiedPurchase: Boolean(r.verifiedPurchase),
+    helpfulCount: Number(r.helpfulCount) || 0,
+    status: r.status || 'pending',
+    created_at: r.created_at
+  };
+}
+
+function formatAdminReview(r) {
+  if (!r) return null;
+  return {
+    ...formatReview(r),
+    userId: r.userId || null,
+    orderId: r.orderId || null,
+    productName: r.productName || r.productId,
+    moderatedBy: r.moderatedBy || null,
+    moderatedAt: r.moderatedAt || null,
+    moderationNote: r.moderationNote || null
+  };
+}
+
+function stripSocialProofBadge(badge) {
+  if (!badge || typeof badge !== 'string') return '';
+  const trimmed = badge.trim().slice(0, 50);
+  if (/bestseller|amazon'?s choice|top rated|most popular|#1/i.test(trimmed)) {
+    return '';
+  }
+  return trimmed;
+}
+
+async function getApprovedReviewAggregatesMap() {
+  const [rows] = await db.query(
+    "SELECT productId, COUNT(*) AS approvedCount, COALESCE(ROUND(AVG(rating), 2), 0) AS approvedAvg FROM reviews WHERE status = 'approved' GROUP BY productId"
+  );
+  const map = new Map();
+  for (const row of rows) {
+    const count = Number(row.approvedCount) || 0;
+    const avg = count > 0 ? Number(Number(row.approvedAvg).toFixed(2)) : 0;
+    map.set(row.productId, { rating: avg, ratingCount: count });
+  }
+  return map;
+}
+
+function parseOrderItemsSafe(items) {
+  if (Array.isArray(items)) return items;
+  if (typeof items === 'string') {
+    try {
+      const parsed = JSON.parse(items);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/**
+ * Returns delivered orders belonging to the authenticated user that contain productId
+ * and do NOT yet have a review for (orderId, productId). Enforces 1 review per order item.
+ */
+async function getVerifiedReviewEligibility(user, productId) {
+  if (!user || !user.id || !productId) {
+    return { eligibleOrders: [], alreadyReviewedOrderIds: [], matchedOrderCount: 0 };
+  }
+
+  const userEmail = (user.email || '').trim().toLowerCase();
+  const [orderRows] = await db.query(
+    `SELECT id, userId, customerEmail, city, state, paymentStatus, orderStatus, items, created_at
+     FROM orders
+     WHERE (userId = ? OR (userId IS NULL AND ? <> '' AND LOWER(customerEmail) = LOWER(?)))
+       AND LOWER(COALESCE(orderStatus, '')) = 'delivered'
+       AND LOWER(COALESCE(paymentStatus, '')) NOT IN ('failed', 'refunded', 'refund required', 'refund pending', 'cancelled', 'expired')
+     ORDER BY created_at DESC`,
+    [String(user.id), userEmail, userEmail]
+  );
+
+  const matchingOrders = [];
+  for (const ord of orderRows) {
+    const items = parseOrderItemsSafe(ord.items);
+    const hasProduct = items.some((it) => it && String(it.id || it.productId || '') === String(productId));
+    if (hasProduct) {
+      matchingOrders.push(ord);
+    }
+  }
+
+  if (matchingOrders.length === 0) {
+    return { eligibleOrders: [], alreadyReviewedOrderIds: [], matchedOrderCount: 0 };
+  }
+
+  const orderIds = matchingOrders.map((o) => o.id);
+  const [existingRevs] = await db.query(
+    'SELECT orderId FROM reviews WHERE productId = ? AND orderId IN (?)',
+    [productId, orderIds]
+  );
+  const reviewedSet = new Set(existingRevs.map((r) => String(r.orderId)));
+
+  const eligibleOrders = matchingOrders
+    .filter((o) => !reviewedSet.has(String(o.id)))
+    .map((o) => ({
+      orderId: o.id,
+      city: o.city || '',
+      state: o.state || '',
+      paymentStatus: o.paymentStatus,
+      orderStatus: o.orderStatus,
+      createdAt: o.created_at
+    }));
+
+  return {
+    eligibleOrders,
+    alreadyReviewedOrderIds: Array.from(reviewedSet),
+    matchedOrderCount: matchingOrders.length
   };
 }
 
@@ -1653,7 +1963,11 @@ app.get('/api/products', async (req, res) => {
     }
 
     const [rows] = await db.query(query, params);
-    const products = rows.map(formatProduct);
+    const aggMap = await getApprovedReviewAggregatesMap();
+    const products = rows.map(row => {
+      const stats = aggMap.get(row.id) || { rating: 0, ratingCount: 0 };
+      return formatProduct({ ...row, rating: stats.rating, ratingCount: stats.ratingCount });
+    });
 
     res.json({
       success: true,
@@ -1678,9 +1992,16 @@ app.get('/api/products/:id', async (req, res) => {
       });
     }
 
+    const [aggRows] = await db.query(
+      "SELECT COUNT(*) AS approvedCount, COALESCE(ROUND(AVG(rating), 2), 0) AS approvedAvg FROM reviews WHERE productId = ? AND status = 'approved'",
+      [req.params.id]
+    );
+    const approvedCount = Number(aggRows[0]?.approvedCount || 0);
+    const approvedAvg = approvedCount > 0 ? Number(Number(aggRows[0].approvedAvg).toFixed(2)) : 0;
+
     res.json({
       success: true,
-      product: formatProduct(rows[0])
+      product: formatProduct({ ...rows[0], rating: approvedAvg, ratingCount: approvedCount })
     });
   } catch (err) {
     console.error('Error fetching product by ID from MySQL:', err);
@@ -1734,6 +2055,7 @@ const handleCreateProduct = async (req, res) => {
       if (!valResult.valid) {
         return res.status(400).json({ success: false, message: valResult.reason });
       }
+      await generateWebpForUploadedFiles(req.files);
       const mediaPaths = req.files.map(f => `/uploads/${f.filename}`);
       finalImage = mediaPaths[0];
       finalGallery = mediaPaths;
@@ -1782,9 +2104,9 @@ const handleCreateProduct = async (req, res) => {
       price: Number(price),
       mrp: calculatedMrp,
       discountPercent,
-      rating: 5.0,
-      ratingCount: 1,
-      badge: "New Launch",
+      rating: 0,
+      ratingCount: 0,
+      badge: stripSocialProofBadge(req.body.badge),
       volume: volume || "200 ml",
       image: finalImage,
       gallery: finalGallery,
@@ -1935,6 +2257,7 @@ const handleUpdateProduct = async (req, res) => {
       if (!valResult.valid) {
         return res.status(400).json({ success: false, message: valResult.reason });
       }
+      await generateWebpForUploadedFiles(req.files);
       const newUploads = req.files.map(f => `/uploads/${f.filename}`);
       if (action === 'replace') {
         finalImage = newUploads[0];
@@ -2019,7 +2342,7 @@ const handleUpdateProduct = async (req, res) => {
       JSON.stringify(Array.isArray(finalGallery) ? finalGallery : [finalImage]),
       inStock !== undefined ? (inStock === 'true' || inStock === true || inStock === 1 || inStock === '1') : current.inStock,
       stockCount !== undefined && stockCount !== '' ? Number(stockCount) : current.stockCount,
-      badge !== undefined ? badge : null,
+      badge !== undefined ? stripSocialProofBadge(badge) : null,
       shortDescription !== undefined ? shortDescription : null,
       description !== undefined ? description : null,
       JSON.stringify(Array.isArray(parsedBenefits) ? parsedBenefits : []),
@@ -2030,6 +2353,12 @@ const handleUpdateProduct = async (req, res) => {
     ]);
 
     const [updated] = await db.query('SELECT * FROM products WHERE id = ?', [id]);
+    const [aggRows] = await db.query(
+      "SELECT COUNT(*) AS approvedCount, COALESCE(ROUND(AVG(rating), 2), 0) AS approvedAvg FROM reviews WHERE productId = ? AND status = 'approved'",
+      [id]
+    );
+    const approvedCount = Number(aggRows[0]?.approvedCount || 0);
+    const approvedAvg = approvedCount > 0 ? Number(Number(aggRows[0].approvedAvg).toFixed(2)) : 0;
 
     await db.recordAdminAuditLog({
       adminId: req.user?.id,
@@ -2044,7 +2373,7 @@ const handleUpdateProduct = async (req, res) => {
     res.json({
       success: true,
       message: 'Product updated successfully in MySQL',
-      product: formatProduct(updated[0])
+      product: formatProduct({ ...updated[0], rating: approvedAvg, ratingCount: approvedCount })
     });
   } catch (err) {
     console.error('Error updating product in MySQL:', err);
@@ -2132,9 +2461,9 @@ app.get('/api/users/active', async (req, res) => {
     activeUsers: activeCount,
     totalUsers: stats.totalUsers,
     registeredUsers: stats.registeredUsers,
-    totalFormatted: `${stats.totalUsers.toLocaleString('en-IN')}+`,
+    totalFormatted: stats.registeredUsers.toLocaleString('en-IN'),
     timestamp: new Date().toISOString(),
-    message: `${activeCount} Nature Lover${activeCount === 1 ? '' : 's'} active live • ${stats.totalUsers.toLocaleString('en-IN')}+ total patrons using Umanarayni website`
+    message: `${activeCount} visitor${activeCount === 1 ? '' : 's'} active live • ${stats.registeredUsers.toLocaleString('en-IN')} registered member${stats.registeredUsers === 1 ? '' : 's'}`
   });
 });
 
@@ -2181,11 +2510,48 @@ app.get('/api/users/stream', (req, res) => {
   });
 });
 
-// 7. Reviews API
+// 7. Reviews API (Strictly verified purchase + admin moderation + rate limiting)
+app.get('/api/reviews/:productId/eligibility', authenticateToken(false), async (req, res) => {
+  try {
+    const { productId } = req.params;
+    const [prodRows] = await db.query('SELECT id FROM products WHERE id = ?', [productId]);
+    if (prodRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    if (!req.user || !req.user.id) {
+      return res.json({
+        success: true,
+        authenticated: false,
+        eligible: false,
+        eligibleOrders: [],
+        alreadyReviewedCount: 0
+      });
+    }
+
+    const [userRows] = await db.query('SELECT id, name, email FROM users WHERE id = ?', [req.user.id]);
+    const effectiveUser = userRows[0] || { id: req.user.id, name: req.user.name || '', email: req.user.email || '' };
+    const eligibility = await getVerifiedReviewEligibility(effectiveUser, productId);
+
+    return res.json({
+      success: true,
+      authenticated: true,
+      eligible: eligibility.eligibleOrders.length > 0,
+      eligibleOrders: eligibility.eligibleOrders,
+      alreadyReviewedCount: eligibility.alreadyReviewedOrderIds.length,
+      matchedOrderCount: eligibility.matchedOrderCount,
+      userName: effectiveUser.name || ''
+    });
+  } catch (err) {
+    console.error('Error checking review eligibility:', err);
+    res.status(500).json({ success: false, message: 'Could not verify review eligibility' });
+  }
+});
+
 app.get('/api/reviews/:productId', async (req, res) => {
   try {
     const [rows] = await db.query(
-      'SELECT * FROM reviews WHERE productId = ? ORDER BY created_at DESC',
+      "SELECT * FROM reviews WHERE productId = ? AND status = 'approved' ORDER BY created_at DESC",
       [req.params.productId]
     );
 
@@ -2200,62 +2566,143 @@ app.get('/api/reviews/:productId', async (req, res) => {
   }
 });
 
-app.post('/api/reviews/:productId', async (req, res) => {
+app.post('/api/reviews/:productId', authenticateToken(true), reviewLimiter, async (req, res) => {
   try {
-    const { author, rating, title, body, location } = req.body;
-    if (!author || !rating || !body) {
-      return res.status(400).json({ success: false, message: 'Author, rating, and review text are required' });
+    const productId = req.params.productId;
+    const [prodRows] = await db.query('SELECT id, name FROM products WHERE id = ?', [productId]);
+    if (prodRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
     }
 
-    const productId = req.params.productId;
+    const parsedRating = Number(req.body.rating);
+    if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Rating must be a whole number from 1 to 5'
+      });
+    }
+
+    const rawBody = String(req.body.body || '').trim();
+    if (rawBody.length > 2000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Review text cannot exceed 2000 characters'
+      });
+    }
+    const cleanBody = sanitizeReviewField(rawBody, 2000);
+    if (cleanBody.length < 10 || cleanBody.length > 2000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Review text must be between 10 and 2000 characters after stripping HTML tags and links'
+      });
+    }
+
+    const [userRows] = await db.query('SELECT id, name, email FROM users WHERE id = ?', [req.user.id]);
+    const effectiveUser = userRows[0] || { id: req.user.id, name: req.user.name || '', email: req.user.email || '' };
+    const rawAuthor = String(req.body.author || effectiveUser.name || '').trim();
+    if (rawAuthor.length > 80) {
+      return res.status(400).json({
+        success: false,
+        message: 'Reviewer display name cannot exceed 80 characters'
+      });
+    }
+    const cleanAuthor = sanitizeReviewField(rawAuthor, 80);
+    if (cleanAuthor.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: 'Reviewer display name must be at least 2 characters'
+      });
+    }
+
+    const eligibility = await getVerifiedReviewEligibility(effectiveUser, productId);
+    const requestedOrderId = req.body.orderId ? String(req.body.orderId).trim() : null;
+
+    if (requestedOrderId && eligibility.alreadyReviewedOrderIds.includes(requestedOrderId)) {
+      return res.status(409).json({
+        success: false,
+        code: 'REVIEW_ALREADY_EXISTS',
+        message: 'A review has already been submitted for this order item.'
+      });
+    }
+
+    const chosenOrder = requestedOrderId
+      ? eligibility.eligibleOrders.find((o) => String(o.orderId) === requestedOrderId)
+      : eligibility.eligibleOrders[0];
+
+    if (!chosenOrder) {
+      const msg = eligibility.matchedOrderCount > 0 && eligibility.eligibleOrders.length === 0
+        ? 'You have already submitted reviews for all your delivered orders of this product.'
+        : 'Only customers with a delivered order for this product can submit a review.';
+      const statusCode = eligibility.matchedOrderCount > 0 && eligibility.eligibleOrders.length === 0 ? 409 : 403;
+      return res.status(statusCode).json({
+        success: false,
+        code: statusCode === 409 ? 'REVIEW_ALREADY_EXISTS' : 'VERIFIED_PURCHASE_REQUIRED',
+        message: msg
+      });
+    }
+
+    const rawTitle = String(req.body.title || '').trim();
+    if (rawTitle.length > 150) {
+      return res.status(400).json({
+        success: false,
+        message: 'Review headline cannot exceed 150 characters'
+      });
+    }
+    const cleanTitle = sanitizeReviewField(rawTitle, 150) || 'Customer Review';
+    const orderLocation = [chosenOrder.city, chosenOrder.state].filter(Boolean).join(', ');
+    const cleanLocation = sanitizeReviewField(String(req.body.location || orderLocation || 'India'), 100) || 'India';
+
     const newReview = {
-      id: `rev_${Date.now()}`,
+      id: `rev_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
       productId,
-      author,
-      location: location || "India",
-      rating: Number(rating),
+      userId: String(req.user.id),
+      orderId: String(chosenOrder.orderId),
+      author: cleanAuthor,
+      location: cleanLocation,
+      rating: parsedRating,
       date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
-      title: title || "Verified Customer Review",
-      body,
+      title: cleanTitle,
+      body: cleanBody,
       verifiedPurchase: true,
-      helpfulCount: 0
+      helpfulCount: 0,
+      status: 'pending'
     };
 
-    await db.query(`
-      INSERT INTO reviews (id, productId, author, location, rating, date, title, body, verifiedPurchase, helpfulCount)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
-      newReview.id,
-      newReview.productId,
-      newReview.author,
-      newReview.location,
-      newReview.rating,
-      newReview.date,
-      newReview.title,
-      newReview.body,
-      newReview.verifiedPurchase,
-      newReview.helpfulCount
-    ]);
-
-    // Recalculate average rating & count for the product
     try {
-      const [stats] = await db.query(
-        'SELECT AVG(rating) AS avgRating, COUNT(*) AS countReviews FROM reviews WHERE productId = ?',
-        [productId]
-      );
-      if (stats.length > 0 && stats[0].countReviews > 0) {
-        const avg = Number(stats[0].avgRating).toFixed(1);
-        const count = Number(stats[0].countReviews);
-        await db.query('UPDATE products SET rating = ?, ratingCount = ? WHERE id = ?', [avg, count, productId]);
+      await db.query(`
+        INSERT INTO reviews (id, productId, userId, orderId, author, location, rating, date, title, body, verifiedPurchase, helpfulCount, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        newReview.id,
+        newReview.productId,
+        newReview.userId,
+        newReview.orderId,
+        newReview.author,
+        newReview.location,
+        newReview.rating,
+        newReview.date,
+        newReview.title,
+        newReview.body,
+        newReview.verifiedPurchase,
+        newReview.helpfulCount,
+        newReview.status
+      ]);
+    } catch (insertErr) {
+      if (insertErr.code === 'ER_DUP_ENTRY' || insertErr.errno === 1062) {
+        return res.status(409).json({
+          success: false,
+          code: 'REVIEW_ALREADY_EXISTS',
+          message: 'A review has already been submitted for this order item.'
+        });
       }
-    } catch (e) {
-      console.warn('Could not update product rating aggregate:', e.message);
+      throw insertErr;
     }
 
     res.status(201).json({
       success: true,
-      message: 'Review posted successfully',
-      review: newReview
+      pendingModeration: true,
+      message: 'Thank you! Your verified review has been submitted and is awaiting moderation approval.',
+      review: formatReview(newReview)
     });
   } catch (err) {
     console.error('Error posting review to MySQL:', err);
@@ -2650,7 +3097,10 @@ app.get('/api/auth/me', authenticateToken(false), async (req, res) => {
       return res.json({ success: true, authenticated: false, user: null });
     }
 
-    const userObj = { ...rows[0] };
+    const userObj = {
+      ...rows[0],
+      totpVerified: Boolean(req.user.totpVerified)
+    };
     if (!userObj.avatar || userObj.avatar === '?' || userObj.avatar.includes('?')) {
       userObj.avatar = '🌿';
     }
@@ -3150,7 +3600,8 @@ async function transitionOrderPayment({
           orderId,
           subject: `CRITICAL: Payment Amount Mismatch on Order ${orderId}`,
           summary: mismatchMsg,
-          details: { expectedPaise, receivedPaise: gatewayAmountPaise, transactionId, gatewayOrderId, triggerSource }
+          details: { expectedPaise, receivedPaise: gatewayAmountPaise, transactionId, gatewayOrderId, triggerSource },
+          upiReference: order.upiReference || null
         });
 
         const [flaggedRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
@@ -3228,7 +3679,8 @@ async function transitionOrderPayment({
               gatewayOrderId,
               triggerSource,
               stockError: stockErr.message
-            }
+            },
+            upiReference: order.upiReference || null
           });
 
           const [refundRows] = await db.pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
@@ -3330,7 +3782,8 @@ async function transitionOrderPayment({
         discount: order.discount,
         shippingFee: Number(order.shippingFee || 0),
         total: order.total,
-        paymentMethod: order.paymentMethod
+        paymentMethod: order.paymentMethod,
+        upiReference: order.upiReference || null
       }).catch(e => console.warn('Order confirmation email background send error:', e.message));
     }
 
@@ -3407,7 +3860,8 @@ async function processRefundWebhookEvent({ verification }) {
         orderId,
         subject: `ACTION REQUIRED: Gateway Refund Failed for Order ${orderId}`,
         summary: note,
-        details: { refundId: verification.refundId, merchantRefundId: verification.merchantRefundId, amountPaise: verification.amountPaise }
+        details: { refundId: verification.refundId, merchantRefundId: verification.merchantRefundId, amountPaise: verification.amountPaise },
+        upiReference: order.upiReference || null
       });
     } else {
       await db.recordAdminAuditLog({
@@ -4476,6 +4930,7 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
     const {
       transactionId,
       utr,
+      upiReference,
       items,
       customerName,
       customerEmail,
@@ -4486,6 +4941,16 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
     } = req.body;
 
     const rawTxId = transactionId || utr;
+    const upiRefCheck = validateAndSanitizeUpiReference(upiReference);
+    if (!upiRefCheck.valid) {
+      connection.release();
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_UPI_REFERENCE',
+        message: upiRefCheck.message
+      });
+    }
+    const cleanUpiRef = upiRefCheck.value;
 
     // Bot verification for QR payment (accepts valid human_verified cookie, active session, or fresh Turnstile token)
     const botCheck = await verifyCheckoutBotProtection(req, res, verifyTurnstile);
@@ -4622,9 +5087,9 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       INSERT INTO orders (
         id, userId, customerName, customerEmail, customerPhone, shippingAddress,
         shipping_address_json, city, state, pincode,
-        items, subtotal, discount, tax, shippingFee, total, paymentMethod, transactionId,
+        items, subtotal, discount, tax, shippingFee, total, paymentMethod, transactionId, upiReference,
         promoCode, paymentStatus, orderStatus, stockReserved, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'UPI_QR', ?, ?, 'Awaiting_Verification', 'Awaiting_Verification', TRUE, NOW(), NOW())
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'UPI_QR', ?, ?, ?, 'Awaiting_Verification', 'Awaiting_Verification', TRUE, NOW(), NOW())
     `, [
       orderId,
       userId,
@@ -4642,13 +5107,14 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       deliveryFee,
       finalTotal,
       cleanTxId,
+      cleanUpiRef,
       appliedPromo
     ]);
 
     await connection.commit();
     connection.release();
 
-    // Send order confirmation email asynchronously
+    // Send order confirmation & admin alert emails asynchronously
     sendOrderConfirmationEmail({
       orderId,
       customerName: cleanName,
@@ -4660,8 +5126,18 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       discount: discountAmount,
       shippingFee: deliveryFee,
       total: finalTotal,
-      paymentMethod: 'UPI_QR'
+      paymentMethod: 'UPI_QR',
+      upiReference: cleanUpiRef
     }).catch(e => console.warn('Order confirmation email background send error:', e.message));
+
+    sendUpiQrAdminAlertEmail({
+      orderId,
+      customerName: cleanName,
+      customerPhone: cleanPhone,
+      total: finalTotal,
+      transactionId: cleanTxId,
+      upiReference: cleanUpiRef
+    }).catch(e => console.warn('UPI QR admin alert email background send error:', e.message));
 
     // Optionally persist address if logged in and requested
     if (userId && (req.body.saveAddress || req.body.is_default)) {
@@ -4675,7 +5151,7 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       }
     }
 
-    console.log(`✅ [UPI QR UTR Registered] Order ${orderId} | UTR: ${cleanTxId} | Awaiting Admin Verification`);
+    console.log(`✅ [UPI QR UTR Registered] Order ${orderId} | UTR: ${cleanTxId}${cleanUpiRef ? ` | UPI Ref: ${cleanUpiRef}` : ''} | Awaiting Admin Verification`);
 
     return res.status(201).json({
       success: true,
@@ -4684,6 +5160,7 @@ app.post('/api/payment/verify-qr', authenticateToken(false), orderLimiter, async
       orderId,
       orderResultToken: signOrderResultToken(orderId),
       transactionId: cleanTxId,
+      upiReference: cleanUpiRef,
       shippingFee: deliveryFee,
       amount: finalTotal
     });
@@ -4744,20 +5221,39 @@ app.get('/api/admin/system/metrics', authenticateToken(false), requireAdmin, asy
  */
 app.get('/api/admin/reconciliation/pending-utr', authenticateToken(false), requireAdmin, async (req, res) => {
   try {
-    const [orders] = await db.query(`
+    const rawSearch = String(req.query.q || req.query.search || '').trim();
+    let sql = `
       SELECT id, customerName, customerEmail, customerPhone, shippingAddress,
-             shipping_address_json, city, state, pincode, total, transactionId, items,
+             shipping_address_json, city, state, pincode, total, transactionId, upiReference, items,
              created_at, TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS ageMinutes
       FROM orders
       WHERE paymentMethod = 'UPI_QR' AND orderStatus = 'Awaiting_Verification'
-      ORDER BY created_at ASC
-    `);
+    `;
+    const params = [];
+    if (rawSearch) {
+      const escapedLike = `%${rawSearch.replace(/[\\%_]/g, '\\$&')}%`;
+      sql += `
+        AND (
+          id LIKE ? ESCAPE '\\\\'
+          OR COALESCE(transactionId, '') LIKE ? ESCAPE '\\\\'
+          OR COALESCE(upiReference, '') LIKE ? ESCAPE '\\\\'
+          OR COALESCE(customerName, '') LIKE ? ESCAPE '\\\\'
+          OR COALESCE(customerEmail, '') LIKE ? ESCAPE '\\\\'
+          OR COALESCE(customerPhone, '') LIKE ? ESCAPE '\\\\'
+        )
+      `;
+      params.push(escapedLike, escapedLike, escapedLike, escapedLike, escapedLike, escapedLike);
+    }
+    sql += ' ORDER BY created_at ASC';
+
+    const [orders] = await db.query(sql, params);
 
     res.json({
       success: true,
       count: orders.length,
       orders: orders.map(o => ({
         ...o,
+        upiReference: o.upiReference || null,
         items: typeof o.items === 'string' ? JSON.parse(o.items || '[]') : o.items,
         shipping_address_json: typeof o.shipping_address_json === 'string' ? JSON.parse(o.shipping_address_json || '{}') : (o.shipping_address_json || null)
       }))
@@ -4866,6 +5362,185 @@ app.post('/api/admin/orders/:id/status', authenticateToken(false), requireAdmin,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
+ * Admin Review Moderation Queue: list reviews by status without allowing rating/count editing.
+ */
+app.get('/api/admin/reviews', authenticateToken(false), requireAdmin, async (req, res) => {
+  try {
+    const statusFilter = String(req.query.status || 'all').toLowerCase();
+    const allowedFilters = ['pending', 'approved', 'rejected', 'all'];
+    if (!allowedFilters.includes(statusFilter)) {
+      return res.status(400).json({ success: false, message: 'Invalid status filter' });
+    }
+
+    let query = `
+      SELECT r.*, p.name AS productName
+      FROM reviews r
+      LEFT JOIN products p ON r.productId = p.id
+    `;
+    const params = [];
+    if (statusFilter !== 'all') {
+      query += ' WHERE r.status = ?';
+      params.push(statusFilter);
+    }
+    query += " ORDER BY FIELD(r.status, 'pending', 'approved', 'rejected'), r.created_at DESC LIMIT 200";
+
+    const [rows] = await db.query(query, params);
+    const [countRows] = await db.query(
+      'SELECT status, COUNT(*) AS cnt FROM reviews GROUP BY status'
+    );
+    const counts = { pending: 0, approved: 0, rejected: 0 };
+    for (const c of countRows) {
+      if (c.status in counts) counts[c.status] = Number(c.cnt) || 0;
+    }
+
+    res.json({
+      success: true,
+      counts,
+      reviews: rows.map(formatAdminReview)
+    });
+  } catch (err) {
+    console.error('Error fetching admin reviews:', err);
+    res.status(500).json({ success: false, message: 'Database error fetching reviews for moderation' });
+  }
+});
+
+/**
+ * Admin Review Moderation Action: approve or reject only (cannot edit ratings/counts).
+ * Logs immutable audit entry and recalculates product rating strictly from approved reviews.
+ */
+async function handleModerateReview(req, res) {
+  const { reviewId } = req.params;
+  const { action, note } = req.body || {};
+  const adminEmail = (req.user && req.user.email) || 'admin';
+
+  if (req.body && (req.body.rating !== undefined || req.body.ratingCount !== undefined || req.body.helpfulCount !== undefined || req.body.verifiedPurchase !== undefined)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Administrators cannot edit review ratings, counts, or verified-purchase flags; only approve or reject is permitted.'
+    });
+  }
+
+  if (!['approve', 'reject'].includes(action)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid moderation action. Must be "approve" or "reject".'
+    });
+  }
+
+  const newStatus = action === 'approve' ? 'approved' : 'rejected';
+  const cleanNote = note ? (sanitizeReviewField(String(note), 500) || null) : null;
+
+  const conn = await db.pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const [existingRows] = await conn.query('SELECT * FROM reviews WHERE id = ? FOR UPDATE', [reviewId]);
+    if (existingRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Review not found' });
+    }
+
+    const review = existingRows[0];
+    if (action === 'approve') {
+      if (!review.verifiedPurchase || !review.orderId) {
+        await conn.rollback();
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot approve an unverified review that is not linked to a delivered order.'
+        });
+      }
+      const [linkedOrders] = await conn.query(
+        'SELECT id, paymentStatus, orderStatus FROM orders WHERE id = ?',
+        [review.orderId]
+      );
+      const ord = linkedOrders[0];
+      const oStatus = String(ord?.orderStatus || '').trim().toLowerCase();
+      const pStatus = String(ord?.paymentStatus || '').trim().toLowerCase();
+      const invalidPay = ['failed', 'refunded', 'refund required', 'refund pending', 'cancelled', 'expired'].includes(pStatus);
+      if (!ord || oStatus !== 'delivered' || invalidPay) {
+        await conn.rollback();
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot approve a review unless the linked order has Delivered status.'
+        });
+      }
+    }
+
+    await conn.query(
+      'UPDATE reviews SET status = ?, moderatedBy = ?, moderatedAt = NOW(), moderationNote = ? WHERE id = ?',
+      [newStatus, adminEmail, cleanNote, reviewId]
+    );
+
+    const newAggregate = await db.recalculateProductRating(review.productId, conn);
+    await conn.commit();
+
+    await db.recordAdminAuditLog({
+      adminId: req.user?.id,
+      adminEmail,
+      action: action === 'approve' ? 'REVIEW_APPROVE' : 'REVIEW_REJECT',
+      resourceType: 'review',
+      resourceId: reviewId,
+      details: {
+        productId: review.productId,
+        orderId: review.orderId || null,
+        previousStatus: review.status,
+        newStatus,
+        rating: Number(review.rating),
+        note: cleanNote,
+        recalculatedProductRating: newAggregate.rating,
+        recalculatedRatingCount: newAggregate.ratingCount
+      },
+      req
+    });
+
+    const [updatedRows] = await db.query('SELECT r.*, p.name AS productName FROM reviews r LEFT JOIN products p ON r.productId = p.id WHERE r.id = ?', [reviewId]);
+
+    res.json({
+      success: true,
+      message: `Review ${reviewId} has been ${newStatus}.`,
+      review: formatAdminReview(updatedRows[0] || { ...review, status: newStatus }),
+      aggregate: newAggregate
+    });
+  } catch (err) {
+    await conn.rollback();
+    console.error('Error moderating review:', err);
+    res.status(500).json({ success: false, message: 'Database error moderating review' });
+  } finally {
+    conn.release();
+  }
+}
+
+app.post('/api/admin/reviews/:reviewId/moderate', authenticateToken(false), requireAdmin, handleModerateReview);
+app.patch('/api/admin/reviews/:reviewId', authenticateToken(false), requireAdmin, handleModerateReview);
+
+/**
+ * Admin Audit Log Viewer (defaults to review moderation logs or specified resourceType).
+ */
+app.get('/api/admin/audit-logs', authenticateToken(false), requireAdmin, async (req, res) => {
+  try {
+    const resourceType = req.query.resourceType ? String(req.query.resourceType).trim() : '';
+    let sql = 'SELECT id, admin_id, admin_email, action, resource_type, resource_id, details, created_at FROM admin_audit_logs';
+    const params = [];
+    if (resourceType) {
+      sql += ' WHERE resource_type = ?';
+      params.push(resourceType);
+    }
+    sql += ' ORDER BY created_at DESC LIMIT 100';
+
+    const [rows] = await db.query(sql, params);
+    const logs = rows.map(row => ({
+      ...row,
+      details: typeof row.details === 'string' ? (() => { try { return JSON.parse(row.details); } catch { return row.details; } })() : row.details
+    }));
+
+    res.json({ success: true, logs });
+  } catch (err) {
+    console.error('Error fetching admin audit logs:', err);
+    res.status(500).json({ success: false, message: 'Database error fetching audit logs' });
   }
 });
 
@@ -5514,4 +6189,9 @@ process.on('SIGINT', async () => {
   process.exit(0);
 });
 
+app.sanitizeReviewField = sanitizeReviewField;
+app.validateAndSanitizeUpiReference = validateAndSanitizeUpiReference;
+app.buildOrderConfirmationEmailHtml = buildOrderConfirmationEmailHtml;
+app.buildUpiQrAdminAlertEmail = buildUpiQrAdminAlertEmail;
+app.buildAdminPaymentAlertText = buildAdminPaymentAlertText;
 module.exports = app;

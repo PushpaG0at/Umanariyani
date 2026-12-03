@@ -2,61 +2,63 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Product Details — Umanarayni Ayurveda</title>
   <link rel="icon" type="image/png" href="/images/logo-center.png">
 
-  <!-- Font Awesome Icons with Subresource Integrity (SRI) -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <!-- Preload Above-the-Fold Fonts (Product LCP image preloaded dynamically by product.js) -->
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-600-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
+
+  <!-- Self-Hosted Typography & Font Awesome Icons -->
+  <link rel="stylesheet" href="/css/fonts.css?v=1.1">
+  <link rel="stylesheet" href="/css/fontawesome.min.css?v=1.1">
 
   <!-- Core & Product Stylesheets -->
-  <link rel="stylesheet" href="/css/style.css?v=2.5">
-  <link rel="stylesheet" href="/css/product.css?v=2.5">
-  <link rel="stylesheet" href="/css/ai-consultant.css?v=2.5">
+  <link rel="stylesheet" href="/css/style.css?v=3.3">
+  <link rel="stylesheet" href="/css/product.css?v=3.9">
+  <link rel="stylesheet" href="/css/ai-consultant.css?v=3.1">
+  <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
+  <script src="/js/mobile-nav.js?v=3.8" defer></script>
 </head>
 <body class="product-page-body">
 
   <!-- ==================== TOP ANNOUNCEMENT BAR ==================== -->
   <div class="top-bar">
-    <div class="container" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+    <div class="container top-bar-inner">
       <div class="top-bar-left">
-        <span class="ayush-badge">
-          <i class="fa-solid fa-certificate" style="color:var(--gold-light);"></i> 100% Classical Ayurveda &bull; Free Delivery Above ₹999
+        <span class="ayush-badge" id="topShippingBanner">
+          Pure Herbal Care &bull; Free Delivery Above ₹999
         </span>
-        <div class="live-users-pill" title="Live active visitors and total patrons using website">
+        <div class="live-users-pill" title="Live active visitors and registered members" hidden aria-hidden="true">
           <span class="live-pulse"></span>
-          <span><strong id="liveUsersCount">1</strong> Active Live &bull; <strong id="totalUsersCount">1,245+</strong> Community Patrons</span>
+          <span><strong id="liveUsersCount">1</strong> Active Live &bull; <strong id="totalUsersCount">&mdash;</strong> Registered</span>
         </div>
       </div>
       <div class="top-bar-right">
-        <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20I%20have%20a%20query%20about%20this%20product." target="_blank" class="top-whatsapp-link">
+        <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20I%20have%20a%20query%20about%20this%20product." target="_blank" rel="noopener" class="top-whatsapp-link">
           <i class="fa-brands fa-whatsapp"></i> WhatsApp Help: +91 8641033514
         </a>
       </div>
     </div>
   </div>
 
-  <!-- Floating Quick Back Button -->
-  <a href="index.html#productsSection" class="floating-back-btn" id="floatingBackBtn" title="Return to Products Catalog">
-    <i class="fa-solid fa-arrow-left"></i>
-    <span>Back to Store</span>
-  </a>
-
   <!-- ==================== MAIN HEADER ==================== -->
   <header class="main-header">
     <div class="container nav-wrapper">
       <a href="index.html" class="brand-link" title="Umanarayni Home">
-        <img src="/images/logo-center.png" alt="Umanarayni Logo" class="brand-logo-img">
+        <img src="/images/logo-center-400w.webp" alt="Umanarayni Logo" class="brand-logo-img" width="60" height="60">
         <div class="brand-text-block">
           <span class="brand-name">UMANARAYNI</span>
           <span class="brand-tagline">Pure Nature, Pure Care.</span>
         </div>
       </a>
 
-      <!-- Center Back Button (Never mixes with Brand Name) -->
+      <!-- Desktop Back Button -->
       <a href="index.html#productsSection" class="btn-back-to-store">
-        <i class="fa-solid fa-arrow-left"></i>
-        <span>&larr; Back to Products</span>
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+        <span>Back to Products</span>
       </a>
 
       <!-- Nav Actions -->
@@ -71,23 +73,30 @@
           <div id="searchResultsDropdown" class="search-results-dropdown" style="display:none;" role="listbox"></div>
         </div>
 
-        <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20I%20have%20a%20query%20about%20your%20products." target="_blank" class="top-whatsapp-link" style="color:var(--whatsapp-dark); font-weight:700; background:#E8F8EE; padding:6px 14px; border-radius:999px; border:1px solid rgba(37,211,102,0.3);">
-          <i class="fa-brands fa-whatsapp" style="color:var(--whatsapp-green); font-size:1.1rem;"></i>
-          <span>Help: +91 8641033514</span>
-        </a>
-
-        <a href="signin.html" class="btn-signin" id="headerSignInBtn">
+        <a href="signin.html" class="btn-signin" id="headerSignInBtn" aria-label="Sign In or Account">
           <i class="fa-regular fa-user"></i>
           <span>Sign In</span>
         </a>
 
-        <a href="cart.html" class="btn-icon" title="View Cart">
+        <a href="cart.html" class="btn-icon" title="View Cart" aria-label="View Shopping Cart">
           <i class="fa-solid fa-bag-shopping"></i>
           <span class="badge-count" id="cartBadgeCount" style="display:none;">0</span>
         </a>
+
+        <button type="button" class="mobile-menu-toggle" id="mobileMenuBtn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileNavDrawer">
+          <i class="fa-solid fa-bars"></i>
+        </button>
       </div>
     </div>
   </header>
+
+  <!-- Quick Back Pill (inline below header so it never overlaps navbar brand) -->
+  <div class="container" style="padding-top:8px;">
+    <a href="index.html#productsSection" class="floating-back-btn" id="floatingBackBtn" title="Return to Products Catalog">
+      <i class="fa-solid fa-arrow-left"></i>
+      <span>Back to Store</span>
+    </a>
+  </div>
 
   <!-- ==================== AMAZON-STYLE BREADCRUMBS WITH BACK BUTTON ==================== -->
   <div class="amazon-breadcrumbs">
@@ -122,14 +131,19 @@
           <!-- Populated by JS -->
         </div>
 
-        <!-- Main Magnifying Stage -->
-        <div style="flex-grow:1; position:relative;">
+        <!-- Main Magnifying Stage (Desktop loupe + Mobile scroll-snap gallery) -->
+        <div style="flex-grow:1; min-width:0; position:relative;">
           <div class="main-image-stage" id="mainImageStage">
-            <img src="" alt="Product Photo" class="main-stage-img" id="mainStageImg">
+            <picture id="mainStagePicture" class="main-stage-picture" data-webp-fallback="1">
+              <source id="mainStageWebpSource" type="image/webp">
+              <img alt="Product Photo" class="main-stage-img" id="mainStageImg" width="460" height="460" fetchpriority="high" loading="eager" decoding="async">
+            </picture>
+            <div class="gallery-swipe-slides" id="gallerySwipeSlides" aria-label="Product gallery images"></div>
             <div class="zoom-lens" id="zoomLens"></div>
             <!-- High-Res Zoom Loupe Result -->
             <div class="zoom-result-window" id="zoomResultWindow"></div>
           </div>
+          <div class="gallery-dots" id="galleryDots" aria-label="Gallery slide indicators"></div>
           <div class="zoom-hint">
             <i class="fa-solid fa-magnifying-glass-plus"></i> Roll over image to zoom in
           </div>
@@ -162,28 +176,28 @@
         <h1 class="product-main-title" id="productTitle">Loading Product...</h1>
         <p class="product-sub-title" id="productSubtitle"></p>
 
-        <!-- Ratings & Amazon Choice Badge -->
-        <div class="amazon-rating-bar">
-          <span class="star-rating-val" id="starRatingText">4.8</span>
-          <span class="stars-container" id="starsContainer">★★★★★</span>
-          <a href="#reviewsTab" class="ratings-count-link" id="ratingsCountLink">342 ratings</a>
-          <span class="badge-choice">#1 <span>Bestseller</span> in Ayurvedic Care</span>
+        <!-- Ratings (data-driven only; placeholder reserves layout space to prevent CLS) -->
+        <div class="amazon-rating-bar rating-placeholder" id="amazonRatingBar">
+          <span class="star-rating-val" id="starRatingText"></span>
+          <span class="stars-container" id="starsContainer"></span>
+          <a href="#tabReviews" class="ratings-count-link" id="ratingsCountLink"></a>
+          <span class="badge-choice" id="productChoiceBadge" style="display:none;"></span>
         </div>
 
         <!-- Price Box -->
-        <div class="amazon-price-box">
-          <span class="deal-flag">Limited Time Deal</span>
+        <div class="amazon-price-box" id="amazonPriceBox">
+          <span class="deal-flag" id="dealFlagBadge" style="display:none;">Special Offer</span>
           <div class="price-main-line">
-            <span class="discount-ratio" id="dealDiscount">-30%</span>
+            <span class="discount-ratio" id="dealDiscount"></span>
             <span class="deal-price">
-              <span class="currency-sym">₹</span><span id="dealPrice">349</span>
+              <span class="currency-sym">&#8377;</span><span id="dealPrice">--</span>
             </span>
           </div>
-          <div class="mrp-line">
-            M.R.P.: <span class="mrp-struck" id="mrpPrice">₹499</span>
+          <div class="mrp-line" id="mrpLine" style="display:none;">
+            M.R.P.: <span class="mrp-struck" id="mrpPrice"></span>
           </div>
-          <div class="taxes-text">
-            Inclusive of all taxes &bull; You Save: <span class="savings-highlight" id="savingsAmount">₹150 (30%)</span>
+          <div class="taxes-text" id="savingsLine">
+            Inclusive of all taxes<span id="savingsAmount"></span>
           </div>
         </div>
 
@@ -232,14 +246,17 @@
         <div class="about-item-section">
           <h3 class="about-item-title">About this item</h3>
           <ul class="bullet-points-list" id="aboutItemBullets">
-            <!-- Populated by JS -->
+            <li class="skeleton-bullet" aria-hidden="true"></li>
+            <li class="skeleton-bullet" aria-hidden="true"></li>
+            <li class="skeleton-bullet" aria-hidden="true"></li>
+            <li class="skeleton-bullet" aria-hidden="true"></li>
           </ul>
         </div>
       </div>
 
-      <!-- RIGHT COLUMN: AMAZON BUY BOX -->
+      <!-- RIGHT COLUMN: BUY BOX -->
       <aside class="amazon-buy-box">
-        <div class="buy-box-price" id="buyBoxPrice">₹349.00</div>
+        <div class="buy-box-price" id="buyBoxPrice">&#8377;--</div>
 
         <!-- Pincode Delivery Check -->
         <div class="delivery-estimate-block">
@@ -247,8 +264,8 @@
             <span class="delivery-free">Free Delivery Above ₹999</span> (₹100 standard shipping below ₹999).
           </div>
           <div class="pincode-checker-wrap">
-            <input type="text" id="pincodeInput" class="pincode-input" placeholder="Enter PIN code" maxlength="6">
-            <button class="pincode-btn" id="btnCheckPincode">Check</button>
+            <input type="text" id="pincodeInput" class="pincode-input" inputmode="numeric" pattern="[0-9]{6}" autocomplete="postal-code" placeholder="Enter 6-digit PIN" maxlength="6" aria-label="Delivery PIN code">
+            <button type="button" class="pincode-btn" id="btnCheckPincode">Check</button>
           </div>
         </div>
 
@@ -304,31 +321,40 @@
     </div>
   </main>
 
-  <!-- ==================== DETAILED TABS SECTION ==================== -->
+  <!-- ==================== DETAILED TABS / MOBILE ACCORDIONS SECTION ==================== -->
   <section class="container">
     <div class="product-tabs-wrapper">
-      <nav class="product-nav-tabs">
-        <button class="product-tab-btn active" data-target="tabOverview">Product Description</button>
-        <button class="product-tab-btn" data-target="tabAiConsultant" style="color:var(--gold-deep); font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles"></i> Ask AI Vaidya</button>
-        <button class="product-tab-btn" data-target="tabBenefits">Key Benefits</button>
-        <button class="product-tab-btn" data-target="tabIngredients">Featured Herbal Ingredients</button>
-        <button class="product-tab-btn" data-target="tabUsage">How to Use</button>
-        <button class="product-tab-btn" data-target="tabSuitable">Suitable For & Safety</button>
-        <button class="product-tab-btn" data-target="tabReviews" id="reviewsTab">Customer Reviews</button>
+      <nav class="product-nav-tabs" aria-label="Product details tabs">
+        <button type="button" class="product-tab-btn active" data-target="tabOverview">Description</button>
+        <button type="button" class="product-tab-btn" data-target="tabBenefits">Key Benefits</button>
+        <button type="button" class="product-tab-btn" data-target="tabIngredients">Ingredients</button>
+        <button type="button" class="product-tab-btn" data-target="tabUsage">How to Use</button>
+        <button type="button" class="product-tab-btn" data-target="tabDelivery">Delivery &amp; Returns</button>
+        <button type="button" class="product-tab-btn" data-target="tabSuitable">Safety &amp; Purity</button>
+        <button type="button" class="product-tab-btn" data-target="tabAiConsultant" style="color:var(--gold-deep); font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles"></i> Ask AI Vaidya</button>
+        <button type="button" class="product-tab-btn" data-target="tabReviews" id="reviewsTab">Reviews</button>
       </nav>
 
       <!-- Panel 1: Overview -->
-      <div class="tab-content-panel active" id="tabOverview">
+      <button type="button" class="mobile-accordion-trigger" data-acc-target="tabOverview" aria-expanded="true">
+        <span><i class="fa-solid fa-leaf"></i> Product Description</span>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
+      <div class="tab-content-panel active accordion-open" id="tabOverview">
         <h3 class="panel-title">Classical Ayurvedic Formulation</h3>
         <p class="panel-body-text" id="tabOverviewText"></p>
       </div>
 
       <!-- Panel: AI Vaidya Product Consultant -->
+      <button type="button" class="mobile-accordion-trigger" data-acc-target="tabAiConsultant" aria-expanded="false">
+        <span><i class="fa-solid fa-wand-magic-sparkles"></i> Ask AI Vaidya</span>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
       <div class="tab-content-panel" id="tabAiConsultant">
         <div class="product-ai-consultant-card" id="productAiConsultant">
           <div class="product-ai-topbar">
             <div class="product-ai-badge">
-              <img src="/images/logo-center.png" alt="AI Vaidya" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #C5A059;">
+              <img src="/images/logo-center-400w.webp" alt="AI Vaidya" width="36" height="36" loading="lazy" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #C5A059;">
               <div>
                 <div style="font-size:1.05rem;">Umanarayni AI Vaidya &bull; Product Specialist</div>
                 <div style="font-size:0.78rem; color:#565959; font-weight:normal;">Real-time guidance powered by Google Gemini AI</div>
@@ -378,65 +404,75 @@
       </div>
 
       <!-- Panel 2: Benefits -->
+      <button type="button" class="mobile-accordion-trigger" data-acc-target="tabBenefits" aria-expanded="false">
+        <span><i class="fa-solid fa-circle-check"></i> Key Botanical Benefits</span>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
       <div class="tab-content-panel" id="tabBenefits">
         <h3 class="panel-title">Nourishing Botanical Benefits</h3>
         <ul style="list-style:none; padding:0;" id="tabBenefitsList"></ul>
       </div>
 
       <!-- Panel 3: Ingredients -->
+      <button type="button" class="mobile-accordion-trigger" data-acc-target="tabIngredients" aria-expanded="false">
+        <span><i class="fa-solid fa-seedling"></i> Featured Herbal Ingredients</span>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
       <div class="tab-content-panel" id="tabIngredients">
         <h3 class="panel-title">Ancient Ayurvedic Botanicals in this Formulation</h3>
-        <p style="color:#565959; font-size:0.92rem; margin-bottom:16px;">
+        <p style="color:#43594F; font-size:0.92rem; margin-bottom:16px;">
           Crafted strictly with pure herbal extracts. Free from parabens, mineral oils, and harmful artificial additives.
         </p>
         <div class="ingredients-detail-grid" id="tabIngredientsGrid"></div>
       </div>
 
       <!-- Panel 4: How to Use -->
+      <button type="button" class="mobile-accordion-trigger" data-acc-target="tabUsage" aria-expanded="false">
+        <span><i class="fa-solid fa-hand-sparkles"></i> How to Use</span>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
       <div class="tab-content-panel" id="tabUsage">
         <h3 class="panel-title">Recommended Application Ritual</h3>
         <div class="usage-steps-grid" id="tabUsageSteps"></div>
       </div>
 
-      <!-- Panel 5: Suitable For & Safety -->
+      <!-- Panel 5: Delivery & Returns -->
+      <button type="button" class="mobile-accordion-trigger" data-acc-target="tabDelivery" aria-expanded="false">
+        <span><i class="fa-solid fa-truck-fast"></i> Delivery &amp; 7-Day Returns</span>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
+      <div class="tab-content-panel" id="tabDelivery">
+        <h3 class="panel-title">Shipping &amp; 7-Day Return Policy</h3>
+        <ul style="list-style:disc; padding-left:20px; color:#2C3E35; line-height:1.7;">
+          <li id="tabDeliveryFeeRule">Free standard delivery on orders ₹999 and above; ₹100 flat fee below ₹999.</li>
+          <li>Orders are dispatched within 24–48 business hours from Bhopal, Madhya Pradesh.</li>
+          <li>7-day replacement or refund for unopened items or transit-damaged parcels (<a href="/refund.html">view policy</a>).</li>
+        </ul>
+      </div>
+
+      <!-- Panel 6: Suitable For & Safety -->
+      <button type="button" class="mobile-accordion-trigger" data-acc-target="tabSuitable" aria-expanded="false">
+        <span><i class="fa-solid fa-shield-halved"></i> Suitable For &amp; Safety</span>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
       <div class="tab-content-panel" id="tabSuitable">
         <h3 class="panel-title">Who Can Use This Formulation?</h3>
         <p class="panel-body-text" id="tabSuitableFor"></p>
-        <h4 style="font-size:1.1rem; color:var(--green-primary); margin:24px 0 12px;">Quality & Safety Standards</h4>
+        <h4 style="font-size:1.1rem; color:var(--green-primary); margin:24px 0 12px;">Quality &amp; Safety Standards</h4>
         <div style="display:flex; flex-wrap:wrap; gap:12px;" id="tabCertifications"></div>
       </div>
 
-      <!-- Panel 6: Reviews & Ratings -->
+      <!-- Panel 7: Reviews & Ratings (data-driven from /api/reviews) -->
+      <button type="button" class="mobile-accordion-trigger" data-acc-target="tabReviews" aria-expanded="false">
+        <span><i class="fa-solid fa-star"></i> Customer Reviews</span>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
       <div class="tab-content-panel" id="tabReviews">
-        <h3 class="panel-title">Customer Reviews & Ratings</h3>
+        <h3 class="panel-title">Customer Reviews &amp; Ratings</h3>
 
         <div class="reviews-breakdown-row">
-          <div class="rating-overview-box">
-            <div class="big-rating-number">4.8</div>
-            <div style="color:#FFA41C; font-size:1.2rem; margin-bottom:4px;">★★★★★</div>
-            <div style="font-size:0.85rem; color:#565959; margin-bottom:16px;">Based on 342 verified purchases</div>
-
-            <!-- Breakdown Bars -->
-            <div class="rating-bar-row">
-              <span>5 star</span>
-              <div class="progress-track"><div class="progress-fill" style="width:85%;"></div></div>
-              <span>85%</span>
-            </div>
-            <div class="rating-bar-row">
-              <span>4 star</span>
-              <div class="progress-track"><div class="progress-fill" style="width:11%;"></div></div>
-              <span>11%</span>
-            </div>
-            <div class="rating-bar-row">
-              <span>3 star</span>
-              <div class="progress-track"><div class="progress-fill" style="width:3%;"></div></div>
-              <span>3%</span>
-            </div>
-            <div class="rating-bar-row">
-              <span>2 star</span>
-              <div class="progress-track"><div class="progress-fill" style="width:1%;"></div></div>
-              <span>1%</span>
-            </div>
+          <div class="rating-overview-box" id="ratingOverviewBox">
+            <div style="font-size:0.95rem; color:#43594F;">Loading reviews...</div>
           </div>
 
           <!-- Customer Reviews Feed -->
@@ -445,21 +481,30 @@
           </div>
         </div>
 
-        <!-- Write a Review Form -->
-        <div style="background:#F9FAF9; border:1px solid #E0ECE2; border-radius:12px; padding:24px; margin-top:24px;">
-          <h4 style="font-size:1.15rem; color:var(--green-primary); margin-bottom:12px;">Review this Ayurvedic product</h4>
-          <form id="newReviewForm">
+        <!-- Write a Verified Purchase Review Form -->
+        <div id="reviewFormSection" style="background:#F9FAF9; border:1px solid #E0ECE2; border-radius:12px; padding:18px; margin-top:24px;">
+          <h4 style="font-size:1.1rem; color:var(--green-primary); margin-bottom:8px;">Review this Ayurvedic product</h4>
+          <div id="reviewEligibilityStatus" style="font-size:0.9rem; color:#43594F; margin-bottom:14px;">Checking verified purchase eligibility...</div>
+          <form id="newReviewForm" style="display:none;">
+            <div id="reviewOrderSelectWrap" style="margin-bottom:12px; display:none;">
+              <label for="reviewOrderSelect" style="display:block; font-size:0.82rem; font-weight:600; color:var(--green-primary); margin-bottom:4px;">Verified Order</label>
+              <select id="reviewOrderSelect" class="herbal-input" aria-label="Select Verified Order"></select>
+            </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
-              <input type="text" id="reviewAuthor" placeholder="Your Name" required class="herbal-input">
-              <select id="reviewRating" class="herbal-input">
+              <input type="text" id="reviewAuthor" placeholder="Your Name" autocomplete="name" minlength="2" maxlength="80" required class="herbal-input">
+              <select id="reviewRating" class="herbal-input" aria-label="Select Star Rating" required>
+                <option value="" selected disabled>Select Rating (1–5 Stars)</option>
                 <option value="5">★★★★★ (5 Stars - Outstanding)</option>
                 <option value="4">★★★★☆ (4 Stars - Very Good)</option>
                 <option value="3">★★★☆☆ (3 Stars - Good)</option>
+                <option value="2">★★☆☆☆ (2 Stars - Fair)</option>
+                <option value="1">★☆☆☆☆ (1 Star - Poor)</option>
               </select>
             </div>
-            <input type="text" id="reviewTitle" placeholder="Headline for your review (e.g. Silky hair in 2 weeks)" class="herbal-input" style="margin-bottom:12px;">
-            <textarea id="reviewBody" placeholder="Write your honest Ayurvedic experience..." rows="3" required class="herbal-input" style="margin-bottom:14px;"></textarea>
-            <button type="submit" class="btn-primary-hero" style="padding:10px 24px; font-size:0.9rem;">Submit Review</button>
+            <input type="text" id="reviewTitle" placeholder="Headline for your review (e.g. Honest review headline)" maxlength="150" class="herbal-input" style="margin-bottom:12px;">
+            <textarea id="reviewBody" placeholder="Share your honest experience (minimum 10 characters)..." rows="3" required minlength="10" maxlength="2000" class="herbal-input" style="margin-bottom:12px;"></textarea>
+            <div id="reviewSubmitMsg" style="display:none; font-size:0.86rem; margin-bottom:10px; padding:8px 12px; border-radius:8px;"></div>
+            <button type="submit" id="btnSubmitReview" class="btn-primary-hero" style="min-height:44px; padding:10px 24px; font-size:0.95rem;">Submit Verified Review</button>
           </form>
         </div>
       </div>
@@ -467,17 +512,23 @@
     </div>
   </section>
 
+  <!-- ==================== RELATED FORMULATIONS SCROLLER ==================== -->
+  <section class="container related-products-section" id="relatedProductsSection" style="display:none;">
+    <h2 class="related-section-title">Explore Related Formulations</h2>
+    <div class="related-scroller" id="relatedProductsGrid"></div>
+  </section>
+
   <!-- ==================== MOBILE STICKY BOTTOM ACTION BAR ==================== -->
-  <div class="mobile-sticky-action-bar">
+  <div class="mobile-sticky-action-bar" id="mobileStickyActionBar">
     <div>
-      <span style="font-size:0.75rem; color:#565959;">Special Price:</span>
-      <div style="font-size:1.25rem; font-weight:800; color:#B12704;" id="mobStickyPrice">₹349</div>
+      <span style="font-size:0.75rem; color:#43594F;">Price:</span>
+      <div style="font-size:1.25rem; font-weight:800; color:#B12704;" id="mobStickyPrice">&#8377;--</div>
     </div>
     <div style="display:flex; gap:8px;">
-      <button class="btn-amazon-whatsapp" id="mobStickyWa" style="margin:0; padding:8px 14px; font-size:0.8rem; border-radius:16px;">
+      <button type="button" class="btn-amazon-whatsapp" id="mobStickyWa" aria-label="Ask on WhatsApp">
         <i class="fa-brands fa-whatsapp"></i> WhatsApp
       </button>
-      <button class="btn-amazon-cart" id="mobStickyCart" style="margin:0; padding:8px 14px; font-size:0.8rem; border-radius:16px;">
+      <button type="button" class="btn-amazon-cart" id="mobStickyCart">
         <i class="fa-solid fa-cart-shopping"></i> Add to Cart
       </button>
     </div>
@@ -493,7 +544,7 @@
   <div class="ai-floating-modal" id="aiFloatingModal">
     <div class="ai-floating-header">
       <div class="ai-floating-brand">
-        <img src="/images/logo-center.png" alt="Umanarayni AI" class="ai-floating-logo">
+        <img src="/images/logo-center-400w.webp" alt="Umanarayni AI" class="ai-floating-logo" width="38" height="38" loading="lazy">
         <div>
           <h4>Umanarayni AI Vaidya</h4>
           <span class="ai-floating-status">
@@ -546,10 +597,10 @@
   </div>
 
   <!-- Footer with Legal & Policy Links -->
-  <footer class="main-footer" style="margin-top:60px; padding:30px 0; border-top:1px solid rgba(27,67,50,0.1); background:#fbf7ee; text-align:center; font-size:0.85rem; color:#4a5568;">
+  <footer class="main-footer" style="margin-top:60px; padding:30px 0 156px; border-top:1px solid rgba(27,67,50,0.1); background:#fbf7ee; text-align:center; font-size:0.85rem; color:#4a5568;">
     <div class="container">
       <p style="margin-bottom:8px;">&copy; 2026 UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ &bull; Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, MP - 462022.</p>
-      <p>
+      <p class="footer-bottom-links">
         <a href="/privacy.html" style="color:var(--green-primary); margin:0 8px; text-decoration:none;">Privacy Policy</a> &bull;
         <a href="/terms.html" style="color:var(--green-primary); margin:0 8px; text-decoration:none;">Terms of Service</a> &bull;
         <a href="/shipping.html" style="color:var(--green-primary); margin:0 8px; text-decoration:none;">Shipping Policy</a> &bull;
@@ -560,8 +611,8 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="/js/product.js?v=2.5"></script>
-  <script src="/js/ai-consultant.js?v=2.5"></script>
+  <script src="/js/product.js?v=3.12" defer></script>
+  <script src="/js/ai-consultant.js?v=3.0" defer></script>
 
 </body>
 </html>

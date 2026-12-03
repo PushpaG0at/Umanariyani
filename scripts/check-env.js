@@ -29,6 +29,7 @@ const REQUIRED_PROD_VARS = [
   'TURNSTILE_SECRET_KEY',
   'SMTP_EMAIL',
   'SMTP_PASS',
+  'ADMIN_EMAIL',
   'ADMIN_ALERT_EMAIL',
   'S3_BACKUP_BUCKET',
   'AWS_REGION',
@@ -65,6 +66,15 @@ function runEnvCheck() {
       missingVars.push(varName);
       hasErrors = true;
     }
+  }
+
+  const parsedAdminEmails = (process.env.ADMIN_EMAIL || '')
+    .split(',')
+    .map(e => e.trim())
+    .filter(e => e.includes('@'));
+  if (!missingVars.includes('ADMIN_EMAIL') && parsedAdminEmails.length === 0) {
+    missingVars.push('ADMIN_EMAIL (must contain at least one valid email address)');
+    hasErrors = true;
   }
 
   // 2. Cryptographic strength check strictly for self-generated secrets
@@ -182,6 +192,53 @@ function runEnvCheck() {
       hasErrors = true;
     }
   }
+
+  // 5. Optional Migration DB Credentials (for separated least-privilege runtime DB user)
+  console.log('\n5. Database Migration Credentials (Optional Override for npm run migrate):');
+  const migrateDbUser = (process.env.MIGRATE_DB_USER || '').trim();
+  const migrateDbPass = process.env.MIGRATE_DB_PASSWORD;
+  if (!migrateDbUser) {
+    console.log('   ℹ️  MIGRATE_DB_USER: NOT SET (npm run migrate will fall back to DB_USER / DB_PASSWORD).');
+  } else {
+    console.log('   ✅ MIGRATE_DB_USER: CONFIGURED (used by npm run migrate).');
+    if (migrateDbPass === undefined || migrateDbPass === '') {
+      console.log('   ⚠️  MIGRATE_DB_PASSWORD: EMPTY (set MIGRATE_DB_PASSWORD unless migration user uses socket/empty auth).');
+      hasWarnings = true;
+    } else {
+      console.log('   ✅ MIGRATE_DB_PASSWORD: CONFIGURED.');
+    }
+  }
+
+  // 6. Optional Backup DB Credentials (used by scripts/backup.js and cleanup pre-write backup guards)
+  console.log('\n6. Database Backup Credentials (Optional Override for npm run backup):');
+  const backupDbUser = (process.env.BACKUP_DB_USER || '').trim();
+  const backupDbPass = process.env.BACKUP_DB_PASSWORD;
+  if (!backupDbUser) {
+    console.log('   ℹ️  BACKUP_DB_USER: NOT SET (npm run backup and cleanup guards will fall back to DB_USER / DB_PASSWORD).');
+  } else {
+    console.log('   ✅ BACKUP_DB_USER: CONFIGURED (used by scripts/backup.js and cleanup backup guards).');
+    if (backupDbPass === undefined || backupDbPass === '') {
+      console.log('   ⚠️  BACKUP_DB_PASSWORD: EMPTY (set BACKUP_DB_PASSWORD unless backup user uses socket/empty auth).');
+      hasWarnings = true;
+    } else {
+      console.log('   ✅ BACKUP_DB_PASSWORD: CONFIGURED.');
+    }
+  }
+
+  // 7. Optional Direct UPI Intent Configuration
+  console.log('\n7. Direct UPI App Intent Configuration (Optional):');
+  const upiVpa = (process.env.UPI_VPA || '').trim();
+  const upiPayeeName = (process.env.UPI_PAYEE_NAME || '').trim();
+  if (!upiVpa) {
+    console.log('   ℹ️  UPI_VPA: NOT SET (optional; direct upi:// intent & Copy UPI ID remain hidden).');
+  } else if (/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(upiVpa)) {
+    console.log('   ✅ UPI_VPA: CONFIGURED (valid handle format).');
+  } else {
+    console.log('   ❌ UPI_VPA: INVALID FORMAT (must match handle@bank).');
+    missingVars.push('UPI_VPA (invalid format)');
+    hasErrors = true;
+  }
+  console.log(`   ${upiPayeeName ? '✅' : 'ℹ️ '} UPI_PAYEE_NAME: ${upiPayeeName ? 'CONFIGURED' : 'NOT SET (optional)'}`);
 
   console.log('\n================================================================');
   if (hasErrors) {

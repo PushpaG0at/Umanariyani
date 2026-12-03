@@ -131,7 +131,7 @@
   color: #FFF;
   padding: 5px 16px;
   border-radius: var(--radius-full);
-  font-family: 'Cinzel', serif;
+  font-family: 'Cinzel', 'Cinzel Fallback', Georgia, serif;
   font-size: 0.85rem;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -219,7 +219,7 @@
 }
 
 .herb-name-en {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
   font-size: 0.92rem;
   font-weight: 700;
   color: var(--green-primary);
@@ -311,7 +311,7 @@
 }
 
 .popover-title {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
   font-size: 0.95rem;
   color: var(--gold-light);
   font-weight: 700;
@@ -443,16 +443,16 @@
     padding: 10px 0 20px;
   }
   .orbit-mandala-stage {
-    width: 380px;
-    height: 380px;
+    width: min(340px, calc(100vw - 24px));
+    height: min(340px, calc(100vw - 24px));
   }
   .mandala-glow-halo {
-    width: 320px;
-    height: 320px;
+    width: 280px;
+    height: 280px;
   }
   .mandala-outer-ring {
-    width: 310px;
-    height: 310px;
+    width: 270px;
+    height: 270px;
   }
   .mandala-inner-ring {
     width: 200px;

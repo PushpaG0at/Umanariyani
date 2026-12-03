@@ -26,301 +26,122 @@ const pool = mysql.createPool({
  * Returns array of normalized designated admin email addresses
  */
 function getAdminEmails() {
-  const envVal = process.env.ADMIN_EMAIL || process.env.ADMIN_EMAILS || 'admin@umanarayni.com,raoa6526@gmail.com,singhpushpendra95734@gmail.com';
+  const envVal = process.env.ADMIN_EMAIL || '';
   return envVal.split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
 }
 
+const REQUIRED_RUNTIME_TABLES = [
+  'users',
+  'herbs',
+  'products',
+  'reviews',
+  'orders',
+  'site_stats',
+  'password_resets',
+  'addresses',
+  'promo_codes',
+  'admin_audit_logs',
+  'admin_break_glass_tokens'
+];
+
 /**
- * Ensures users table has phone_number, is_verified, otp_code, and otp_expiry columns
+ * Performs a read-only runtime check that expected migrated tables/columns exist.
+ * Never executes CREATE / ALTER / INDEX DDL so least-privilege app users (SELECT, INSERT, UPDATE, DELETE) start cleanly.
  */
-async function ensureUserOtpColumns() {
+async function verifyRuntimeSchemaReadOnly() {
   try {
-    const [cols] = await pool.query('DESCRIBE users');
-    const colNames = cols.map(c => c.Field);
-
-    if (!colNames.includes('phone_number')) {
-      await pool.query('ALTER TABLE users ADD COLUMN phone_number VARCHAR(32) NULL UNIQUE AFTER email');
-      console.log(' [DB] Added phone_number column to users table.');
-    }
-    if (!colNames.includes('is_verified')) {
-      await pool.query('ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT FALSE AFTER phone_number');
-      console.log(' [DB] Added is_verified column to users table.');
-    }
-    if (!colNames.includes('otp_code')) {
-      await pool.query('ALTER TABLE users ADD COLUMN otp_code VARCHAR(255) NULL AFTER is_verified');
-      console.log(' [DB] Added otp_code column to users table.');
-    }
-    if (!colNames.includes('otp_expiry')) {
-      await pool.query('ALTER TABLE users ADD COLUMN otp_expiry DATETIME NULL AFTER otp_code');
-      console.log(' [DB] Added otp_expiry column to users table.');
-    }
-    if (!colNames.includes('role')) {
-      await pool.query("ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'user' AFTER otp_expiry");
-      console.log(' [DB] Added role column to users table.');
-    } else {
-      await pool.query("ALTER TABLE users MODIFY COLUMN role VARCHAR(20) DEFAULT 'user'");
+    const dbName = process.env.DB_NAME || 'umanarayani';
+    const [tableRows] = await pool.query(
+      'SELECT TABLE_NAME AS tableName FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ?',
+      [dbName]
+    );
+    const existingTables = new Set(tableRows.map((r) => String(r.tableName || '').toLowerCase()));
+    const missingTables = REQUIRED_RUNTIME_TABLES.filter((t) => !existingTables.has(t));
+    if (missingTables.length > 0) {
+      console.warn(`⚠️  [DB] Missing schema tables (${missingTables.join(', ')}). Run "npm run migrate" using migration DB credentials.`);
     }
 
-    if (!colNames.includes('totp_secret')) {
-      await pool.query('ALTER TABLE users ADD COLUMN totp_secret VARCHAR(128) NULL AFTER role');
-      console.log(' [DB] Added totp_secret column to users table.');
-    }
-    if (!colNames.includes('totp_enabled')) {
-      await pool.query('ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN DEFAULT FALSE AFTER totp_secret');
-      console.log(' [DB] Added totp_enabled column to users table.');
-    }
-    if (!colNames.includes('otp_attempts')) {
-      await pool.query('ALTER TABLE users ADD COLUMN otp_attempts INT DEFAULT 0 AFTER totp_enabled');
-      console.log(' [DB] Added otp_attempts column to users table.');
-    }
-    if (!colNames.includes('otp_last_sent_at')) {
-      await pool.query('ALTER TABLE users ADD COLUMN otp_last_sent_at DATETIME NULL AFTER otp_attempts');
-      console.log(' [DB] Added otp_last_sent_at column to users table.');
-    }
-    if (!colNames.includes('password_changed_at')) {
-      await pool.query('ALTER TABLE users ADD COLUMN password_changed_at DATETIME NULL AFTER password');
-      console.log(' [DB] Added password_changed_at column to users table.');
+    const [colRows] = await pool.query(
+      `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName
+       FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ('users', 'orders', 'products', 'reviews')`,
+      [dbName]
+    );
+    const colsByTable = {};
+    for (const r of colRows) {
+      const t = String(r.tableName || '').toLowerCase();
+      if (!colsByTable[t]) colsByTable[t] = new Set();
+      colsByTable[t].add(String(r.columnName || ''));
     }
 
-    // Allow email to be NULL in case user signs up exclusively via phone number
-    const emailCol = cols.find(c => c.Field === 'email');
-    if (emailCol && emailCol.Null === 'NO') {
-      await pool.query('ALTER TABLE users MODIFY COLUMN email VARCHAR(160) NULL');
-      console.log(' [DB] Modified email column to allow NULL for phone-first authentication.');
+    const expectedColumns = {
+      users: ['phone_number', 'is_verified', 'otp_code', 'otp_expiry', 'role', 'totp_secret', 'totp_enabled', 'otp_attempts', 'otp_last_sent_at', 'password_changed_at'],
+      orders: ['transactionId', 'upiReference', 'gatewayOrderId', 'refundId', 'refundStatus', 'stockReserved', 'promoCode', 'reconciliationNote', 'reconciledAt', 'reconciledBy', 'paymentProcessedAt', 'shipping_address_json', 'city', 'state', 'pincode'],
+      products: ['stockCount', 'reservedStock'],
+      reviews: ['userId', 'orderId', 'status', 'moderatedBy', 'moderatedAt', 'moderationNote']
+    };
+    const missingCols = [];
+    for (const [tbl, reqCols] of Object.entries(expectedColumns)) {
+      if (!existingTables.has(tbl)) continue;
+      const present = colsByTable[tbl] || new Set();
+      for (const col of reqCols) {
+        if (!present.has(col)) missingCols.push(`${tbl}.${col}`);
+      }
     }
+    if (missingCols.length > 0) {
+      console.warn(`⚠️  [DB] Missing schema columns (${missingCols.join(', ')}). Run "npm run migrate" with migration DB privileges.`);
+    }
+    return { missingTables, missingCols };
+  } catch (err) {
+    console.warn('⚠️  [DB] Read-only schema verification skipped:', err.message);
+    return { missingTables: [], missingCols: [] };
+  }
+}
 
-    // Ensure existing accounts are marked as verified so they can log in seamlessly
+/**
+ * Safely performs DML-only startup user role & hygiene alignment (no DDL).
+ */
+async function syncRuntimeUserDefaults() {
+  try {
     await pool.query('UPDATE users SET is_verified = TRUE WHERE is_verified IS NULL');
-
-    // Sanitize any corrupt question-mark avatars into botanical emblems
     await pool.query("UPDATE users SET avatar = '🌿' WHERE avatar = '?' OR avatar IS NULL OR avatar = ''");
 
-    // Automatically ensure designated ADMIN_EMAILs have role = 'admin', and everyone else has 'user'
     const adminEmails = getAdminEmails();
     if (adminEmails.length > 0) {
       await pool.query("UPDATE users SET role = 'admin' WHERE LOWER(email) IN (?)", [adminEmails]);
       await pool.query("UPDATE users SET role = 'user' WHERE (LOWER(email) NOT IN (?) OR email IS NULL) AND role = 'admin'", [adminEmails]);
     }
   } catch (err) {
-    console.warn('⚠️  [DB] Could not verify/alter users OTP schema:', err.message);
+    console.warn('⚠️  [DB] Could not sync runtime user defaults (non-fatal):', err.message);
   }
 }
 
-/**
- * Ensures orders table has transactionId, stockReserved, promoCode, and reconciliation columns
- */
+async function ensureUserOtpColumns() {
+  await syncRuntimeUserDefaults();
+}
+
 async function ensureOrderColumns() {
-  try {
-    const [cols] = await pool.query('DESCRIBE orders');
-    const colNames = cols.map(c => c.Field);
-
-    if (!colNames.includes('transactionId')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN transactionId VARCHAR(100) NULL UNIQUE AFTER paymentMethod');
-      console.log(' [DB] Added transactionId column (with UNIQUE index) to orders table.');
-    }
-    if (!colNames.includes('gatewayOrderId')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN gatewayOrderId VARCHAR(100) NULL AFTER transactionId');
-      console.log(' [DB] Added gatewayOrderId column to orders table.');
-    }
-    if (!colNames.includes('refundId')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN refundId VARCHAR(100) NULL AFTER gatewayOrderId');
-      console.log(' [DB] Added refundId column to orders table.');
-    }
-    if (!colNames.includes('refundStatus')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN refundStatus VARCHAR(50) NULL AFTER refundId');
-      console.log(' [DB] Added refundStatus column to orders table.');
-    }
-    if (!colNames.includes('stockReserved')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN stockReserved BOOLEAN DEFAULT TRUE AFTER paymentStatus');
-      console.log(' [DB] Added stockReserved column to orders table.');
-    }
-    if (!colNames.includes('promoCode')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN promoCode VARCHAR(50) NULL AFTER discount');
-      console.log(' [DB] Added promoCode column to orders table.');
-    }
-    if (!colNames.includes('reconciliationNote')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN reconciliationNote TEXT NULL AFTER orderStatus');
-      console.log(' [DB] Added reconciliationNote column to orders table.');
-    }
-    if (!colNames.includes('reconciledAt')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN reconciledAt DATETIME NULL AFTER reconciliationNote');
-      console.log(' [DB] Added reconciledAt column to orders table.');
-    }
-    if (!colNames.includes('reconciledBy')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN reconciledBy VARCHAR(120) NULL AFTER reconciledAt');
-      console.log(' [DB] Added reconciledBy column to orders table.');
-    }
-    if (!colNames.includes('paymentProcessedAt')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN paymentProcessedAt DATETIME NULL AFTER reconciledBy');
-      console.log(' [DB] Added paymentProcessedAt column to orders table.');
-    }
-    if (!colNames.includes('shipping_address_json')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN shipping_address_json JSON NULL AFTER shippingAddress');
-      console.log(' [DB] Added shipping_address_json column to orders table.');
-    }
-    if (!colNames.includes('city')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN city VARCHAR(100) NULL AFTER shipping_address_json');
-      console.log(' [DB] Added city column to orders table.');
-    }
-    if (!colNames.includes('state')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN state VARCHAR(100) NULL AFTER city');
-      console.log(' [DB] Added state column to orders table.');
-    }
-    if (!colNames.includes('pincode')) {
-      await pool.query('ALTER TABLE orders ADD COLUMN pincode VARCHAR(10) NULL AFTER state');
-      console.log(' [DB] Added pincode column to orders table.');
-    }
-  } catch (err) {
-    console.warn('⚠️  [DB] Could not verify/alter orders schema:', err.message);
-  }
+  await verifyRuntimeSchemaReadOnly();
 }
 
-/**
- * Ensures addresses table exists for logged-in user saved delivery addresses
- */
 async function ensureAddressTable() {
-  try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS addresses (
-        id VARCHAR(64) PRIMARY KEY,
-        user_id VARCHAR(64) NOT NULL,
-        label VARCHAR(50) DEFAULT 'Home',
-        name VARCHAR(120) NOT NULL,
-        phone VARCHAR(20) NOT NULL,
-        email VARCHAR(160) NOT NULL,
-        address_line1 VARCHAR(255) NOT NULL,
-        address_line2 VARCHAR(255) NULL,
-        landmark VARCHAR(255) NULL,
-        city VARCHAR(100) NOT NULL,
-        state VARCHAR(100) NOT NULL,
-        pincode VARCHAR(10) NOT NULL,
-        is_default BOOLEAN DEFAULT FALSE,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        INDEX idx_address_user (user_id),
-        INDEX idx_address_user_default (user_id, is_default),
-        CONSTRAINT fk_address_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
-  } catch (err) {
-    console.warn('⚠️  [DB] Could not ensure addresses table:', err.message);
-  }
+  await verifyRuntimeSchemaReadOnly();
 }
 
-/**
- * Ensures products table has stockCount and reservedStock columns
- */
 async function ensureStockColumns() {
-  try {
-    const [cols] = await pool.query('DESCRIBE products');
-    const colNames = cols.map(c => c.Field);
-
-    if (!colNames.includes('stockCount')) {
-      await pool.query('ALTER TABLE products ADD COLUMN stockCount INT DEFAULT 0 AFTER inStock');
-      console.log(' [DB] Added stockCount column to products table.');
-    }
-    if (!colNames.includes('reservedStock')) {
-      await pool.query('ALTER TABLE products ADD COLUMN reservedStock INT DEFAULT 0 AFTER stockCount');
-      console.log(' [DB] Added reservedStock column to products table.');
-    }
-  } catch (err) {
-    console.warn('⚠️  [DB] Could not verify/alter products stock columns:', err.message);
-  }
+  await verifyRuntimeSchemaReadOnly();
 }
 
-/**
- * Ensures promo_codes table exists and has seed coupons
- */
 async function ensurePromoCodeTable() {
-  try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS promo_codes (
-        code VARCHAR(50) PRIMARY KEY,
-        type ENUM('percentage', 'flat') NOT NULL DEFAULT 'percentage',
-        value DECIMAL(10, 2) NOT NULL,
-        minCart DECIMAL(10, 2) DEFAULT 0,
-        maxDiscount DECIMAL(10, 2) DEFAULT NULL,
-        usageLimit INT DEFAULT 1000,
-        usageCount INT DEFAULT 0,
-        isActive BOOLEAN DEFAULT TRUE,
-        expiresAt DATETIME DEFAULT NULL,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
-
-    const [existing] = await pool.query('SELECT COUNT(*) as cnt FROM promo_codes');
-    if (existing[0].cnt === 0) {
-      await pool.query(`
-        INSERT INTO promo_codes (code, type, value, minCart, maxDiscount, usageLimit, isActive, expiresAt)
-        VALUES 
-          ('AYUR10', 'percentage', 10.00, 499.00, 150.00, 500, TRUE, DATE_ADD(NOW(), INTERVAL 90 DAY)),
-          ('WELCOME50', 'flat', 50.00, 299.00, 50.00, 1000, TRUE, DATE_ADD(NOW(), INTERVAL 180 DAY)),
-          ('VEDA100', 'flat', 100.00, 999.00, 100.00, 300, TRUE, DATE_ADD(NOW(), INTERVAL 90 DAY))
-      `);
-      console.log(' [DB] Seeded initial launch promo codes: AYUR10, WELCOME50, VEDA100');
-    }
-  } catch (err) {
-    console.warn('⚠️  [DB] Could not ensure promo_codes table:', err.message);
-  }
+  await verifyRuntimeSchemaReadOnly();
 }
 
-/**
- * Ensures admin_audit_logs table exists for compliance and tracking of all administrative actions
- */
 async function ensureAdminAuditLogTable() {
-  try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS admin_audit_logs (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        admin_id VARCHAR(64) NULL,
-        admin_email VARCHAR(160) NOT NULL,
-        action VARCHAR(100) NOT NULL,
-        resource_type VARCHAR(64) NOT NULL,
-        resource_id VARCHAR(128) NULL,
-        details JSON NULL,
-        ip_address VARCHAR(64) NULL,
-        user_agent VARCHAR(255) NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_audit_admin_email (admin_email),
-        INDEX idx_audit_action (action),
-        INDEX idx_audit_created_at (created_at)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
-    console.log('✅ [DB] Verified/created admin_audit_logs table.');
-  } catch (err) {
-    console.warn('⚠️  [DB] Could not ensure admin_audit_logs table:', err.message);
-  }
+  await verifyRuntimeSchemaReadOnly();
 }
 
-/**
- * Ensures password_resets table exists for secure, single-use, timed password recovery
- */
 async function ensurePasswordResetsTable() {
-  try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS password_resets (
-        id VARCHAR(64) PRIMARY KEY,
-        user_id VARCHAR(64) NOT NULL,
-        identifier VARCHAR(255) NOT NULL,
-        channel ENUM('email', 'sms') NOT NULL,
-        otp_hash VARCHAR(255) NULL,
-        otp_expires_at DATETIME NULL,
-        otp_attempts INT DEFAULT 0,
-        reset_token_hash VARCHAR(255) NULL,
-        token_expires_at DATETIME NULL,
-        is_used BOOLEAN DEFAULT FALSE,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        INDEX idx_pwd_resets_user (user_id),
-        INDEX idx_pwd_resets_ident (identifier),
-        INDEX idx_pwd_resets_token (reset_token_hash),
-        INDEX idx_pwd_resets_created (created_at)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
-    console.log('✅ [DB] Verified/created password_resets table.');
-  } catch (err) {
-    console.warn('⚠️  [DB] Could not ensure password_resets table:', err.message);
-  }
+  await verifyRuntimeSchemaReadOnly();
 }
 
 /**
@@ -354,13 +175,8 @@ async function testConnection() {
     const connection = await pool.getConnection();
     console.log(' Connected to MySQL database via connection pool.');
     connection.release();
-    await ensureUserOtpColumns();
-    await ensureOrderColumns();
-    await ensureStockColumns();
-    await ensurePromoCodeTable();
-    await ensureAdminAuditLogTable();
-    await ensureAddressTable();
-    await ensurePasswordResetsTable();
+    await verifyRuntimeSchemaReadOnly();
+    await syncRuntimeUserDefaults();
     return true;
   } catch (error) {
     const detail = error.code ? `${error.code}${error.message ? `: ${error.message}` : ''}` : error.message || 'Connection error';
@@ -548,12 +364,14 @@ async function recordQrPayment(orderData) {
     const orderStatus = orderData.orderStatus || 'Awaiting_Verification';
     const stockReserved = orderData.stockReserved !== undefined ? Boolean(orderData.stockReserved) : true;
 
+    const cleanUpiRef = orderData.upiReference ? String(orderData.upiReference).trim().slice(0, 64) || null : null;
+
     const sql = `
       INSERT INTO orders (
         id, userId, customerName, customerEmail, customerPhone, shippingAddress,
-        items, subtotal, discount, tax, shippingFee, total, paymentMethod, transactionId,
+        items, subtotal, discount, tax, shippingFee, total, paymentMethod, transactionId, upiReference,
         paymentStatus, orderStatus, stockReserved
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UPI_QR', ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UPI_QR', ?, ?, ?, ?, ?)
     `;
 
     const params = [
@@ -570,6 +388,7 @@ async function recordQrPayment(orderData) {
       Number(shippingFee || 0),
       Number(total),
       cleanTxId,
+      cleanUpiRef,
       paymentStatus,
       orderStatus,
       stockReserved
@@ -946,12 +765,37 @@ async function cleanupExpiredPasswordResets() {
   }
 }
 
+async function ensureProductRatingAndReviewSchema() {
+  await verifyRuntimeSchemaReadOnly();
+}
+
+/**
+ * Recomputes products.rating and products.ratingCount strictly from approved reviews.
+ * Resets both to 0 when no approved reviews exist.
+ */
+async function recalculateProductRating(productId, executor = pool) {
+  if (!productId) return { rating: 0, ratingCount: 0 };
+  const [rows] = await executor.query(
+    "SELECT COUNT(*) AS countReviews, COALESCE(ROUND(AVG(rating), 2), 0) AS avgRating FROM reviews WHERE productId = ? AND status = 'approved'",
+    [productId]
+  );
+  const count = Number(rows[0]?.countReviews || 0);
+  const avg = count > 0 ? Number(Number(rows[0].avgRating).toFixed(2)) : 0;
+  await executor.query(
+    'UPDATE products SET rating = ?, ratingCount = ? WHERE id = ?',
+    [avg, count, productId]
+  );
+  return { rating: avg, ratingCount: count };
+}
+
 module.exports = {
   pool,
   db: pool,
   query: (sql, params) => pool.query(sql, params),
   execute: (sql, params) => pool.execute(sql, params),
   testConnection,
+  verifyRuntimeSchemaReadOnly,
+  syncRuntimeUserDefaults,
   ensureUserOtpColumns,
   ensureOrderColumns,
   ensureStockColumns,
@@ -959,6 +803,8 @@ module.exports = {
   ensureAdminAuditLogTable,
   ensureAddressTable,
   ensurePasswordResetsTable,
+  ensureProductRatingAndReviewSchema,
+  recalculateProductRating,
   recordAdminAuditLog,
   findUserByIdentifier,
   findOrderByTransactionId,

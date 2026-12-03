@@ -16,8 +16,6 @@ const path = require('path');
 
 const PRODUCTS_FILE = path.join(__dirname, '..', 'data', 'products.json');
 const HERBS_FILE = path.join(__dirname, '..', 'data', 'herbs.json');
-const USERS_FILE = path.join(__dirname, '..', 'data', 'users.json');
-const REVIEWS_FILE = path.join(__dirname, '..', 'data', 'reviews.json');
 
 async function seedData() {
   if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force-prod-seed')) {
@@ -48,32 +46,8 @@ async function seedData() {
       }
     }
 
-    // 1. Seed Users
-    if (fs.existsSync(USERS_FILE)) {
-      const users = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-      console.log(`👤 Seeding ${users.length} initial user(s)...`);
-      for (const u of users) {
-        await connection.query(`
-          INSERT INTO users (id, name, email, password, dosha, hairType, avatar, joinedDate)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-          ON DUPLICATE KEY UPDATE
-            name=VALUES(name),
-            dosha=VALUES(dosha),
-            hairType=VALUES(hairType),
-            avatar=VALUES(avatar)
-        `, [
-          u.id,
-          u.name,
-          u.email,
-          u.password,
-          u.dosha || 'Balanced Tridosha',
-          u.hairType || 'Normal',
-          u.avatar || '🌿',
-          u.joinedDate ? new Date(u.joinedDate) : new Date()
-        ]);
-      }
-      console.log('✅ Users seeded.');
-    }
+    // 1. Users & Reviews are never pre-seeded with fake/sample accounts or reviews.
+    // Ratings always derive solely from verified, admin-approved customer reviews.
 
     // 2. Seed Herbs
     if (fs.existsSync(HERBS_FILE)) {
@@ -130,8 +104,6 @@ async function seedData() {
             price=VALUES(price),
             mrp=VALUES(mrp),
             discountPercent=VALUES(discountPercent),
-            rating=VALUES(rating),
-            ratingCount=VALUES(ratingCount),
             badge=VALUES(badge),
             volume=VALUES(volume),
             image=VALUES(image),
@@ -159,8 +131,8 @@ async function seedData() {
           p.price,
           p.mrp,
           p.discountPercent || 0,
-          p.rating || 5.0,
-          p.ratingCount || 0,
+          0.0,
+          0,
           p.badge || '',
           p.volume || '',
           p.image || '',
@@ -180,42 +152,7 @@ async function seedData() {
           JSON.stringify(p.faqs || [])
         ]);
       }
-      console.log('✅ Products seeded.');
-    }
-
-    // 4. Seed Reviews
-    if (fs.existsSync(REVIEWS_FILE)) {
-      const reviewsMap = JSON.parse(fs.readFileSync(REVIEWS_FILE, 'utf8'));
-      let reviewCount = 0;
-      for (const [productId, reviews] of Object.entries(reviewsMap)) {
-        for (const r of reviews) {
-          await connection.query(`
-            INSERT INTO reviews (id, productId, author, location, rating, date, title, body, verifiedPurchase, helpfulCount)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE
-              author=VALUES(author),
-              location=VALUES(location),
-              rating=VALUES(rating),
-              date=VALUES(date),
-              title=VALUES(title),
-              body=VALUES(body),
-              helpfulCount=VALUES(helpfulCount)
-          `, [
-            r.id,
-            productId,
-            r.author,
-            r.location || '',
-            r.rating || 5,
-            r.date || '',
-            r.title || '',
-            r.body,
-            r.verifiedPurchase !== false,
-            r.helpfulCount || 0
-          ]);
-          reviewCount++;
-        }
-      }
-      console.log(`⭐ Seeded ${reviewCount} review(s).`);
+      console.log('✅ Products seeded (0 default rating / 0 reviews).');
     }
 
     console.log('\n🎉 [Data Seeder] Initial catalog seeding completed.');

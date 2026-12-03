@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Admin Dashboard — Umanarayni Ayurveda Catalog Manager</title>
   <link rel="icon" type="image/png" href="/images/logo-center.png">
-  
-  <!-- Font Awesome Icons with Subresource Integrity (SRI) -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer">
-  <link rel="stylesheet" href="/css/style.css?v=2.6">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css?v=1.1">
+  <link rel="stylesheet" href="/css/fontawesome.min.css?v=1.1">
+  <link rel="stylesheet" href="/css/style.css?v=3.3">
+  <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
   
   <style>
     :root {
@@ -22,7 +24,7 @@
     body {
       background: var(--admin-bg);
       color: var(--text-main);
-      font-family: 'Outfit', sans-serif;
+      font-family: var(--font-sans);
       margin: 0;
       padding: 0;
       min-height: 100vh;
@@ -58,7 +60,7 @@
     }
 
     .admin-brand-title {
-      font-family: 'Playfair Display', serif;
+      font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
       font-size: 1.25rem;
       font-weight: 700;
       letter-spacing: 0.5px;
@@ -78,7 +80,13 @@
     .admin-nav-actions {
       display: flex;
       align-items: center;
-      gap: 14px;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    @media (max-width: 767px) {
+      .admin-navbar { padding: 10px 14px; gap: 8px; flex-wrap: wrap; }
+      .admin-nav-actions { width: 100%; justify-content: flex-start; }
     }
 
     .admin-user-pill {
@@ -87,6 +95,7 @@
       gap: 8px;
       background: rgba(255, 255, 255, 0.12);
       padding: 6px 14px;
+      min-height: 44px;
       border-radius: 20px;
       font-size: 0.85rem;
       border: 1px solid rgba(255, 255, 255, 0.2);
@@ -95,9 +104,10 @@
     .btn-live-store {
       background: #2D6A4F;
       color: #FFFFFF;
-      padding: 7px 16px;
-      border-radius: 8px;
-      font-size: 0.85rem;
+      padding: 8px 16px;
+      min-height: 44px;
+      border-radius: 10px;
+      font-size: 0.88rem;
       font-weight: 600;
       text-decoration: none;
       display: inline-flex;
@@ -114,9 +124,10 @@
       background: transparent;
       color: #FFB4A2;
       border: 1px solid rgba(255, 180, 162, 0.4);
-      padding: 6px 14px;
-      border-radius: 8px;
-      font-size: 0.85rem;
+      padding: 8px 14px;
+      min-height: 44px;
+      border-radius: 10px;
+      font-size: 0.88rem;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -133,20 +144,25 @@
     /* Main Container */
     .admin-content-wrap {
       max-width: 1200px;
-      margin: 32px auto 60px;
-      padding: 0 20px;
+      width: 100%;
+      box-sizing: border-box;
+      margin: 24px auto 60px;
+      padding: 0 16px;
     }
 
     .admin-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 32px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
     }
 
     .admin-card {
       background: var(--admin-card);
       border-radius: 14px;
-      padding: 28px;
+      padding: 24px;
+      min-width: 0;
+      width: 100%;
+      box-sizing: border-box;
       border: 1px solid var(--admin-border);
       box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
     }
@@ -162,7 +178,7 @@
 
     .card-header-row h3 {
       margin: 0;
-      font-family: 'Playfair Display', serif;
+      font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
       font-size: 1.4rem;
       color: #1B4332;
       display: flex;
@@ -265,19 +281,30 @@
       margin-left: 4px;
     }
 
+    .btn-delete-prod,
+    .btn-edit-prod,
+    .btn-approve-utr,
+    .btn-reject-utr,
+    .btn-copy-addr,
+    .btn-print-label {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
     .btn-delete-prod {
       background: #FEE2E2;
       color: var(--danger-red);
       border: 1px solid #FCA5A5;
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.8rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s ease;
     }
 
     .btn-delete-prod:hover {
@@ -290,16 +317,7 @@
       background: #E8F5E9;
       color: #1B4332;
       border: 1px solid #A3D9A5;
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.8rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
       margin-right: 6px;
-      transition: all 0.2s ease;
     }
 
     .btn-edit-prod:hover {
@@ -309,18 +327,9 @@
     }
 
     .btn-approve-utr {
-      background: #D8F3DC;
-      color: #1B4332;
-      border: 1px solid #74C69D;
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.8rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s ease;
+      background: #1B4332;
+      color: #FFFFFF;
+      border: 1px solid #1B4332;
     }
     .btn-approve-utr:hover {
       background: #2D6A4F;
@@ -329,22 +338,27 @@
 
     .btn-reject-utr {
       background: #FEE2E2;
-      color: var(--danger-red);
+      color: #B91C1C;
       border: 1px solid #FCA5A5;
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.8rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
       margin-left: 6px;
-      transition: all 0.2s ease;
     }
     .btn-reject-utr:hover {
       background: #DC2626;
       color: #FFF;
+    }
+
+    .btn-copy-addr,
+    .btn-print-label {
+      background: #F4F9F5;
+      color: #1B4332;
+      border: 1px solid #C8E6C9;
+    }
+
+    .admin-row-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
     }
 
     /* Multi-media File Upload and Previews */
@@ -515,7 +529,7 @@
       border-radius: 16px;
       width: 100%;
       max-width: 820px;
-      max-height: 90vh;
+      max-height: 92dvh;
       display: flex;
       flex-direction: column;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
@@ -542,7 +556,7 @@
     .admin-modal-header h3 {
       margin: 0;
       font-size: 1.2rem;
-      font-family: 'Playfair Display', serif;
+      font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
       color: #FFFFFF;
       display: flex;
       align-items: center;
@@ -679,28 +693,24 @@
 
     .admin-input, .admin-select, .admin-textarea {
       width: 100%;
+      min-height: 44px;
       padding: 10px 14px;
-      border-radius: 8px;
-      border: 1px solid rgba(45, 106, 79, 0.25);
+      border-radius: 10px;
+      border: 1px solid rgba(45, 106, 79, 0.3);
       font-family: inherit;
-      font-size: 0.92rem;
+      font-size: 16px;
       background: #FFFFFF;
       transition: border-color 0.2s ease;
       box-sizing: border-box;
-    }
-
-    .admin-input:focus, .admin-select:focus, .admin-textarea:focus {
-      outline: none;
-      border-color: #2D6A4F;
-      box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.12);
     }
 
     .btn-submit-form {
       background: #1B4332;
       color: #FFFFFF;
       border: none;
-      padding: 14px 28px;
-      border-radius: 8px;
+      min-height: 48px;
+      padding: 12px 24px;
+      border-radius: 12px;
       font-size: 1rem;
       font-weight: 700;
       cursor: pointer;
@@ -745,8 +755,40 @@
 
     @media (max-width: 768px) {
       .form-row { grid-template-columns: 1fr; gap: 12px; }
-      .admin-navbar { flex-direction: column; gap: 12px; align-items: flex-start; }
+      .admin-navbar { flex-direction: column; gap: 10px; align-items: stretch; padding: 12px 14px; }
       .admin-nav-actions { width: 100%; justify-content: space-between; }
+      .admin-content-wrap { padding: 0 12px; margin: 16px auto 48px; }
+      .admin-card { padding: 16px; border-radius: 14px; }
+      .card-header-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+      .table-responsive { overflow-x: visible; }
+      .products-table, .products-table tbody, .products-table tr, .products-table td {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .products-table thead { display: none; }
+      .products-table tr {
+        background: #FFFFFF;
+        border: 1px solid rgba(45, 106, 79, 0.22);
+        border-radius: 14px;
+        padding: 14px;
+        margin-bottom: 14px;
+        box-shadow: 0 4px 12px rgba(27, 67, 50, 0.06);
+      }
+      .products-table td {
+        padding: 6px 0;
+        border: none;
+        text-align: left !important;
+        white-space: normal !important;
+      }
+      .admin-row-actions {
+        justify-content: stretch;
+        margin-top: 8px;
+      }
+      .admin-row-actions button {
+        flex: 1 1 0;
+        margin: 0 !important;
+      }
     }
   </style>
 </head>
@@ -755,7 +797,7 @@
   <!-- Admin Navigation Bar -->
   <header class="admin-navbar">
     <div class="admin-brand">
-      <img src="/images/logo-center.png" alt="Umanarayni Logo">
+      <img src="/images/logo-center-400w.webp" alt="Umanarayni Logo" width="40" height="40">
       <div>
         <span class="admin-brand-title">UMANARAYNI</span>
         <span class="admin-brand-tag"><i class="fa-solid fa-lock"></i> Admin Portal</span>
@@ -819,12 +861,15 @@
 
       <!-- SECTION: UPI / UTR Payment Reconciliation -->
       <section class="admin-card" id="reconciliationSection">
-        <div class="card-header-row">
+        <div class="card-header-row" style="gap:12px; flex-wrap:wrap;">
           <div>
             <h3><i class="fa-solid fa-receipt"></i> UPI / UTR Payment Reconciliation</h3>
-            <span style="font-size:0.85rem; color:var(--text-muted);">Verify incoming manual UPI/QR customer orders against bank statements.</span>
+            <span style="font-size:0.85rem; color:var(--text-muted);">Verify incoming manual UPI/QR customer orders against bank statements and UPI tn references.</span>
           </div>
-          <span class="count-badge" id="reconcileCountBadge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D;">Loading...</span>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <input type="search" id="reconcileSearchInput" class="admin-input" placeholder="Search Order ID, UTR, UPI Ref (tn), Customer..." aria-label="Search pending UPI orders by Order ID, UTR, UPI reference, or customer" style="min-width:240px; min-height:44px; padding:6px 12px; font-size:1rem;">
+            <span class="count-badge" id="reconcileCountBadge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D;">Loading...</span>
+          </div>
         </div>
 
         <div class="table-responsive">
@@ -847,6 +892,67 @@
               </tr>
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <!-- SECTION: Verified Customer Review Moderation & Audit Log -->
+      <section class="admin-card" id="reviewModerationSection">
+        <div class="card-header-row">
+          <div>
+            <h3><i class="fa-solid fa-comments"></i> Customer Review Moderation</h3>
+            <span style="font-size:0.85rem; color:var(--text-muted);">Approve or reject verified customer reviews. Ratings and counts are strictly auto-calculated from approved verified purchases and cannot be manually edited.</span>
+          </div>
+          <span class="count-badge" id="reviewModerationCountBadge" style="background:#E0F2FE; color:#0369A1; border:1px solid #BAE6FD;">Loading...</span>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;" id="reviewStatusFilters">
+          <button type="button" class="btn-edit-prod" data-action="filter-reviews" data-status="pending">Pending</button>
+          <button type="button" class="btn-edit-prod" data-action="filter-reviews" data-status="approved">Approved</button>
+          <button type="button" class="btn-edit-prod" data-action="filter-reviews" data-status="rejected">Rejected</button>
+          <button type="button" class="btn-edit-prod" data-action="filter-reviews" data-status="all">All</button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="products-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Customer &amp; Order</th>
+                <th>Rating &amp; Review</th>
+                <th>Status</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="reviewModerationTableBody">
+              <tr>
+                <td colspan="5" style="text-align: center; padding: 24px; color: var(--text-muted);">
+                  <i class="fa-solid fa-spinner fa-spin"></i> Loading customer reviews...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:22px; padding-top:16px; border-top:1px solid #E5E7EB;">
+          <h4 style="margin:0 0 10px; font-size:0.98rem; color:#1B4332;"><i class="fa-solid fa-clipboard-list"></i> Review Moderation Audit Log</h4>
+          <div class="table-responsive">
+            <table class="products-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Admin</th>
+                  <th>Action</th>
+                  <th>Review ID</th>
+                  <th>Audit Details</th>
+                </tr>
+              </thead>
+              <tbody id="reviewAuditLogBody">
+                <tr>
+                  <td colspan="5" style="text-align:center; padding:16px; color:var(--text-muted);">Loading audit log...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -1176,15 +1282,15 @@
   </div>
 
   <!-- Dedicated Admin TOTP 2FA Login Modal -->
-  <div id="adminLoginModal" style="display:none; position:fixed; inset:0; background:rgba(18,36,25,0.85); backdrop-filter:blur(6px); z-index:9999; justify-content:center; align-items:center;">
-    <div style="background:#FFF; width:90%; max-width:440px; border-radius:14px; padding:32px; box-shadow:0 20px 40px rgba(0,0,0,0.3); border:1px solid #D8F3DC; text-align:center;">
-      <div style="font-size:2.5rem; margin-bottom:12px;">🌿</div>
-      <h2 style="color:#1B4332; font-size:1.4rem; margin-bottom:6px;">Admin Authentication</h2>
-      <p style="color:#666; font-size:0.85rem; margin-bottom:20px;">Protected with Time-based One-Time Password (TOTP 2FA)</p>
+  <div id="adminLoginModal" style="display:none; position:fixed; inset:0; background:rgba(18,36,25,0.85); backdrop-filter:blur(6px); z-index:9999; justify-content:center; align-items:center; padding:12px; box-sizing:border-box;">
+    <div style="background:#FFF; width:100%; max-width:440px; max-height:94dvh; overflow-y:auto; box-sizing:border-box; border-radius:16px; padding:24px 18px; box-shadow:0 20px 40px rgba(0,0,0,0.3); border:1px solid #D8F3DC; text-align:center;">
+      <div style="font-size:2.2rem; margin-bottom:10px;">🌿</div>
+      <h2 style="color:#1B4332; font-size:1.35rem; margin-bottom:6px;">Admin Authentication</h2>
+      <p style="color:#43594F; font-size:0.86rem; margin-bottom:18px;">Protected with Time-based One-Time Password (TOTP 2FA)</p>
 
-      <div id="adminLoginAlert" style="display:none; padding:10px; border-radius:6px; font-size:0.85rem; margin-bottom:16px;"></div>
+      <div id="adminLoginAlert" style="display:none; padding:10px; border-radius:8px; font-size:0.86rem; margin-bottom:16px;"></div>
 
-      <div id="adminTotpSetupBox" style="display:none; background:#F0FDF4; border:1px dashed #74C69D; padding:12px; border-radius:8px; margin-bottom:16px; text-align:left; font-size:0.82rem;">
+      <div id="adminTotpSetupBox" style="display:none; background:#F0FDF4; border:1px dashed #74C69D; padding:12px; border-radius:8px; margin-bottom:16px; text-align:left; font-size:0.84rem;">
         <strong>First-time 2FA Setup:</strong><br>
         Add this secret to your Authenticator app (Google Authenticator, Authy, or 1Password):
         <div id="adminSetupSecret" style="font-family:monospace; font-weight:700; background:#FFF; padding:6px; border-radius:4px; margin:6px 0; word-break:break-all;"></div>
@@ -1193,29 +1299,29 @@
 
       <form id="adminLoginForm" style="text-align:left;">
         <div style="margin-bottom:14px;">
-          <label style="display:block; font-size:0.8rem; font-weight:600; color:#1B4332; margin-bottom:4px;">Admin Email *</label>
-          <input type="email" id="adminLoginEmail" required placeholder="admin@umanarayni.com" style="width:100%; padding:10px; border:1px solid #CCC; border-radius:6px; font-size:0.9rem;">
+          <label for="adminLoginEmail" style="display:block; font-size:0.85rem; font-weight:600; color:#1B4332; margin-bottom:5px;">Admin Email *</label>
+          <input type="email" id="adminLoginEmail" autocomplete="username" inputmode="email" required placeholder="admin@umanarayni.com" style="width:100%; min-height:44px; box-sizing:border-box; padding:10px 12px; border:1px solid #94A3B8; border-radius:10px; font-size:16px;">
         </div>
         <div style="margin-bottom:14px;">
-          <label style="display:block; font-size:0.8rem; font-weight:600; color:#1B4332; margin-bottom:4px;">Password *</label>
-          <input type="password" id="adminLoginPassword" required placeholder="Enter admin password" style="width:100%; padding:10px; border:1px solid #CCC; border-radius:6px; font-size:0.9rem;">
+          <label for="adminLoginPassword" style="display:block; font-size:0.85rem; font-weight:600; color:#1B4332; margin-bottom:5px;">Password *</label>
+          <input type="password" id="adminLoginPassword" autocomplete="current-password" required placeholder="Enter admin password" style="width:100%; min-height:44px; box-sizing:border-box; padding:10px 12px; border:1px solid #94A3B8; border-radius:10px; font-size:16px;">
         </div>
-        <div style="margin-bottom:20px;">
-          <label style="display:block; font-size:0.8rem; font-weight:600; color:#1B4332; margin-bottom:4px;">
+        <div style="margin-bottom:18px;">
+          <label for="adminLoginTotp" style="display:block; font-size:0.85rem; font-weight:600; color:#1B4332; margin-bottom:5px;">
             <i class="fa-solid fa-shield-halved" style="color:#2D6A4F;"></i> 6-Digit Authenticator Code (TOTP)
           </label>
-          <input type="text" id="adminLoginTotp" maxlength="6" pattern="[0-9]{6}" placeholder="e.g. 123456" style="width:100%; padding:10px; border:1px solid #CCC; border-radius:6px; font-size:1.1rem; letter-spacing:4px; text-align:center; font-weight:700;">
-          <small style="display:block; color:#888; font-size:0.75rem; margin-top:4px;">Open Google Authenticator or 1Password on your device.</small>
+          <input type="text" id="adminLoginTotp" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="123456" style="width:100%; min-height:46px; box-sizing:border-box; padding:10px 12px; border:1px solid #94A3B8; border-radius:10px; font-size:1.15rem; letter-spacing:4px; text-align:center; font-weight:700;">
+          <small style="display:block; color:#566B61; font-size:0.78rem; margin-top:4px;">Open Google Authenticator or 1Password on your device.</small>
         </div>
 
-        <button type="submit" id="btnAdminLoginSubmit" style="width:100%; padding:12px; background:#2D6A4F; color:#FFF; border:none; border-radius:8px; font-size:0.95rem; font-weight:700; cursor:pointer;">
-          <i class="fa-solid fa-lock"></i> Verify & Access Admin Dashboard
+        <button type="submit" id="btnAdminLoginSubmit" style="width:100%; min-height:48px; padding:12px; background:#1B4332; color:#FFF; border:none; border-radius:10px; font-size:1rem; font-weight:700; cursor:pointer;">
+          <i class="fa-solid fa-lock"></i> Verify &amp; Access Admin Dashboard
         </button>
       </form>
     </div>
   </div>
 
   <!-- Admin Controller Script (CSP Compliant) -->
-  <script src="/js/admin.js"></script>
+  <script src="/js/admin.js?v=3.4" defer></script>
 </body>
 </html>

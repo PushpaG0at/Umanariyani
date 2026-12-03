@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.title = 'Order Confirmed — UMANARAYNI AYURVEDA';
       if (iconEl) iconEl.className = 'fa-solid fa-check';
       if (badgeEl) {
-        badgeEl.innerHTML = `<i class="fa-solid fa-sparkles"></i> ${escapeHtml(order?.paymentMethod === 'UPI_QR' ? 'Payment Verified (UPI QR)' : 'Payment Confirmed via PhonePe')}`;
+        badgeEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> ${escapeHtml(order?.paymentMethod === 'UPI_QR' ? 'Payment Verified (UPI QR)' : 'Payment Confirmed via PhonePe')}`;
       }
       if (headingEl) headingEl.textContent = 'Order Confirmed!';
       if (subEl) {

@@ -167,8 +167,26 @@ async function runBrowserTest() {
   await sendCommand('Page.enable');
   await sendCommand('DOM.enable');
 
-  console.log('✓ Waiting for page load and DOM readiness (3.5s)...');
-  await wait(3500);
+  async function waitForEval(expression, description, timeoutMs = 10000) {
+    const started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      try {
+        const res = await sendCommand('Runtime.evaluate', {
+          expression,
+          returnByValue: true
+        });
+        if (res?.result?.value) return true;
+      } catch (_) {}
+      await wait(100);
+    }
+    throw new Error(`Timed out waiting for: ${description}`);
+  }
+
+  console.log('✓ Waiting for DOM, deferred auth script, and controls to initialize...');
+  await waitForEval(
+    `document.readyState === 'complete' && typeof getTurnstileSiteKey === 'function' && !!document.getElementById('linkForgotPassword') && !!document.querySelector('.auth-tab-btn[data-mode="register"]')`,
+    'signin page initial readiness'
+  );
 
   // 1. Check getTurnstileSiteKey()
   console.log('\n--- Test 1: Check getTurnstileSiteKey() in auth.js scope ---');
@@ -217,7 +235,10 @@ async function runBrowserTest() {
   await sendCommand('Runtime.evaluate', {
     expression: `document.querySelector('.auth-tab-btn[data-mode="register"]').click();`
   });
-  await wait(800);
+  await waitForEval(
+    `document.getElementById('registerForm')?.style?.display !== 'none'`,
+    'register form visibility after clicking tab'
+  );
   const regFormVisible = await sendCommand('Runtime.evaluate', {
     expression: `document.getElementById('registerForm').style.display !== 'none'`,
     returnByValue: true
@@ -233,11 +254,17 @@ async function runBrowserTest() {
   await sendCommand('Runtime.evaluate', {
     expression: `document.querySelector('.auth-tab-btn[data-mode="login"]').click();`
   });
-  await wait(300);
+  await waitForEval(
+    `document.getElementById('loginForm')?.style?.display !== 'none' && !!document.getElementById('linkForgotPassword')`,
+    'login form visibility after clicking Sign In tab'
+  );
   await sendCommand('Runtime.evaluate', {
     expression: `document.getElementById('linkForgotPassword').click();`
   });
-  await wait(1000);
+  await waitForEval(
+    `document.getElementById('forgotPasswordContainer')?.style?.display !== 'none' && document.getElementById('forgotRequestForm')?.style?.display !== 'none' && document.getElementById('loginForm')?.style?.display === 'none'`,
+    'forgot password view visibility after clicking linkForgotPassword'
+  );
 
   const forgotState = await sendCommand('Runtime.evaluate', {
     expression: `
@@ -365,7 +392,13 @@ async function runBrowserTest() {
   });
 
   const referenceErrors = errors.filter(e => typeof e === 'string' && e.includes('ReferenceError'));
+  const turnstileReadyWarnings = consoleLogs.filter(c => /turnstile\.ready|before script loaded/i.test(c.text || ''));
   console.log(`   Total ReferenceErrors captured: ${referenceErrors.length}`);
+  console.log(`   Turnstile ready() warnings captured: ${turnstileReadyWarnings.length}`);
+  if (turnstileReadyWarnings.length > 0) {
+    console.error('   Turnstile ready() Warnings:', turnstileReadyWarnings);
+    throw new Error('Encountered deprecated Turnstile ready() warning before script loaded!');
+  }
   if (referenceErrors.length > 0) {
     console.error('   ReferenceErrors:', referenceErrors);
     throw new Error('Encountered ReferenceError in browser console!');
