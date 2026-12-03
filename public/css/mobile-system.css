@@ -93,9 +93,13 @@ textarea {
 
 .btn-signin i,
 .btn-icon i,
-.mobile-menu-toggle i {
+.mobile-menu-toggle i,
+.contact-card h2 i,
+.status-badge-pill i,
+.btn-live-store i,
+.btn-admin-logout i {
   display: inline-block;
-  width: 1.15em;
+  min-width: 1.15em;
   text-align: center;
 }
 
@@ -282,7 +286,7 @@ body:not(.scroll-past-hero) .whatsapp-floating-bubble,
 }
 
 .mobile-drawer-title {
-  font-family: 'Cinzel', serif;
+  font-family: 'Cinzel', 'Cinzel Fallback', Georgia, serif;
   font-size: 1rem;
   font-weight: 800;
   color: var(--green-primary);
@@ -1130,7 +1134,7 @@ body:not(.scroll-past-hero) .whatsapp-floating-bubble,
    POLICY, CONTACT & ORDER STATUS PAGES (READABLE MEASURE, TOC & ACCORDIONS)
    ========================================================================== */
 .policy-container {
-  max-width: 72ch;
+  max-width: 780px;
   margin: 32px auto 64px;
   padding: 0 16px;
 }
@@ -1156,6 +1160,13 @@ body:not(.scroll-past-hero) .whatsapp-floating-bubble,
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .policy-toc-links {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .policy-toc-links a {
@@ -1220,6 +1231,12 @@ details.policy-section[open] summary.policy-summary .policy-chevron {
   display: inline-flex;
   align-items: center;
   font-weight: 600;
+}
+
+.contact-card a[href^="tel:"],
+.contact-card a[href^="mailto:"] {
+  display: flex;
+  width: fit-content;
 }
 
 .footer-bottom-links a {

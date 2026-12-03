@@ -6,10 +6,12 @@
   <title>Your Herbal Basket — UMANARAYNI</title>
   <link rel="icon" type="image/jpeg" href="/images/logo.jpg">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
-  <link rel="stylesheet" href="/css/fonts.css?v=1.0">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-600-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css?v=1.1">
   <link rel="stylesheet" href="/css/fontawesome.min.css?v=1.0">
-  <link rel="stylesheet" href="/css/style.css?v=3.2">
-  <link rel="stylesheet" href="/css/mobile-system.css?v=3.8">
+  <link rel="stylesheet" href="/css/style.css?v=3.3">
+  <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
   <script src="/js/mobile-nav.js?v=3.7" defer></script>
   <style>
     .cart-stepper {
@@ -591,6 +593,18 @@
       grid-template-columns: 1fr 1fr;
       gap: 12px;
     }
+    .cart-skeleton-row {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 14px 0;
+      border-bottom: 1px solid #EFEFEF;
+      min-height: 130px;
+    }
+    @media (max-width: 700px) {
+      .cart-skeleton-row { min-height: 222px; }
+    }
     @media (max-width: 600px) {
       .qr-grid-fields { grid-template-columns: 1fr; }
       .qr-modal-card { max-height: 98vh; border-radius: 12px; }
@@ -671,12 +685,20 @@
       <div class="cart-left-col">
         <!-- Items List -->
         <div class="cart-items-card" id="cartItemsSection">
-          <h2 style="font-size:1.4rem; color:var(--green-primary); font-family:'Playfair Display', serif; margin-bottom:14px;">
+          <h2 style="font-size:1.4rem; color:var(--green-primary); font-family:'Playfair Display', 'Playfair Display Fallback', Georgia, serif; margin-bottom:14px;">
             Shopping Cart (<span id="cartTotalItemsCount">0</span> items)
           </h2>
 
           <div id="cartItemsContainer">
-            <!-- Populated by JS -->
+            <div class="cart-skeleton-row" aria-hidden="true">
+              <div class="skeleton-box" style="width:76px;height:76px;border-radius:10px;"></div>
+              <div style="display:flex;flex-direction:column;gap:8px;min-width:0;">
+                <div class="skeleton-box" style="height:18px;width:72%;"></div>
+                <div class="skeleton-box" style="height:14px;width:42%;"></div>
+                <div class="skeleton-box" style="height:44px;width:156px;"></div>
+              </div>
+              <div class="skeleton-box" style="width:52px;height:24px;"></div>
+            </div>
           </div>
 
           <div id="emptyCartMsg" style="display:none; text-align:center; padding:50px 20px;">
@@ -691,7 +713,7 @@
         <div class="delivery-address-card" id="deliveryAddressCard">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
             <div>
-              <h3 style="font-size:1.35rem; color:var(--green-primary); font-family:'Playfair Display', serif; margin:0 0 4px 0; display:flex; align-items:center; gap:10px;">
+              <h3 style="font-size:1.35rem; color:var(--green-primary); font-family:'Playfair Display', 'Playfair Display Fallback', Georgia, serif; margin:0 0 4px 0; display:flex; align-items:center; gap:10px;">
                 <i class="fa-solid fa-truck-ramp-box" style="color:var(--gold-secondary);"></i> Delivery Address
               </h3>
               <span style="font-size:0.8rem; color:var(--text-muted);">Required for all checkout options & express dispatch</span>

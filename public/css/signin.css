@@ -10,7 +10,7 @@
   flex-direction: column;
   position: relative;
   overflow-x: clip;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', sans-serif;
 }
 
 /* Floating botanical leaves animation background */
@@ -169,7 +169,7 @@
 }
 
 .auth-card-title {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
   font-size: 1.8rem;
   color: var(--green-primary);
   margin-bottom: 4px;
@@ -408,7 +408,7 @@
 }
 
 .success-welcome-title {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
   font-size: 1.9rem;
   color: var(--green-primary);
   margin-bottom: 6px;

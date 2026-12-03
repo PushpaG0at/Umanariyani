@@ -108,7 +108,7 @@
 }
 
 .consult-title-wrap h3 {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
   font-size: 1.3rem;
   margin: 0 0 2px 0;
   color: #FFFFFF;
@@ -294,7 +294,7 @@
 .chat-msg.bot .msg-content h2,
 .chat-msg.bot .msg-content h3,
 .chat-msg.bot .msg-content h4 {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
   color: var(--green-primary);
   margin: 12px 0 6px 0;
   font-size: 1.05rem;
@@ -710,7 +710,7 @@
   margin: 0 0 2px 0;
   font-size: 1.05rem;
   color: var(--green-primary);
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
 }
 
 .team-credentials {
@@ -767,7 +767,7 @@
   display: block;
   color: #FFFFFF;
   text-decoration: none;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cinzel', 'Cinzel Fallback', Georgia, serif;
 }
 
 .helpline-actions {
@@ -1153,7 +1153,7 @@ body.ai-sheet-open {
 }
 
 .ai-floating-brand h4 {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
   font-size: 1.05rem;
   margin: 0;
   color: #FFFFFF;

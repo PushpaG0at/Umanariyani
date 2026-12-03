@@ -6,10 +6,11 @@
   <title>Admin Dashboard — Umanarayni Ayurveda Catalog Manager</title>
   <link rel="icon" type="image/png" href="/images/logo-center.png">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
-  <link rel="stylesheet" href="/css/fonts.css?v=1.0">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css?v=1.1">
   <link rel="stylesheet" href="/css/fontawesome.min.css?v=1.0">
-  <link rel="stylesheet" href="/css/style.css?v=3.2">
-  <link rel="stylesheet" href="/css/mobile-system.css?v=3.8">
+  <link rel="stylesheet" href="/css/style.css?v=3.3">
+  <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
   
   <style>
     :root {
@@ -23,7 +24,7 @@
     body {
       background: var(--admin-bg);
       color: var(--text-main);
-      font-family: 'Outfit', sans-serif;
+      font-family: var(--font-sans);
       margin: 0;
       padding: 0;
       min-height: 100vh;
@@ -59,7 +60,7 @@
     }
 
     .admin-brand-title {
-      font-family: 'Playfair Display', serif;
+      font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
       font-size: 1.25rem;
       font-weight: 700;
       letter-spacing: 0.5px;
@@ -80,7 +81,12 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    @media (max-width: 767px) {
+      .admin-navbar { padding: 10px 14px; gap: 8px; flex-wrap: wrap; }
+      .admin-nav-actions { width: 100%; justify-content: flex-start; }
     }
 
     .admin-user-pill {
@@ -172,7 +178,7 @@
 
     .card-header-row h3 {
       margin: 0;
-      font-family: 'Playfair Display', serif;
+      font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
       font-size: 1.4rem;
       color: #1B4332;
       display: flex;
@@ -550,7 +556,7 @@
     .admin-modal-header h3 {
       margin: 0;
       font-size: 1.2rem;
-      font-family: 'Playfair Display', serif;
+      font-family: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
       color: #FFFFFF;
       display: flex;
       align-items: center;
@@ -861,7 +867,7 @@
             <span style="font-size:0.85rem; color:var(--text-muted);">Verify incoming manual UPI/QR customer orders against bank statements and UPI tn references.</span>
           </div>
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <input type="search" id="reconcileSearchInput" class="admin-input" placeholder="Search Order ID, UTR, UPI Ref (tn), Customer..." aria-label="Search pending UPI orders by Order ID, UTR, UPI reference, or customer" style="min-width:240px; min-height:44px; padding:6px 12px; font-size:0.85rem;">
+            <input type="search" id="reconcileSearchInput" class="admin-input" placeholder="Search Order ID, UTR, UPI Ref (tn), Customer..." aria-label="Search pending UPI orders by Order ID, UTR, UPI reference, or customer" style="min-width:240px; min-height:44px; padding:6px 12px; font-size:1rem;">
             <span class="count-badge" id="reconcileCountBadge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D;">Loading...</span>
           </div>
         </div>
