@@ -77,7 +77,7 @@ async function loadShippingConfig() {
     }
     const resultMsg = document.getElementById('pincodeResultMsg');
     if (resultMsg && !document.getElementById('pincodeInput')?.value) {
-      resultMsg.innerHTML = `<span class="delivery-free">Free Delivery Above ₹${freeShippingThreshold}</span> (₹${standardShippingFee} standard shipping below ₹${freeShippingThreshold}).`;
+      resultMsg.textContent = 'Enter your 6-digit PIN code to check estimated dispatch & delivery.';
     }
     const deliveryFeeRule = document.getElementById('tabDeliveryFeeRule');
     if (deliveryFeeRule) {
@@ -170,9 +170,16 @@ function renderProductPage(p) {
   document.getElementById('breadcrumbCategory').textContent = p.category;
   document.getElementById('breadcrumbProduct').textContent = p.name;
 
-  // Title & Subtitle
+  // Title, Share Control & Subtitle
   document.getElementById('productTitle').textContent = p.name;
   document.getElementById('productSubtitle').textContent = p.subtitle || '';
+  const shareBtn = document.getElementById('productShareBtn');
+  if (shareBtn) {
+    shareBtn.setAttribute('data-share-id', p.id);
+    shareBtn.setAttribute('data-share-name', p.name);
+    shareBtn.setAttribute('aria-label', `Share ${p.name}`);
+  }
+  if (window.UM_SHARE) window.UM_SHARE.registerProducts([p]);
 
   // Rating Stars (strictly data-driven; hide stars cleanly and show product prompt when 0 reviews)
   const ratingBar = document.getElementById('amazonRatingBar');

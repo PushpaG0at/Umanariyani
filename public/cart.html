@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Your Herbal Basket — UMANARAYNI</title>
-  <link rel="icon" type="image/jpeg" href="/images/logo.jpg">
+  <link rel="icon" type="image/webp" href="/images/logo-center-400w.webp">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-600-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
   <link rel="stylesheet" href="/css/fonts.css?v=1.1">
   <link rel="stylesheet" href="/css/fontawesome.min.css?v=1.1">
   <link rel="stylesheet" href="/css/style.css?v=3.3">
-  <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
-  <script src="/js/mobile-nav.js?v=3.8" defer></script>
+  <link rel="stylesheet" href="/css/mobile-system.css?v=4.2">
+  <script src="/js/mobile-nav.js?v=3.9" defer></script>
   <style>
     .cart-stepper {
       display: flex;
@@ -368,7 +368,7 @@
       }
     }
     @media (max-width: 767px) {
-      .cart-sticky-pay-bar {
+      body.scroll-past-hero .cart-sticky-pay-bar {
         display: flex;
       }
       body {
@@ -613,24 +613,10 @@
     }
   </style>
   <!-- Checkout Logic & Explicit Cloudflare Turnstile Loader -->
-  <script src="/js/cart.js?v=3.5" defer></script>
+  <script src="/js/cart.js?v=3.7" defer></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileApiLoad" defer></script>
 </head>
 <body style="background: var(--bg-primary);" data-sitekey="0x4AAAAAAF5yxm-iBychLJBe">
-
-  <!-- Top Bar -->
-  <div class="top-bar">
-    <div class="container top-bar-inner">
-      <div class="top-bar-left">
-        <span class="ayush-badge" id="topShippingBanner">Pure Herbal Care &bull; Free Delivery Above ₹999</span>
-      </div>
-      <div class="top-bar-right">
-        <a href="https://wa.me/918641033514" target="_blank" rel="noopener" class="top-whatsapp-link">
-          <i class="fa-brands fa-whatsapp"></i> WhatsApp Help: +91 8641033514
-        </a>
-      </div>
-    </div>
-  </div>
 
   <!-- Header -->
   <header class="main-header">
@@ -877,12 +863,6 @@
             <span>Coupon (<span id="appliedCouponCode"></span>):</span>
             <span id="summaryCouponDiscount">-₹0</span>
           </div>
-
-          <div style="display:flex; justify-content:space-between; margin-bottom:14px; font-size:0.9rem;">
-            <span style="color:var(--text-muted);">Delivery Charge:</span>
-            <span id="summaryShipping" style="color:#007600; font-weight:700;">FREE</span>
-          </div>
-          <div id="shippingThresholdHint" style="display:none; font-size:0.8rem; color:#92400E; background:#FFFBEB; border:1px solid #FDE68A; border-radius:8px; padding:8px 10px; margin:-4px 0 12px;"></div>
         </div>
 
         <!-- Promo Code Input Box -->
@@ -895,6 +875,21 @@
             <button type="button" id="btnApplyPromo" style="min-height:44px; padding:8px 16px; background:var(--green-primary); color:#FFF; border:none; border-radius:10px; font-size:0.9rem; font-weight:700; cursor:pointer;">Apply</button>
           </div>
           <div id="promoCodeStatus" style="font-size:0.82rem; margin-top:6px; display:none;"></div>
+        </div>
+
+        <div style="border-top:1px solid #DDD; padding-top:14px; display:flex; justify-content:space-between; margin-bottom:10px; font-size:0.94rem;">
+          <span style="color:var(--text-muted);">Delivery Charge:</span>
+          <span id="summaryShipping" style="color:#007600; font-weight:700;">FREE</span>
+        </div>
+
+        <div class="cart-ship-meter-box" id="cartShipProgressBox">
+          <div class="cart-ship-meter-msg" id="cartShipProgressMsg">
+            <i class="fa-solid fa-truck-fast" aria-hidden="true"></i>
+            <span>Calculating shipping threshold...</span>
+          </div>
+          <div class="cart-ship-meter-track" aria-hidden="true">
+            <div class="cart-ship-meter-fill" id="cartShipProgressFill"></div>
+          </div>
         </div>
 
         <div style="border-top:1px solid #DDD; padding-top:14px; display:flex; justify-content:space-between; margin-bottom:16px; font-size:1.25rem; font-weight:800; color:var(--green-primary);">
@@ -962,6 +957,12 @@
           <a href="/shipping.html" target="_blank" style="color:var(--green-primary); text-decoration:underline;">Shipping</a> &amp; 
           <a href="/refund.html" target="_blank" style="color:var(--green-primary); text-decoration:underline;">Refund Policy</a>.
         </p>
+        <div class="cart-help-row">
+          <span>Need help?</span>
+          <a href="tel:+918641033514" class="cart-help-link"><i class="fa-solid fa-phone" aria-hidden="true"></i> Call +91 8641033514</a>
+          <span aria-hidden="true">&bull;</span>
+          <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20I%20need%20help%20with%20checkout." target="_blank" rel="noopener noreferrer" class="cart-help-link"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp Support</a>
+        </div>
       </div>
     </div>
 
@@ -1097,6 +1098,7 @@
             <span><i class="fa-solid fa-lock" style="color:var(--green-primary);"></i> 256-Bit SSL Secured</span>
             <span><i class="fa-solid fa-truck-fast" style="color:var(--green-primary);"></i> Dispatched in 24–48 Business Hours</span>
             <span><i class="fa-brands fa-whatsapp" style="color:#25D366;"></i> Instant WhatsApp Update</span>
+            <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20I%20need%20help%20with%20UPI%20payment." target="_blank" rel="noopener noreferrer" style="color:var(--green-primary); font-weight:700; text-decoration:underline;">Need help? +91 8641033514</a>
           </div>
         </div>
       </div>
