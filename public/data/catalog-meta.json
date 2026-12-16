@@ -1,0 +1,170 @@
+{
+  "version": "1.0",
+  "products": [
+    {
+      "id": "ayurvedic-hair-oil",
+      "name": "Ayurvedic Hair Oil",
+      "meta": "Hair Care • 200 ml",
+      "category": "hair-care",
+      "displayImg": "/images/hair-oil-bottle-400w.webp",
+      "displayImgBase": "/images/hair-oil-bottle",
+      "mediaMode": "bottle",
+      "cardTheme": "dp-card--oil",
+      "archTheme": "dp-card-arch",
+      "sprigLight": false,
+      "bodyTone": "dark",
+      "blend": "multiply",
+      "multiplyLight": false,
+      "blendOverride": null,
+      "stageTone": "light",
+      "stageColors": {
+        "card": "#f8ecc8",
+        "tile": "#fbf1d6",
+        "slide": "#f9efd2"
+      },
+      "sampleRect": { "x": 0.43, "y": 0.14, "w": 0.14, "h": 0.14 },
+      "chips": ["Brahmi", "Bhringraj", "Amla"]
+    },
+    {
+      "id": "herbal-shampoo",
+      "name": "Herbal Shampoo",
+      "meta": "Hair Care • 500 ml",
+      "category": "hair-care",
+      "displayImg": "/images/shampoo-bottle-400w.webp",
+      "displayImgBase": "/images/shampoo-bottle",
+      "mediaMode": "bottle",
+      "cardTheme": "dp-card--shampoo",
+      "archTheme": "dp-card-arch",
+      "sprigLight": false,
+      "bodyTone": "light",
+      "blend": "multiply",
+      "multiplyLight": true,
+      "blendOverride": "user-blended-light-multiply",
+      "stageTone": "light",
+      "stageColors": {
+        "card": "#f6f5e4",
+        "tile": "#f8f9ed",
+        "slide": "#eef6e4"
+      },
+      "sampleRect": { "x": 0.44, "y": 0.22, "w": 0.12, "h": 0.10 },
+      "labelRect": { "x": 0.39, "y": 0.34, "w": 0.22, "h": 0.07 },
+      "chips": ["Shikakai", "Reetha", "Amla"]
+    },
+    {
+      "id": "orange-face-wash",
+      "name": "Orange Face Wash",
+      "meta": "Skin Care • 200 ml",
+      "category": "skin-care",
+      "displayImg": "/images/face-wash-bottle-400w.webp",
+      "displayImgBase": "/images/face-wash-bottle",
+      "mediaMode": "bottle",
+      "cardTheme": "dp-card--facewash",
+      "archTheme": "dp-card-arch",
+      "sprigLight": false,
+      "bodyTone": "dark",
+      "blend": "multiply",
+      "multiplyLight": false,
+      "blendOverride": null,
+      "stageTone": "light",
+      "stageColors": {
+        "card": "#fce8d2",
+        "tile": "#fdecd9",
+        "slide": "#fae5cc"
+      },
+      "sampleRect": { "x": 0.43, "y": 0.12, "w": 0.14, "h": 0.14 },
+      "chips": ["Orange Peel", "Neem", "Haldi"]
+    },
+    {
+      "id": "pure-aloe-vera-gel",
+      "name": "Pure Aloe Vera Gel",
+      "meta": "Skin Care • 500 g",
+      "category": "skin-care",
+      "displayImg": "/images/aloe-vera-400w.webp",
+      "displayImgBase": "/images/aloe-vera",
+      "mediaMode": "cover",
+      "cardTheme": "dp-card--aloe",
+      "archTheme": "dp-card-arch dp-card-arch--emerald",
+      "sprigLight": true,
+      "bodyTone": "light",
+      "blend": "normal",
+      "multiplyLight": false,
+      "blendOverride": null,
+      "stageTone": "deep",
+      "stageColors": {
+        "card": "#154621",
+        "tile": null
+      },
+      "sampleRect": { "x": 0.42, "y": 0.56, "w": 0.16, "h": 0.16 },
+      "chips": ["Aloe Vera", "Rose Water"]
+    },
+    {
+      "id": "ayurvedic-ubtan",
+      "name": "Ayurvedic Herbal Ubtan",
+      "meta": "Skin Care • 500 g",
+      "category": "skin-care",
+      "displayImg": "/images/ubtan-400w.webp",
+      "displayImgBase": "/images/ubtan",
+      "mediaMode": "cover",
+      "cardTheme": "dp-card--ubtan",
+      "archTheme": "dp-card-arch dp-card-arch--olive",
+      "sprigLight": true,
+      "bodyTone": "light",
+      "blend": "normal",
+      "multiplyLight": false,
+      "blendOverride": null,
+      "stageTone": "deep",
+      "stageColors": {
+        "card": "#1e3d19",
+        "tile": "#22451c"
+      },
+      "sampleRect": { "x": 0.30, "y": 0.45, "w": 0.14, "h": 0.18 },
+      "chips": ["Kasturi Haldi", "Chandan"]
+    },
+    {
+      "id": "ayurvedic-mehndi-kit",
+      "name": "Ayurvedic Mehndi Kit",
+      "meta": "Hair Care • 3 Pack Kit",
+      "category": "hair-care",
+      "displayImg": "/images/mehndi-kit-400w.webp",
+      "displayImgBase": "/images/mehndi-kit",
+      "mediaMode": "cover",
+      "cardTheme": "dp-card--kit",
+      "archTheme": "dp-card-arch",
+      "sprigLight": false,
+      "bodyTone": "dark",
+      "blend": "normal",
+      "multiplyLight": false,
+      "blendOverride": null,
+      "stageTone": "light",
+      "stageColors": {
+        "card": "#f7efe3",
+        "tile": "#faf4ea"
+      },
+      "sampleRect": { "x": 0.46, "y": 0.56, "w": 0.16, "h": 0.14 },
+      "chips": ["Mehndi", "Aamla Mix", "Khair"]
+    },
+    {
+      "id": "ayurvedic-mehndi",
+      "name": "Natural Ayurvedic Mehndi",
+      "meta": "Hair Care • 500 g",
+      "category": "hair-care",
+      "displayImg": "/images/mehndi-400w.webp",
+      "displayImgBase": "/images/mehndi",
+      "mediaMode": "cover",
+      "cardTheme": "dp-card--mehndi",
+      "archTheme": "dp-card-arch",
+      "sprigLight": false,
+      "bodyTone": "dark",
+      "blend": "normal",
+      "multiplyLight": false,
+      "blendOverride": null,
+      "stageTone": "light",
+      "stageColors": {
+        "card": "#edf5e6",
+        "tile": null
+      },
+      "sampleRect": { "x": 0.36, "y": 0.48, "w": 0.16, "h": 0.16 },
+      "chips": ["Henna Leaf", "Amla"]
+    }
+  ]
+}
