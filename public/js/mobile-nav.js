@@ -66,7 +66,7 @@
   };
 
   async function syncAnnouncementFromConfig() {
-    const els = document.querySelectorAll('#topShippingBanner, .config-shipping-announcement');
+    const els = document.querySelectorAll('.checkout-shipping-announcement');
     if (els.length === 0) return;
     try {
       const res = await fetch('/api/config');
@@ -74,7 +74,7 @@
       const cfg = await res.json();
       const threshold = Number(cfg?.freeShippingThreshold);
       if (Number.isFinite(threshold) && threshold > 0) {
-        const msg = `Pure Herbal Care • Free Delivery Above ₹${threshold}`;
+        const msg = `Free Delivery Above ₹${threshold}`;
         els.forEach((el) => {
           el.textContent = msg;
         });
