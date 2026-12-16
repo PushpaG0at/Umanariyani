@@ -55,6 +55,62 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 let allProducts = [];
+const visualMetaMap = new Map([
+  ['ayurvedic-hair-oil', { cardTheme: 'dp-card--oil', archTheme: 'dp-card-arch', mediaMode: 'bottle', blend: 'multiply', multiplyLight: false, stageTone: 'light', sprigLight: false, displayImg: '/images/hair-oil-bottle.jpg', legacySrc: '/images/hair-oil.jpg' }],
+  ['herbal-shampoo', { cardTheme: 'dp-card--shampoo', archTheme: 'dp-card-arch', mediaMode: 'bottle', blend: 'multiply', multiplyLight: true, stageTone: 'light', sprigLight: false, displayImg: '/images/shampoo-bottle.jpg', legacySrc: '/images/shampoo.jpg' }],
+  ['orange-face-wash', { cardTheme: 'dp-card--facewash', archTheme: 'dp-card-arch', mediaMode: 'bottle', blend: 'multiply', multiplyLight: false, stageTone: 'light', sprigLight: false, displayImg: '/images/face-wash-bottle.jpg', legacySrc: '/images/face-wash.jpg' }],
+  ['pure-aloe-vera-gel', { cardTheme: 'dp-card--aloe', archTheme: 'dp-card-arch dp-card-arch--emerald', mediaMode: 'cover', blend: 'normal', multiplyLight: false, stageTone: 'deep', sprigLight: true }],
+  ['ayurvedic-ubtan', { cardTheme: 'dp-card--ubtan', archTheme: 'dp-card-arch dp-card-arch--olive', mediaMode: 'cover', blend: 'normal', multiplyLight: false, stageTone: 'deep', sprigLight: true }],
+  ['ayurvedic-mehndi-kit', { cardTheme: 'dp-card--kit', archTheme: 'dp-card-arch', mediaMode: 'cover', blend: 'normal', multiplyLight: false, stageTone: 'light', sprigLight: false }],
+  ['ayurvedic-mehndi', { cardTheme: 'dp-card--mehndi', archTheme: 'dp-card-arch', mediaMode: 'cover', blend: 'normal', multiplyLight: false, stageTone: 'light', sprigLight: false }]
+]);
+
+function resolveVisualMeta(product) {
+  const pid = String(product?.id || '');
+  const preset = visualMetaMap.get(pid) || {};
+  const rawImg = String(product?.image || '');
+  const normImg = rawImg.startsWith('/') || rawImg.startsWith('http') ? rawImg : `/${rawImg}`;
+  const isLegacyBottlePhoto = Boolean(preset.legacySrc && normImg.toLowerCase().includes(preset.legacySrc.replace(/^\/images\//, '').toLowerCase()));
+  const displaySource = (preset.displayImg && (!rawImg || isLegacyBottlePhoto)) ? preset.displayImg : (rawImg || '/images/hair-oil-bottle.jpg');
+  const displayImg400 = preset.displayImg ? preset.displayImg.replace(/\.jpe?g$/i, '-400w.webp') : normImg.replace(/\.(jpe?g|png)$/i, '-400w.webp');
+  return {
+    cardTheme: preset.cardTheme || 'dp-card--default',
+    archTheme: preset.archTheme || 'dp-card-arch',
+    mediaMode: preset.mediaMode || 'cover',
+    blend: preset.blend || 'normal',
+    multiplyLight: Boolean(preset.multiplyLight),
+    stageTone: preset.stageTone || 'light',
+    sprigLight: Boolean(preset.sprigLight),
+    displaySource,
+    displayImg: displayImg400
+  };
+}
+
+fetch('/data/catalog-meta.json?v=1.0')
+  .then((r) => (r.ok ? r.json() : null))
+  .then((data) => {
+    if (data && Array.isArray(data.products)) {
+      data.products.forEach((m) => {
+        if (!m || !m.id) return;
+        const prev = visualMetaMap.get(m.id) || {};
+        visualMetaMap.set(m.id, {
+          ...prev,
+          cardTheme: m.cardTheme || prev.cardTheme,
+          archTheme: m.archTheme || prev.archTheme,
+          mediaMode: m.mediaMode || prev.mediaMode,
+          blend: m.blend || prev.blend,
+          multiplyLight: Boolean(m.multiplyLight),
+          stageTone: m.stageTone || prev.stageTone,
+          sprigLight: Boolean(m.sprigLight),
+          displayImg: m.displayImgBase ? `${m.displayImgBase}.jpg` : prev.displayImg
+        });
+      });
+      if (allProducts.length > 0 && window.UM_HOME_HERO?.syncProductPrices) {
+        window.UM_HOME_HERO.syncProductPrices(allProducts);
+      }
+    }
+  })
+  .catch(() => {});
 
 /* ==========================================================================
    PRODUCT CATALOG LOADER & SMOOTH POP INTERACTION
@@ -121,9 +177,13 @@ function updateCardCtaInDom(productId) {
   slot.innerHTML = renderCardPrimaryCtaHtml(product);
 }
 
-function adjustCardCartQty(productId, delta) {
+function adjustCardCartQty(productId, delta, sourceEl) {
   const product = allProducts.find((p) => p.id === productId);
   if (!product) return;
+  if (delta > 0 && (product.inStock === false || product.inStock === 0)) {
+    showToast(`${product.name} is currently out of stock`);
+    return;
+  }
   const cart = getCartItems();
   const idx = cart.findIndex((i) => i.id === productId);
   if (idx === -1 && delta > 0) {
@@ -147,8 +207,14 @@ function adjustCardCartQty(productId, delta) {
       showToast(`${product.name} quantity: ${nextQty}`);
     }
   }
+  if (delta > 0 && sourceEl && window.UM_HOME_HERO?.flyLeafToCart) {
+    window.UM_HOME_HERO.flyLeafToCart(sourceEl);
+  }
   saveCartItems(cart);
   updateCardCtaInDom(productId);
+  if (window.UM_HOME_HERO?.refreshQuickViewCta) {
+    window.UM_HOME_HERO.refreshQuickViewCta();
+  }
 }
 
 async function loadProducts(category = 'all', query = '') {
@@ -194,6 +260,14 @@ async function loadProducts(category = 'all', query = '') {
 
     if (data.success && data.products) {
       allProducts = data.products;
+      if (!category || category === 'all') {
+        const bodyTab = document.querySelector('.cat-tab-btn[data-cat="body-care"]');
+        if (bodyTab) {
+          bodyTab.hidden = !data.products.some((p) => String(p.category || '').toLowerCase() === 'body-care');
+        }
+      }
+      if (window.UM_SHARE?.registerProducts) window.UM_SHARE.registerProducts(data.products);
+      if (window.UM_HOME_HERO?.syncProductPrices) window.UM_HOME_HERO.syncProductPrices(data.products);
       if (searchCountEl) searchCountEl.textContent = data.products.length;
       renderProductsGrid(data.products, query);
     } else {
@@ -240,44 +314,51 @@ function renderProductsGrid(products) {
     const whatsappQuery = `Hello Umanarayni! I have a question regarding *${product.name}* (₹${product.price}). Could you please guide me?`;
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappQuery)}`;
     const showDiscount = Number(product.mrp) > Number(product.price) && Number(product.discountPercent) > 0;
+    const visual = resolveVisualMeta(product);
+    const imgCls = visual.mediaMode === 'bottle'
+      ? `product-card-img dp-card-bottle-img dp-blend-${visual.blend}${visual.multiplyLight ? ' dp-blend-multiply--light' : ''}`
+      : `product-card-img dp-card-cover-img dp-blend-${visual.blend}`;
 
     const imgAttrs = {
-      className: 'product-card-img',
-      width: 400,
-      height: 400,
+      className: imgCls,
+      width: 320,
+      height: 320,
       sizes: '(max-width: 767px) 46vw, (max-width: 1140px) 30vw, 280px',
       fetchpriority: index === 0 ? 'high' : undefined,
       loading: index >= 2 ? 'lazy' : undefined
     };
     const pictureMarkup = window.UM_IMG
-      ? window.UM_IMG.pictureHtml(product.image, product.name, imgAttrs)
-      : `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" class="product-card-img" width="400" height="400"${index >= 2 ? ' loading="lazy"' : ''}>`;
+      ? window.UM_IMG.pictureHtml(visual.displaySource, product.name, imgAttrs)
+      : `<img src="${escapeHtml(visual.displaySource)}" alt="${escapeHtml(product.name)}" class="${imgCls}" width="320" height="320"${index >= 2 ? ' loading="lazy"' : ''}>`;
 
     return `
-      <div class="product-card" data-product-id="${escapeHtml(product.id)}" data-product-url="${productDetailUrl}">
-        <!-- Badge -->
+      <article class="product-card dp-card ${visual.cardTheme}" data-product-id="${escapeHtml(product.id)}" data-cat="${escapeHtml(product.category || '')}" data-product-url="${productDetailUrl}">
         ${safeBadge ? `<span class="product-badge-flag">${escapeHtml(safeBadge)}</span>` : ''}
 
-        <!-- Wishlist Button -->
         <button type="button" class="product-wishlist-btn" title="Add to Wishlist" aria-label="Save ${escapeHtml(product.name)} to Wishlist" data-product-id="${escapeHtml(product.id)}">
-          <i class="fa-regular fa-heart"></i>
+          <i class="fa-regular fa-heart" aria-hidden="true"></i>
         </button>
 
-        <!-- Product Image Showcase with Native Link -->
-        <a href="${productDetailUrl}" class="product-card-img-wrap" aria-label="View ${escapeHtml(product.name)} details">
-          ${pictureMarkup}
-          <div class="quick-view-overlay">
-            <i class="fa-solid fa-eye"></i> View Full Details & Specs
-          </div>
-        </a>
+        <div class="dp-card-media">
+          <div class="${visual.archTheme}" aria-hidden="true"></div>
+          <a href="${productDetailUrl}" class="product-card-img-wrap" aria-label="View ${escapeHtml(product.name)} details">
+            ${pictureMarkup}
+            <span class="quick-view-overlay" aria-hidden="true">View Full Details &amp; Specs</span>
+          </a>
+          <svg class="dp-card-sprig${visual.sprigLight ? ' dp-card-sprig--light' : ''}" viewBox="0 0 80 80" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-corner-sprig"></use></svg>
+          <button type="button" class="dp-quick-view-btn" data-qv-id="${escapeHtml(product.id)}" aria-label="Quick view ${escapeHtml(product.name)}">Quick view</button>
+        </div>
 
-        <!-- Product Content -->
-        <div class="product-card-body">
-          <span class="product-category-sub">${escapeHtml(product.category)} &bull; ${escapeHtml(product.volume || 'Ayurvedic')}</span>
-          <h3 class="product-card-title">
-            <a href="${productDetailUrl}" class="product-card-title-link">${escapeHtml(product.name)}</a>
-          </h3>
-          <p class="product-card-subtitle">${escapeHtml(product.subtitle || '')}</p>
+        <div class="dp-card-body">
+          <span class="dp-card-meta">${escapeHtml(product.category)} &bull; ${escapeHtml(product.volume || 'Ayurvedic')}</span>
+          <div class="dp-card-title-row">
+            <h3 class="dp-card-title">
+              <a href="${productDetailUrl}" class="product-card-title-link">${escapeHtml(product.name)}</a>
+            </h3>
+            <button type="button" class="dp-share-ico-btn" data-share-id="${escapeHtml(product.id)}" data-share-name="${escapeHtml(product.name)}" aria-label="Share ${escapeHtml(product.name)}">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="18" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.3 10.9 15.7 6.2M8.3 13.1l7.4 4.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
+          </div>
 
           ${hasRating ? `
             <div class="product-rating-row" aria-label="Rated ${ratingVal.toFixed(1)} out of 5 from ${ratingCountVal} verified review${ratingCountVal === 1 ? '' : 's'}">
@@ -286,49 +367,45 @@ function renderProductsGrid(products) {
               <span class="rating-count">(${ratingCountVal})</span>
             </div>
           ` : `
-            <div class="product-rating-row product-no-reviews">
+            <div class="product-rating-row product-no-reviews" hidden>
               <span>No reviews yet</span>
             </div>
           `}
 
-          <!-- Featured Ingredients Chips (desktop) -->
-          <div class="featured-herbs-chips">
-            ${(product.featuredIngredients || []).slice(0, 4).map(herb => `
-              <span class="herb-chip">🌿 ${escapeHtml(herb)}</span>
+          <div class="dp-herb-chips">
+            ${(product.featuredIngredients || []).slice(0, 3).map(herb => `
+              <span class="dp-herb-chip"><svg viewBox="0 0 20 20" aria-hidden="true"><use href="/images/herbs-sprite.svg#ico-chip-leaf"></use></svg>${escapeHtml(herb)}</span>
             `).join('')}
-            ${(product.featuredIngredients || []).length > 4 ? `
-              <span class="herb-chip">+${product.featuredIngredients.length - 4} more</span>
-            ` : ''}
           </div>
 
-          <!-- Price Row -->
-          <div class="product-price-row">
-            ${showDiscount ? `<span class="discount-badge">-${Number(product.discountPercent)}%</span>` : ''}
-            <span class="price-current">
-              <span class="currency">₹</span>${escapeHtml(product.price)}
-            </span>
-            ${showDiscount ? `<span class="price-mrp">₹${escapeHtml(product.mrp)}</span>` : ''}
-          </div>
-
-          <!-- Primary Add-to-Cart CTA + Secondary Action Icons -->
-          <div class="product-card-cta-wrap">
-            <div class="product-card-cta-slot" data-product-id="${escapeHtml(product.id)}">
-              ${renderCardPrimaryCtaHtml(product)}
+          <div class="dp-card-foot">
+            <div class="product-price-row">
+              <span class="price-current">
+                <span class="currency">₹</span>${escapeHtml(product.price)}
+              </span>
+              ${showDiscount ? `<span class="price-mrp">₹${escapeHtml(product.mrp)}</span>` : ''}
+              ${showDiscount ? `<span class="discount-badge">-${Number(product.discountPercent)}%</span>` : ''}
             </div>
-            <div class="product-card-secondary-row">
-              <a href="${productDetailUrl}" class="btn-card-details" aria-label="View details for ${escapeHtml(product.name)}">
-                <i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>Details</span>
-              </a>
-              <a href="${whatsappUrl}" target="_blank" rel="noopener noreferrer" class="btn-card-whatsapp" title="WhatsApp Herbal Support (+91 8641033514)" aria-label="Inquire on WhatsApp about ${escapeHtml(product.name)}">
-                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <span class="desktop-only-label">WhatsApp</span>
-              </a>
-              <button type="button" class="btn-card-ai" data-product-id="${escapeHtml(product.id)}" data-product-name="${escapeHtml(product.name)}" title="Ask AI Vaidya about ${escapeHtml(product.name)}" aria-label="Ask AI Vaidya about ${escapeHtml(product.name)}">
-                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> <span>AI</span>
-              </button>
+
+            <div class="product-card-cta-wrap">
+              <div class="product-card-cta-slot" data-product-id="${escapeHtml(product.id)}">
+                ${renderCardPrimaryCtaHtml(product)}
+              </div>
+              <div class="product-card-secondary-row">
+                <button type="button" class="btn-card-quickview" data-qv-id="${escapeHtml(product.id)}" aria-label="Quick view ${escapeHtml(product.name)}">
+                  <i class="fa-regular fa-eye" aria-hidden="true"></i> <span>Quick View</span>
+                </button>
+                <a href="${whatsappUrl}" target="_blank" rel="noopener noreferrer" class="btn-card-whatsapp" title="WhatsApp Herbal Support (+91 8641033514)" aria-label="Inquire on WhatsApp about ${escapeHtml(product.name)}">
+                  <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <span class="desktop-only-label">WhatsApp</span>
+                </a>
+                <button type="button" class="btn-card-ai" data-product-id="${escapeHtml(product.id)}" data-product-name="${escapeHtml(product.name)}" title="Ask AI Vaidya about ${escapeHtml(product.name)}" aria-label="Ask AI Vaidya about ${escapeHtml(product.name)}">
+                  <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> <span>AI</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </article>
     `;
   }).join('');
 }
@@ -353,7 +430,7 @@ function setupProductsGridEvents() {
     if (addCartBtn && addCartBtn.getAttribute('data-product-id')) {
       event.preventDefault();
       event.stopPropagation();
-      adjustCardCartQty(addCartBtn.getAttribute('data-product-id'), 1);
+      adjustCardCartQty(addCartBtn.getAttribute('data-product-id'), 1, addCartBtn);
       return;
     }
 
@@ -361,7 +438,7 @@ function setupProductsGridEvents() {
     if (incBtn) {
       event.preventDefault();
       event.stopPropagation();
-      adjustCardCartQty(incBtn.getAttribute('data-product-id'), 1);
+      adjustCardCartQty(incBtn.getAttribute('data-product-id'), 1, incBtn);
       return;
     }
 
@@ -369,7 +446,7 @@ function setupProductsGridEvents() {
     if (decBtn) {
       event.preventDefault();
       event.stopPropagation();
-      adjustCardCartQty(decBtn.getAttribute('data-product-id'), -1);
+      adjustCardCartQty(decBtn.getAttribute('data-product-id'), -1, decBtn);
       return;
     }
 
@@ -405,8 +482,8 @@ function setupProductsGridEvents() {
       return;
     }
 
-    // 4. Native <a> links (image wrap, title link, Details, WhatsApp)
-    if (event.target.closest('a')) {
+    // 4. Native links, Quick View, Share & interactive buttons (never trigger card navigation)
+    if (event.target.closest('a, [data-qv-id], [data-share-id]')) {
       return;
     }
 
@@ -981,3 +1058,18 @@ function showToast(message) {
 
 window.showToast = showToast;
 window.updateCartBadge = updateCartBadge;
+window.UM_HOME_CATALOG = {
+  filterCategory(cat) {
+    const cleanCat = cat || 'all';
+    document.querySelectorAll('.cat-tab-btn').forEach((t) => {
+      t.classList.toggle('active', t.getAttribute('data-cat') === cleanCat);
+    });
+    loadProducts(cleanCat);
+  },
+  adjustCartQty: adjustCardCartQty,
+  getProductById(id) {
+    return allProducts.find((p) => String(p.id) === String(id)) || null;
+  },
+  getCartQty: getCartItemQuantity,
+  resolveVisualMeta
+};
