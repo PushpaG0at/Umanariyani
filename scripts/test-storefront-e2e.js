@@ -261,7 +261,74 @@ async function runStorefrontE2ETest() {
     await sendCommand('Runtime.evaluate', {
       expression: `document.querySelector('.cat-tab-btn[data-cat="all"]').click();`
     });
-    await wait(600);
+    await waitForExpr(`document.querySelectorAll('.product-card').length >= 3`, 8000);
+
+    // --- TEST 4b: Add-to-Cart from Catalog Card & Quick View Modal ---
+    console.log('\n--- TEST 4b: Add-to-Cart from Card & Quick View ---');
+    const cardAddRes = await sendCommand('Runtime.evaluate', {
+      expression: `
+        (() => {
+          localStorage.removeItem('umanarayani_cart');
+          const cardBtn = document.querySelector('.product-card .btn-card-add-cart');
+          const pid = cardBtn?.getAttribute('data-product-id');
+          if (cardBtn) cardBtn.click();
+          const cart = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
+          const badge = document.getElementById('cartBadgeCount')?.textContent;
+          const stepperQty = document.querySelector('.product-card .card-qty-val')?.textContent;
+          return { pid, cartCount: cart.reduce((s, i) => s + Number(i.quantity || 1), 0), badge, stepperQty };
+        })()
+      `,
+      returnByValue: true
+    });
+    console.log('   Card Add-to-Cart Result:', cardAddRes.result.value);
+    if (!cardAddRes.result.value.pid || cardAddRes.result.value.cartCount < 1 || cardAddRes.result.value.stepperQty !== '1') {
+      throw new Error('Card Add-to-Cart failed to update cart and quantity stepper!');
+    }
+    console.log('✓ PASS: Add-to-Cart from catalog card updated cart, badge, and card stepper.');
+
+    await sendCommand('Runtime.evaluate', {
+      expression: `
+        (() => {
+          const qvBtn = document.querySelector('.product-card[data-product-id="herbal-shampoo"] .btn-card-quickview, .product-card .btn-card-quickview');
+          if (qvBtn) qvBtn.click();
+        })()
+      `
+    });
+    const qvOpened = await waitForExpr(`Boolean(document.getElementById('quickViewModal') && !document.getElementById('quickViewModal').hidden && document.getElementById('dpQvTitle')?.textContent)`, 5000);
+    if (!qvOpened) {
+      throw new Error('Quick View modal failed to open from product card button!');
+    }
+
+    await sendCommand('Runtime.evaluate', {
+      expression: `document.getElementById('dpQvShareBtn')?.click()`
+    });
+    const shareSheetOpened = await waitForExpr(`Boolean(document.getElementById('umShareSheet') && !document.getElementById('umShareSheet').hidden)`, 3000);
+    if (!shareSheetOpened) {
+      throw new Error('Quick View Share button did not open #umShareSheet!');
+    }
+
+    const qvAddRes = await sendCommand('Runtime.evaluate', {
+      expression: `
+        (() => {
+          document.getElementById('umShareClose')?.click();
+          const beforeCount = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]').reduce((s, i) => s + Number(i.quantity || 1), 0);
+          const qvTitle = document.getElementById('dpQvTitle')?.textContent;
+          const qvAdd = document.getElementById('dpQvAddBtn');
+          if (qvAdd) qvAdd.click();
+          const afterCart = JSON.parse(localStorage.getItem('umanarayani_cart') || '[]');
+          const afterCount = afterCart.reduce((s, i) => s + Number(i.quantity || 1), 0);
+          const badge = document.getElementById('cartBadgeCount')?.textContent;
+          document.getElementById('dpQvClose')?.click();
+          return { qvTitle, shareSheetOpen: true, beforeCount, afterCount, badge };
+        })()
+      `,
+      returnByValue: true
+    });
+    console.log('   Quick View Add-to-Cart Result:', qvAddRes.result.value);
+    if (qvAddRes.result.value.afterCount <= qvAddRes.result.value.beforeCount) {
+      throw new Error('Quick View Add-to-Cart did not increment cart!');
+    }
+    console.log(`✓ PASS: Add-to-Cart from Quick View (${qvAddRes.result.value.qvTitle}) incremented cart cleanly.`);
 
     // --- TEST 5: Cart Page Functionality ---
     console.log('\n--- TEST 5: Cart Page Functionality ---');

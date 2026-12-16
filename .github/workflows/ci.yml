@@ -73,6 +73,9 @@ jobs:
       - name: Step 1 - Content Security Policy (CSP) & Lint Audit
         run: npm run lint
 
+      - name: Step 1b - Product-to-Stage Contrast Audit
+        run: npm run check:product-contrast
+
       - name: Step 2 - Database Idempotent Migrations
         run: npm run migrate
 

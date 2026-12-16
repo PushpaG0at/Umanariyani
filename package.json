@@ -22,6 +22,7 @@
     "migrate": "node scripts/migrate-schema.js",
     "seed": "node scripts/seed-initial-data.js",
     "lint": "node scripts/audit-final-csp.js",
+    "check:product-contrast": "node scripts/check-product-contrast.js",
     "test:health": "node scripts/test-health.js",
     "test:db": "node scripts/test-db.js",
     "test:db-privileges": "node scripts/test-db-privileges.js",

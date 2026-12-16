@@ -205,7 +205,7 @@ async function collectPageMetrics(cdp, slug, width) {
       if (!isVisible(el)) return;
       if (el.classList.contains('file-input-hidden')) return;
       const r = el.getBoundingClientRect();
-      const inHorizontalTrack = Boolean(el.closest('.category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-track'));
+      const inHorizontalTrack = Boolean(el.closest('.category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-track, .dp-cat-grid, .dp-reels-rail, .dp-herbs-cards'));
       if (!inHorizontalTrack && (r.right > vw + 1 || r.left < -1)) {
         clippedControls.push({
           tag: el.tagName.toLowerCase(),
