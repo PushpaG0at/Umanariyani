@@ -16,7 +16,11 @@ const CHROME_CANDIDATES = [
   process.env.CHROME_PATH,
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/snap/bin/chromium'
 ].filter(Boolean);
 
 const WIDTHS = [320, 360, 390, 412, 768, 1024, 1280, 1440, 1920];
@@ -25,12 +29,14 @@ const TABLET_HEIGHT = 1024;
 const DESKTOP_HEIGHT = 900;
 
 function parseArgs() {
-  const args = { phase: 'before', url: process.env.AUDIT_BASE_URL || '', cold: false, throttle: false, widths: WIDTHS };
+  const args = { phase: 'before', url: process.env.AUDIT_BASE_URL || '', cold: false, throttle: false, widths: WIDTHS, failOnGeometry: false, skipZoom: false };
   for (const arg of process.argv.slice(2)) {
     if (arg.startsWith('--phase=')) args.phase = arg.slice(8).replace(/[^a-z0-9_-]/gi, '');
     if (arg.startsWith('--url=')) args.url = arg.slice(6);
     if (arg === '--cold') args.cold = true;
     if (arg === '--throttle') args.throttle = true;
+    if (arg === '--fail-on-geometry' || arg === '--ci') args.failOnGeometry = true;
+    if (arg === '--skip-zoom') args.skipZoom = true;
     if (arg.startsWith('--widths=')) {
       const parsed = arg.slice(9).split(',').map((n) => parseInt(n.trim(), 10)).filter((n) => Number.isFinite(n) && n >= 280);
       if (parsed.length > 0) args.widths = parsed;
@@ -316,6 +322,151 @@ async function collectPageMetrics(cdp, slug, width) {
     });
     const fontsLoadedCount = document.fonts ? Array.from(document.fonts).filter((f) => f.status === 'loaded').length : 0;
 
+    // (a) Search field geometry check: icon vertical center matches input within 2px, inside wrapper box
+    const searchWraps = Array.from(document.querySelectorAll('.search-bar-wrap')).filter(isVisible);
+    let searchChecked = 0;
+    const searchFails = [];
+    for (const wrap of searchWraps) {
+      searchChecked += 1;
+      const wr = wrap.getBoundingClientRect();
+      const ico = wrap.querySelector('.search-icon');
+      const inp = wrap.querySelector('input.search-input, input[type="search"], input[type="text"]');
+      if (!ico || !inp) {
+        searchFails.push({ reason: 'missing icon or input', id: inp ? inp.id : '' });
+        continue;
+      }
+      const ir = ico.getBoundingClientRect();
+      const inr = inp.getBoundingClientRect();
+      const icoCy = ir.top + ir.height / 2;
+      const inCy = inr.top + inr.height / 2;
+      const yDelta = Math.abs(icoCy - inCy);
+      const insideWrap =
+        ir.left >= wr.left - 1 &&
+        ir.right <= wr.right + 1 &&
+        ir.top >= wr.top - 1 &&
+        ir.bottom <= wr.bottom + 1 &&
+        inr.left >= wr.left - 1 &&
+        inr.right <= wr.right + 1 &&
+        inr.top >= wr.top - 1 &&
+        inr.bottom <= wr.bottom + 1;
+      if (!insideWrap || yDelta > 2.05 || ir.width < 14 || ir.height < 14 || inr.width < 40) {
+        searchFails.push({
+          inputId: inp.id || '',
+          yDelta: Number(yDelta.toFixed(2)),
+          insideWrap,
+          wrapRect: { l: Math.round(wr.left), t: Math.round(wr.top), r: Math.round(wr.right), b: Math.round(wr.bottom) },
+          iconRect: { l: Math.round(ir.left), t: Math.round(ir.top), r: Math.round(ir.right), b: Math.round(ir.bottom) },
+          inputRect: { l: Math.round(inr.left), t: Math.round(inr.top), r: Math.round(inr.right), b: Math.round(inr.bottom) }
+        });
+      }
+    }
+
+    // (b) Decorative / child containment inside card, tile and slide stage containers
+    const stageContainers = Array.from(
+      document.querySelectorAll('.dp-cat-card, .dp-cat-stage, .product-card.dp-card, .dp-card-media, .dp-scene-stage, .dp-qv-media, .dp-reel-card, .dp-reel-poster, .dp-hero-slide.is-active')
+    ).filter(isVisible);
+    let stageContainersChecked = 0;
+    let decorElementsChecked = 0;
+    const decorFails = [];
+    for (const box of stageContainers) {
+      stageContainersChecked += 1;
+      const cr = box.getBoundingClientRect();
+      const children = box.matches('.dp-hero-slide.is-active')
+        ? Array.from(box.querySelectorAll('.dp-scene-orb, .dp-gold-draw-line, .dp-motif, .dp-banner-frame img'))
+        : Array.from(box.querySelectorAll(':scope > *, :scope > .dp-cat-stage > *, :scope > .dp-card-media > *, .dp-cat-disc, .dp-card-arch, .dp-card-sprig, .dp-corner-foil, .dp-scene-disc, .dp-bottle-shadow, img'));
+      const seen = new Set();
+      for (const el of children) {
+        if (seen.has(el) || el === box || !isVisible(el)) continue;
+        seen.add(el);
+        decorElementsChecked += 1;
+        const dr = el.getBoundingClientRect();
+        const overTop = Math.max(0, cr.top - dr.top);
+        const overBottom = Math.max(0, dr.bottom - cr.bottom);
+        const overLeft = Math.max(0, cr.left - dr.left);
+        const overRight = Math.max(0, dr.right - cr.right);
+        const maxOver = Math.max(overTop, overBottom, overLeft, overRight);
+        const allowed = el.hasAttribute('data-overhang') ? 12.5 : 1.8;
+        if (maxOver > allowed) {
+          decorFails.push({
+            container: (box.className || box.tagName).toString().slice(0, 45),
+            child: (el.className || el.tagName).toString().slice(0, 45),
+            overhangPx: Math.round(maxOver * 10) / 10,
+            allowedPx: allowed
+          });
+        }
+      }
+    }
+
+    // (c) Clipped text or icon inside overflow:hidden ancestors
+    let clipChecked = 0;
+    const clipFails = [];
+    const textIconSelector = 'h1, h2, h3, h4, button, a, input:not([type="hidden"]), span, strong, small, p, label, svg, i[class*="fa-"]';
+    document.querySelectorAll(textIconSelector).forEach((el) => {
+      if (!isVisible(el)) return;
+      if (el.closest('.dp-hero-slide:not(.is-active), .dp-marquee-viewport, .dp-bleed-branch, .mobile-nav-drawer[aria-hidden="true"]')) return;
+      if (el.classList.contains('dp-bleed-branch') || el.classList.contains('dp-heading-mandala') || el.classList.contains('quick-view-overlay')) return;
+      const st = getComputedStyle(el);
+      const webkitClamp = st.webkitLineClamp || st.getPropertyValue('-webkit-line-clamp');
+      if ((webkitClamp && webkitClamp !== 'none' && webkitClamp !== '0') || st.textOverflow === 'ellipsis') return;
+      const r = el.getBoundingClientRect();
+      clipChecked += 1;
+
+      if (el.children.length === 0 && (el.textContent || '').trim().length > 0 && st.whiteSpace === 'nowrap') {
+        if (el.scrollWidth > el.clientWidth + 2 && st.overflowX === 'hidden') {
+          clipFails.push({ reason: 'nowrap scrollWidth clip', el: el.tagName.toLowerCase(), cls: (el.className || '').toString().slice(0, 35), txt: el.textContent.trim().slice(0, 25) });
+          return;
+        }
+      }
+
+      let anc = el.parentElement;
+      let depth = 0;
+      let crossedHorizontalScroller = false;
+      while (anc && anc !== document.body && depth < 5) {
+        const ast = getComputedStyle(anc);
+        const ar = anc.getBoundingClientRect();
+        const isScrollStrip = anc.matches('.dp-cat-grid, .dp-herbs-cards, .dp-reels-rail, .category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-slides');
+        if (isScrollStrip) crossedHorizontalScroller = true;
+        const clipX = ast.overflowX === 'hidden' && !isScrollStrip && !crossedHorizontalScroller;
+        const clipY = ast.overflowY === 'hidden';
+        if (clipX || clipY) {
+          const hitX = clipX && (r.left < ar.left - 2 || r.right > ar.right + 2);
+          const hitY = clipY && (r.top < ar.top - 2 || r.bottom > ar.bottom + 2);
+          if ((hitX || hitY) && ar.width > 0 && ar.height > 0 && !(el.hasAttribute('data-overhang') && Math.max(ar.top - r.top, r.bottom - ar.bottom, ar.left - r.left, r.right - ar.right) <= 12.5)) {
+            clipFails.push({
+              reason: hitX ? 'overflow-x hidden clip' : 'overflow-y hidden clip',
+              el: (el.tagName + (el.id ? '#' + el.id : '')).toLowerCase(),
+              cls: (el.className || '').toString().slice(0, 32),
+              anc: (anc.className || anc.tagName).toString().slice(0, 32),
+              txt: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24)
+            });
+            break;
+          }
+        }
+        anc = anc.parentElement;
+        depth += 1;
+      }
+    });
+
+    // (d) Horizontal viewport bounds check across all visible elements
+    let boundsChecked = 0;
+    const horizontalFails = [];
+    document.querySelectorAll('body *').forEach((el) => {
+      if (!isVisible(el)) return;
+      if (el.closest('.category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-slides, .dp-cat-grid, .dp-herbs-cards, .dp-reels-rail, .dp-marquee-viewport, .dp-hero-slide:not(.is-active), .mobile-nav-drawer[aria-hidden="true"]')) return;
+      if (el.closest('.dp-bleed-branch, .dp-heading-mandala, .leaves-container')) return;
+      boundsChecked += 1;
+      const r = el.getBoundingClientRect();
+      if (r.right > vw + 1.5 || r.left < -1.5) {
+        horizontalFails.push({
+          tag: el.tagName.toLowerCase(),
+          cls: (el.className || '').toString().slice(0, 40),
+          left: Math.round(r.left),
+          right: Math.round(r.right),
+          vw
+        });
+      }
+    });
+
     return {
       slug: ${JSON.stringify(slug)},
       width: ${width},
@@ -323,6 +474,21 @@ async function collectPageMetrics(cdp, slug, width) {
       scrollW,
       overflowPx,
       overflowSample: overflowEls.slice(0, 5),
+      geometry: {
+        searchChecked,
+        searchFailCount: searchFails.length,
+        searchFails: searchFails.slice(0, 5),
+        stageContainersChecked,
+        decorElementsChecked,
+        decorFailCount: decorFails.length,
+        decorFails: decorFails.slice(0, 5),
+        clipChecked,
+        clipFailCount: clipFails.length,
+        clipFails: clipFails.slice(0, 5),
+        boundsChecked,
+        horizontalFailCount: horizontalFails.length,
+        horizontalFails: horizontalFails.slice(0, 5)
+      },
       smallControlsCount: smallControls.length,
       smallControlsSample: smallControls.slice(0, 8),
       clippedControlsCount: clippedControls.length,
@@ -750,6 +916,53 @@ async function run() {
           }
 
           const metrics = await collectPageMetrics(cdp, p.slug, width);
+
+          // Check dynamic search surfaces (menu drawer search & active results banner) on home viewport
+          if (p.slug === 'home' && !args.cold && !args.throttle) {
+            const extraSearch = await cdp.eval(`(async () => {
+              const out = { checked: 0, fails: [] };
+              const checkWrap = (wrap, label) => {
+                if (!wrap) return;
+                const wr = wrap.getBoundingClientRect();
+                const ico = wrap.querySelector('.search-icon');
+                const inp = wrap.querySelector('input');
+                if (!wr.width || !ico || !inp) return;
+                out.checked += 1;
+                const ir = ico.getBoundingClientRect();
+                const inr = inp.getBoundingClientRect();
+                const dy = Math.abs((ir.top + ir.height / 2) - (inr.top + inr.height / 2));
+                const inside = ir.left >= wr.left - 1 && ir.right <= wr.right + 1 && ir.top >= wr.top - 1 && ir.bottom <= wr.bottom + 1;
+                if (!inside || dy > 2.05) {
+                  out.fails.push({ label, dy: Number(dy.toFixed(2)), inside });
+                }
+              };
+              const menuBtn = document.getElementById('mobileMenuBtn');
+              if (menuBtn && getComputedStyle(menuBtn).display !== 'none') {
+                menuBtn.click();
+                await new Promise(r => setTimeout(r, 320));
+                checkWrap(document.querySelector('#mobileDrawerSearchForm .search-bar-wrap'), 'drawer');
+                document.getElementById('mobileDrawerCloseBtn')?.click();
+                await new Promise(r => setTimeout(r, 280));
+              }
+              const sInp = (document.querySelector('.mobile-search-strip') && getComputedStyle(document.querySelector('.mobile-search-strip')).display !== 'none')
+                ? document.getElementById('mobileSearchInput')
+                : document.getElementById('globalSearchInput');
+              if (sInp) {
+                sInp.value = 'Hair Oil';
+                sInp.dispatchEvent(new Event('input', { bubbles: true }));
+                await new Promise(r => setTimeout(r, 420));
+                checkWrap(document.querySelector('#activeSearchBanner .search-bar-wrap'), 'results-banner');
+                document.getElementById('btnClearSearchGlobal')?.click();
+                await new Promise(r => setTimeout(r, 280));
+              }
+              return out;
+            })()`);
+            if (extraSearch) {
+              metrics.geometry.searchChecked += extraSearch.checked;
+              metrics.geometry.searchFailCount += extraSearch.fails.length;
+              metrics.geometry.searchFails.push(...extraSearch.fails);
+            }
+          }
           const wireReqs = tracker.getPageRequests();
           const netTotalBytes = wireReqs.reduce((s, r) => s + (r.encodedDataLength || 0), 0);
           const netImageBytes = wireReqs.filter(r => r.type === 'Image' || /\.(png|jpe?g|webp|gif|svg)/i.test(r.url)).reduce((s, r) => s + (r.encodedDataLength || 0), 0);
@@ -783,6 +996,36 @@ async function run() {
       });
     }
 
+    // Text zoom 125% & 150% search-bar geometry verification on key widths
+    const zoomResults = [];
+    if (!args.skipZoom && !args.cold && !args.throttle) {
+      const zoomWidths = [320, 360, 390, 412, 768, 1024, 1280, 1920].filter((w) => args.widths.includes(w));
+      await withFreshChrome('zoom', async (cdp) => {
+        for (const zw of zoomWidths) {
+          const isMob = zw <= 480;
+          const zh = isMob ? MOBILE_HEIGHT : (zw <= 768 ? TABLET_HEIGHT : DESKTOP_HEIGHT);
+          await cdp.send('Emulation.setDeviceMetricsOverride', { width: zw, height: zh, deviceScaleFactor: isMob ? 2 : 1, mobile: isMob });
+          for (const pct of [125, 150]) {
+            await cdp.send('Page.setFontSizes', { fontSizes: { standard: Math.round(16 * (pct / 100)) } });
+            await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` }, 30000);
+            await waitForPageReady(cdp, 15000, 'home');
+            const zr = await collectPageMetrics(cdp, `home-zoom${pct}`, zw);
+            zoomResults.push({
+              width: zw,
+              zoomPct: pct,
+              overflowPx: zr.overflowPx,
+              searchChecked: zr.geometry.searchChecked,
+              searchFailCount: zr.geometry.searchFailCount,
+              searchFails: zr.geometry.searchFails,
+              clipFailCount: zr.geometry.clipFailCount,
+              horizontalFailCount: zr.geometry.horizontalFailCount
+            });
+          }
+          await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
+        }
+      });
+    }
+
     const summary = {
       phase: args.phase,
       throttled: Boolean(args.throttle),
@@ -797,6 +1040,7 @@ async function run() {
       httpErrors: allHttpErrors.slice(0, 20),
       failedRequestCount: allFailedRequests.length,
       failedRequests: allFailedRequests.slice(0, 20),
+      zoomResults,
       results
     };
 
@@ -805,16 +1049,43 @@ async function run() {
 
     console.log(`\n=== AUDIT SUMMARY (${args.phase.toUpperCase()}) ===`);
     console.log(`CSP Issues: ${cspIssues.length} | Runtime Errors: ${runtimeErrors.length} | HTTP Errors: ${allHttpErrors.length} | Failed Requests: ${allFailedRequests.length}`);
+    let geomFailTotal = 0;
+    const perViewportCounts = new Map();
     for (const r of results) {
-      if (r.overflowPx > 0 || r.clippedControlsCount > 0 || r.fixedOverlapCount > 0 || r.bottomCoveredCount > 0 || (r.width <= 412 && r.smallControlsCount > 0) || r.smallFontInputs.length > 0 || r.brokenImgs.length > 0 || r.missingIconsCount > 0) {
+      const g = r.geometry || {};
+      const vpStat = perViewportCounts.get(r.width) || { search: 0, decor: 0, clip: 0, bounds: 0, fails: 0 };
+      vpStat.search += g.searchChecked || 0;
+      vpStat.decor += g.decorElementsChecked || 0;
+      vpStat.clip += g.clipChecked || 0;
+      vpStat.bounds += g.boundsChecked || 0;
+      const gFails = (g.searchFailCount || 0) + (g.decorFailCount || 0) + (g.clipFailCount || 0) + (g.horizontalFailCount || 0);
+      vpStat.fails += gFails;
+      perViewportCounts.set(r.width, vpStat);
+      geomFailTotal += gFails;
+      if (gFails > 0 || r.overflowPx > 0 || r.clippedControlsCount > 0 || r.fixedOverlapCount > 0 || r.bottomCoveredCount > 0 || (r.width <= 412 && r.smallControlsCount > 0) || r.smallFontInputs.length > 0 || r.brokenImgs.length > 0 || r.missingIconsCount > 0) {
         console.log(
-          `[${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px clipped=${r.clippedControlsCount} smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms DCL=${r.dclMs}ms Load=${r.loadMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB}, wireImgKB=${r.netImageKB})`
+          `[${gFails > 0 || r.overflowPx > 0 ? 'FAIL' : 'WARN'} ${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px geomFails=${gFails} (s=${g.searchFailCount},d=${g.decorFailCount},c=${g.clipFailCount},h=${g.horizontalFailCount}) smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} missingIcons=${r.missingIconsCount} CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB})`
         );
       } else {
         console.log(
-          `[PASS ${r.slug} @ ${r.width}px] overflow=0 clipped=0 smallBtns=${r.smallControlsCount} overlap=0 botCov=0 missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms DCL=${r.dclMs}ms Load=${r.loadMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB}, wireImgKB=${r.netImageKB})`
+          `[PASS ${r.slug} @ ${r.width}px] overflow=0 geomFails=0 (checked s=${g.searchChecked},d=${g.decorElementsChecked},c=${g.clipChecked},h=${g.boundsChecked}) smallBtns=${r.smallControlsCount} overlap=0 botCov=0 missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB})`
         );
       }
+    }
+    console.log('\n=== GEOMETRY CHECK COUNTS PER VIEWPORT ===');
+    for (const [vwKey, st] of perViewportCounts.entries()) {
+      console.log(`  Viewport ${vwKey}px: search=${st.search}, decor=${st.decor}, clip=${st.clip}, bounds=${st.bounds}, fails=${st.fails}`);
+    }
+    if (zoomResults.length > 0) {
+      console.log('\n=== TEXT ZOOM VERIFICATION (125% & 150%) ===');
+      for (const z of zoomResults) {
+        const zFail = z.overflowPx > 0 || z.searchFailCount > 0 || z.horizontalFailCount > 0;
+        if (zFail) geomFailTotal += 1;
+        console.log(`  [${zFail ? 'FAIL' : 'PASS'} ${z.zoomPct}% @ ${z.width}px] search=${z.searchChecked} searchFails=${z.searchFailCount} overflow=${z.overflowPx} horizFails=${z.horizontalFailCount}`);
+      }
+    }
+    if (args.failOnGeometry && (geomFailTotal > 0 || cspIssues.length > 0 || runtimeErrors.length > 0 || allHttpErrors.length > 0)) {
+      throw new Error(`Geometry/audit gate failed (geomFails=${geomFailTotal}, csp=${cspIssues.length}, runtimeErr=${runtimeErrors.length}, httpErr=${allHttpErrors.length})`);
     }
   } finally {
     if (serverProc) {

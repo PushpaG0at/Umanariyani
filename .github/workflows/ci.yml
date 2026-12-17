@@ -130,6 +130,9 @@ jobs:
           # Execute full integration API tests against live server
           npm run test:api
 
+          # Execute UI geometry checks across mobile, tablet and desktop viewports
+          npm run check:ui-geometry -- --url=http://127.0.0.1:3000
+
           # Gracefully terminate background server
           kill $SERVER_PID || true
           echo "Background Express server stopped."
