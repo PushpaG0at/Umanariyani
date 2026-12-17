@@ -75,6 +75,7 @@
   padding: 24px 28px;
   border-bottom: 1px solid rgba(45, 106, 79, 0.1);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -94,6 +95,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
+  flex: 1 1 200px;
 }
 
 .consult-avatar-img {
@@ -978,7 +981,12 @@
     padding: 36px 0;
   }
   .consult-card-header {
-    padding: 16px;
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .gemini-badge {
+    white-space: normal;
+    font-size: 0.72rem;
   }
   .ai-chat-body {
     padding: 14px;

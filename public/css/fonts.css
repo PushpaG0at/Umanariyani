@@ -12,9 +12,9 @@
   src: local('Georgia'), local('Times New Roman'), local('Liberation Serif');
   font-style: normal;
   font-weight: 600 700;
-  size-adjust: 120.43%;
-  ascent-override: 81.04%;
-  descent-override: 30.89%;
+  size-adjust: 120.73%;
+  ascent-override: 80.84%;
+  descent-override: 30.81%;
   line-gap-override: 0%;
 }
 
@@ -34,9 +34,9 @@
   src: local('Arial'), local('Liberation Sans');
   font-style: normal;
   font-weight: 400;
-  size-adjust: 102.60%;
-  ascent-override: 101.17%;
-  descent-override: 21.64%;
+  size-adjust: 106.60%;
+  ascent-override: 97.37%;
+  descent-override: 20.83%;
   line-gap-override: 0%;
 }
 
@@ -45,9 +45,9 @@
   src: local('Arial'), local('Liberation Sans');
   font-style: normal;
   font-weight: 500 600;
-  size-adjust: 105.80%;
-  ascent-override: 98.11%;
-  descent-override: 20.98%;
+  size-adjust: 108.80%;
+  ascent-override: 95.40%;
+  descent-override: 20.40%;
   line-gap-override: 0%;
 }
 
@@ -56,9 +56,9 @@
   src: local('Arial'), local('Liberation Sans');
   font-style: normal;
   font-weight: 700 800;
-  size-adjust: 106.50%;
-  ascent-override: 97.46%;
-  descent-override: 20.85%;
+  size-adjust: 111.50%;
+  ascent-override: 93.09%;
+  descent-override: 19.91%;
   line-gap-override: 0%;
 }
 

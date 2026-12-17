@@ -1228,7 +1228,7 @@ function setupSearch() {
 
   input.addEventListener('input', (e) => {
     const q = e.target.value.trim();
-    if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+    if (clearBtn) clearBtn.style.display = q ? 'inline-flex' : 'none';
 
     clearTimeout(debounceTimer);
     if (!q) {

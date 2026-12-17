@@ -12,15 +12,15 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
 
   <!-- Self-Hosted Typography & Font Awesome Icons -->
-  <link rel="stylesheet" href="/css/fonts.css?v=1.1">
+  <link rel="stylesheet" href="/css/fonts.css?v=1.2">
   <link rel="stylesheet" href="/css/fontawesome.min.css?v=1.1">
 
   <!-- Core & Product Stylesheets -->
-  <link rel="stylesheet" href="/css/style.css?v=3.3">
+  <link rel="stylesheet" href="/css/style.css?v=3.4">
   <link rel="stylesheet" href="/css/product.css?v=4.2">
-  <link rel="stylesheet" href="/css/ai-consultant.css?v=3.1">
-  <link rel="stylesheet" href="/css/mobile-system.css?v=4.3">
-  <script src="/js/mobile-nav.js?v=3.9" defer></script>
+  <link rel="stylesheet" href="/css/ai-consultant.css?v=3.2">
+  <link rel="stylesheet" href="/css/mobile-system.css?v=4.6">
+  <script src="/js/mobile-nav.js?v=4.0" defer></script>
 </head>
 <body class="product-page-body">
 
@@ -45,10 +45,12 @@
       <div class="nav-actions">
         <!-- Search Products Bar with Live Dropdown -->
         <div class="search-bar-wrap">
-          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </span>
           <input type="text" id="globalSearchInput" class="search-input" placeholder="Search products..." autocomplete="off" aria-label="Search Ayurvedic Products">
           <button type="button" id="searchClearBtn" class="search-clear-btn" title="Clear search" aria-label="Clear search">
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
           <div id="searchResultsDropdown" class="search-results-dropdown" style="display:none;" role="listbox"></div>
         </div>
@@ -598,7 +600,7 @@
 
   <!-- Scripts -->
   <script src="/js/share.js?v=1.1" defer></script>
-  <script src="/js/product.js?v=3.13" defer></script>
+  <script src="/js/product.js?v=3.14" defer></script>
   <script src="/js/ai-consultant.js?v=3.0" defer></script>
 
 </body>

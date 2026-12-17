@@ -17,7 +17,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const initialSearch = urlParams.get('search');
   if (initialSearch) {
     const input = document.getElementById('globalSearchInput');
+    const mobileInput = document.getElementById('mobileSearchInput');
+    const bannerInput = document.getElementById('bannerSearchInput');
+    const drawerInput = document.getElementById('drawerSearchInput');
     if (input) input.value = initialSearch;
+    if (mobileInput) mobileInput.value = initialSearch;
+    if (bannerInput) bannerInput.value = initialSearch;
+    if (drawerInput) drawerInput.value = initialSearch;
     loadProducts('all', initialSearch);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } else {
@@ -234,7 +240,11 @@ async function loadProducts(category = 'all', query = '') {
     if (mandalaSection) mandalaSection.style.display = 'none';
     if (searchBanner) searchBanner.style.display = 'flex';
     if (searchQueryText) searchQueryText.textContent = query.trim();
-    if (clearBtn) clearBtn.style.display = 'block';
+    if (clearBtn) clearBtn.style.display = 'inline-flex';
+    const bClear = document.getElementById('bannerSearchClearBtn');
+    const bInput = document.getElementById('bannerSearchInput');
+    if (bInput && bInput.value !== query.trim()) bInput.value = query.trim();
+    if (bClear) bClear.style.display = 'inline-flex';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } else {
     // Normal View: restore the revolving herbs cycle
@@ -789,18 +799,27 @@ function setupCategoryTabs() {
 function setupSearch() {
   const input = document.getElementById('globalSearchInput');
   const mobileInput = document.getElementById('mobileSearchInput');
+  const bannerInput = document.getElementById('bannerSearchInput');
+  const drawerInput = document.getElementById('drawerSearchInput');
   const clearBtn = document.getElementById('searchClearBtn');
   const mobileClearBtn = document.getElementById('mobileSearchClearBtn');
+  const bannerClearBtn = document.getElementById('bannerSearchClearBtn');
+  const drawerClearBtn = document.getElementById('drawerSearchClearBtn');
   const dropdown = document.getElementById('searchResultsDropdown');
-  if (!input && !mobileInput) return;
+  if (!input && !mobileInput && !bannerInput) return;
 
   let debounceTimer;
 
   function syncInputs(val) {
     if (input && input.value !== val) input.value = val;
     if (mobileInput && mobileInput.value !== val) mobileInput.value = val;
-    if (clearBtn) clearBtn.style.display = val ? 'block' : 'none';
-    if (mobileClearBtn) mobileClearBtn.style.display = val ? 'block' : 'none';
+    if (bannerInput && bannerInput.value !== val) bannerInput.value = val;
+    if (drawerInput && drawerInput.value !== val) drawerInput.value = val;
+    const disp = val ? 'inline-flex' : 'none';
+    if (clearBtn) clearBtn.style.display = disp;
+    if (mobileClearBtn) mobileClearBtn.style.display = disp;
+    if (bannerClearBtn) bannerClearBtn.style.display = disp;
+    if (drawerClearBtn) drawerClearBtn.style.display = disp;
   }
 
   function handleQueryInput(rawVal) {
@@ -866,6 +885,19 @@ function setupSearch() {
     });
   }
 
+  if (bannerInput) {
+    bannerInput.addEventListener('input', (e) => handleQueryInput(e.target.value));
+    bannerInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const q = bannerInput.value.trim();
+        if (q) {
+          loadProducts('all', q);
+          bannerInput.blur();
+        }
+      }
+    });
+  }
+
   if (clearBtn) {
     clearBtn.addEventListener('click', () => {
       clearGlobalSearch();
@@ -876,6 +908,13 @@ function setupSearch() {
     mobileClearBtn.addEventListener('click', () => {
       clearGlobalSearch();
       if (mobileInput) mobileInput.focus();
+    });
+  }
+  if (bannerClearBtn) {
+    bannerClearBtn.addEventListener('click', () => {
+      clearGlobalSearch();
+      if (input) input.focus();
+      else if (mobileInput) mobileInput.focus();
     });
   }
 
@@ -963,10 +1002,18 @@ window.clearGlobalSearch = function() {
   if (input) input.value = '';
   const mobileInput = document.getElementById('mobileSearchInput');
   if (mobileInput) mobileInput.value = '';
+  const bannerInput = document.getElementById('bannerSearchInput');
+  if (bannerInput) bannerInput.value = '';
+  const drawerInput = document.getElementById('drawerSearchInput');
+  if (drawerInput) drawerInput.value = '';
   const clearBtn = document.getElementById('searchClearBtn');
   if (clearBtn) clearBtn.style.display = 'none';
   const mobileClearBtn = document.getElementById('mobileSearchClearBtn');
   if (mobileClearBtn) mobileClearBtn.style.display = 'none';
+  const bannerClearBtn = document.getElementById('bannerSearchClearBtn');
+  if (bannerClearBtn) bannerClearBtn.style.display = 'none';
+  const drawerClearBtn = document.getElementById('drawerSearchClearBtn');
+  if (drawerClearBtn) drawerClearBtn.style.display = 'none';
   const dropdown = document.getElementById('searchResultsDropdown');
   if (dropdown) dropdown.style.display = 'none';
   const searchBanner = document.getElementById('activeSearchBanner');
