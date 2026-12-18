@@ -30,13 +30,13 @@
       "theme": "light",
       "palette": "brand-stone-forest",
       "desktopImage": {
-        "base": "/images/hero/hero-1-v2-desktop",
-        "widths": [640, 960, 1280, 1600, 2000],
+        "base": "/images/hero/hero-1-v3-desktop",
+        "widths": [640, 960, 1280, 1344],
         "format": "webp"
       },
       "mobileImage": {
-        "base": "/images/hero/hero-1-v2-mobile",
-        "widths": [480, 720, 960],
+        "base": "/images/hero/hero-1-v3-mobile",
+        "widths": [480, 720, 940],
         "format": "webp"
       },
       "alt": "Umanarayni herbal: Ayurvedic shampoo, orange face wash and hair oil on a stone podium with aloe leaves and green hills",

@@ -208,8 +208,8 @@ body.home-creative-body .mobile-search-strip {
   width: auto;
   max-width: 100%;
   height: auto;
-  max-height: clamp(500px, 82svh, 740px);
-  aspect-ratio: 1024 / 659;
+  max-height: clamp(500px, 82svh, 756px);
+  aspect-ratio: 16 / 9;
   object-fit: contain;
 }
 
@@ -2091,7 +2091,7 @@ body.dp-lite-mode .dp-dial-img {
 
 @media (max-width: 539px) {
   .dp-banner-img {
-    aspect-ratio: 720 / 659;
+    aspect-ratio: 940 / 756;
   }
 }
 

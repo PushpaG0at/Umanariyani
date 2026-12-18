@@ -521,7 +521,7 @@
     }
   }
 
-  fetch('/data/hero-slides.json?v=1.0')
+  fetch('/data/hero-slides.json?v=1.1')
     .then((r) => (r.ok ? r.json() : null))
     .then(applyHeroConfigData)
     .catch(() => {});
