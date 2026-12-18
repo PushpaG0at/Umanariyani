@@ -299,12 +299,40 @@ async function runStorefrontE2ETest() {
       throw new Error('Quick View modal failed to open from product card button!');
     }
 
-    await sendCommand('Runtime.evaluate', {
-      expression: `document.getElementById('dpQvShareBtn')?.click()`
+    const qvShareState = await sendCommand('Runtime.evaluate', {
+      expression: `
+        (async () => {
+          const cfgRes = await fetch('/api/config');
+          const cfg = await cfgRes.json();
+          const enabled = Boolean(cfg && cfg.shareEnabled);
+          if (window.UM_SHARE && typeof window.UM_SHARE.loadShareConfig === 'function') {
+            await window.UM_SHARE.loadShareConfig();
+          }
+          const btn = document.getElementById('dpQvShareBtn');
+          if (!enabled) {
+            const btnHidden = Boolean(!btn || (btn.hidden && getComputedStyle(btn).display === 'none' && btn.offsetParent === null));
+            const openAttempt = window.UM_SHARE ? window.UM_SHARE.openShareSheet('herbal-shampoo') : false;
+            const sheetEl = document.getElementById('umShareSheet');
+            const sheetClosed = Boolean(!sheetEl || sheetEl.hidden);
+            return { enabled, ok: btnHidden && openAttempt === false && sheetClosed, btnHidden, sheetClosed };
+          }
+          btn?.click();
+          return { enabled, clicked: true };
+        })()
+      `,
+      awaitPromise: true,
+      returnByValue: true
     });
-    const shareSheetOpened = await waitForExpr(`Boolean(document.getElementById('umShareSheet') && !document.getElementById('umShareSheet').hidden)`, 3000);
-    if (!shareSheetOpened) {
-      throw new Error('Quick View Share button did not open #umShareSheet!');
+    const shareInfo = qvShareState.result.value;
+    let shareSheetOpenState = false;
+    if (shareInfo.enabled) {
+      const shareSheetOpened = await waitForExpr(`Boolean(document.getElementById('umShareSheet') && !document.getElementById('umShareSheet').hidden)`, 3000);
+      if (!shareSheetOpened) {
+        throw new Error('Quick View Share button did not open #umShareSheet when shareEnabled=true!');
+      }
+      shareSheetOpenState = true;
+    } else if (!shareInfo.ok) {
+      throw new Error(`Expected Quick View Share UI to stay hidden/disabled when shareEnabled=false: ${JSON.stringify(shareInfo)}`);
     }
 
     const qvAddRes = await sendCommand('Runtime.evaluate', {
@@ -319,7 +347,7 @@ async function runStorefrontE2ETest() {
           const afterCount = afterCart.reduce((s, i) => s + Number(i.quantity || 1), 0);
           const badge = document.getElementById('cartBadgeCount')?.textContent;
           document.getElementById('dpQvClose')?.click();
-          return { qvTitle, shareSheetOpen: true, beforeCount, afterCount, badge };
+          return { qvTitle, shareEnabled: ${Boolean(shareInfo.enabled)}, shareSheetOpen: ${shareSheetOpenState}, beforeCount, afterCount, badge };
         })()
       `,
       returnByValue: true

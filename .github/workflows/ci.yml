@@ -64,6 +64,7 @@ jobs:
           ADMIN_ALERT_EMAIL=test_alert@umanarayni.com
           ADMIN_EMAIL=admin@umanarayni.com,ci-admin-2@umanarayni-test.com
           PHONEPE_ENABLED=false
+          SHARE_ENABLED=false
           FREE_SHIPPING_THRESHOLD=999
           STANDARD_SHIPPING_FEE=100
           ENABLE_SENTRY=false
@@ -136,3 +137,6 @@ jobs:
           # Gracefully terminate background server
           kill $SERVER_PID || true
           echo "Background Express server stopped."
+
+      - name: Step 10 - Share Feature Flag Dual-State E2E Tests
+        run: npm run test:share-flag

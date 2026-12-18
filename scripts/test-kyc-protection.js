@@ -76,6 +76,7 @@ async function main() {
   console.log('=============================================================\n');
 
   const origPhonePeEnabled = process.env.PHONEPE_ENABLED;
+  const origShareEnabled = process.env.SHARE_ENABLED;
   const origNodeEnv = process.env.NODE_ENV;
   const createdOrderIds = [];
   const tempProductId = `kyc_test_998_${Date.now()}`;
@@ -100,6 +101,9 @@ async function main() {
   function restoreEnv() {
     if (origPhonePeEnabled === undefined) delete process.env.PHONEPE_ENABLED;
     else process.env.PHONEPE_ENABLED = origPhonePeEnabled;
+
+    if (origShareEnabled === undefined) delete process.env.SHARE_ENABLED;
+    else process.env.SHARE_ENABLED = origShareEnabled;
 
     if (origNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = origNodeEnv;
@@ -156,20 +160,27 @@ async function main() {
 
     await runTest('GET /api/config & /api/checkout/config expose safe checkout flags and zero secrets', async () => {
       process.env.PHONEPE_ENABLED = 'false';
+      delete process.env.SHARE_ENABLED;
       for (const ep of ['/api/config', '/api/checkout/config']) {
         const res = await makeRequest(baseUrl, ep, 'GET');
         assert.strictEqual(res.statusCode, 200);
         assert.strictEqual(res.data.success, true);
         assert.strictEqual(res.data.phonepeEnabled, false);
+        assert.strictEqual(res.data.shareEnabled, false);
         assert.strictEqual(res.data.freeShippingThreshold, 999);
         assert.strictEqual(res.data.shippingFee, 100);
         assert(!('PHONEPE_SALT_KEY' in res.data) && !('saltKey' in res.data));
         assert(!('SESSION_SECRET' in res.data) && !('turnstileSecretKey' in res.data));
       }
       process.env.PHONEPE_ENABLED = 'true';
+      process.env.SHARE_ENABLED = 'true';
       const enabledRes = await makeRequest(baseUrl, '/api/config', 'GET');
       assert.strictEqual(enabledRes.statusCode, 200);
       assert.strictEqual(enabledRes.data.phonepeEnabled, true);
+      assert.strictEqual(enabledRes.data.shareEnabled, true);
+      process.env.SHARE_ENABLED = 'false';
+      const disabledRes = await makeRequest(baseUrl, '/api/config', 'GET');
+      assert.strictEqual(disabledRes.data.shareEnabled, false);
     });
 
     await runTest('POST /api/payment/initiate-payment & create-order return 503 when PHONEPE_ENABLED=false or prod unset', async () => {
