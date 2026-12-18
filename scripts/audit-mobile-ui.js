@@ -467,6 +467,40 @@ async function collectPageMetrics(cdp, slug, width) {
       }
     });
 
+    // (e) Slide 1 hero full-bleed & aspect-ratio check on home page
+    let heroChecked = 0;
+    const heroFails = [];
+    if (${JSON.stringify(slug)} === 'home') {
+      const heroBox = document.getElementById('heroSlider');
+      const heroImg = document.querySelector('.dp-slide--brand-banner .dp-banner-img');
+      if (!heroBox || !heroImg) {
+        heroChecked += 1;
+        heroFails.push({ reason: 'missing Slide 1 hero element' });
+      } else {
+        heroChecked += 1;
+        const hr = heroBox.getBoundingClientRect();
+        const ir = heroImg.getBoundingClientRect();
+        const stImg = getComputedStyle(heroImg);
+        const naturalRatio = heroImg.naturalHeight > 0 ? heroImg.naturalWidth / heroImg.naturalHeight : 0;
+        const renderedRatio = ir.height > 0 ? ir.width / ir.height : 0;
+        const widthGap = Math.abs(ir.width - hr.width);
+        const heightGap = Math.abs(ir.height - hr.height);
+        const ratioDiff = Math.abs(renderedRatio - naturalRatio);
+        if (stImg.objectFit !== 'cover') {
+          heroFails.push({ reason: 'Slide 1 object-fit must be cover', objectFit: stImg.objectFit });
+        }
+        if (widthGap > 2 || ir.left > hr.left + 1.5 || ir.right < hr.right - 1.5) {
+          heroFails.push({ reason: 'Slide 1 does not fill 100% of hero width', imgW: Math.round(ir.width), heroW: Math.round(hr.width) });
+        }
+        if (vw > 768 && heightGap > 2) {
+          heroFails.push({ reason: 'Slide 1 desktop height leaves bottom/top strip', imgH: Math.round(ir.height), heroH: Math.round(hr.height) });
+        }
+        if (vw <= 1440 && (!naturalRatio || ratioDiff > 0.02)) {
+          heroFails.push({ reason: 'Slide 1 rendered ratio differs from natural ratio', renderedRatio: Number(renderedRatio.toFixed(4)), naturalRatio: Number(naturalRatio.toFixed(4)) });
+        }
+      }
+    }
+
     return {
       slug: ${JSON.stringify(slug)},
       width: ${width},
@@ -487,7 +521,10 @@ async function collectPageMetrics(cdp, slug, width) {
         clipFails: clipFails.slice(0, 5),
         boundsChecked,
         horizontalFailCount: horizontalFails.length,
-        horizontalFails: horizontalFails.slice(0, 5)
+        horizontalFails: horizontalFails.slice(0, 5),
+        heroChecked,
+        heroFailCount: heroFails.length,
+        heroFails: heroFails.slice(0, 5)
       },
       smallControlsCount: smallControls.length,
       smallControlsSample: smallControls.slice(0, 8),
@@ -883,7 +920,7 @@ async function run() {
     for (const width of args.widths) {
       await withFreshChrome(`w${width}`, async (cdp, tracker) => {
         const isMobile = width <= 480;
-        const height = isMobile ? MOBILE_HEIGHT : (width <= 768 ? TABLET_HEIGHT : (width >= 1920 ? 1080 : (width >= 1280 ? 800 : DESKTOP_HEIGHT)));
+        const height = isMobile ? MOBILE_HEIGHT : (width <= 768 ? TABLET_HEIGHT : (width >= 1920 ? 1080 : (width >= 1440 ? 900 : (width >= 1280 ? 800 : DESKTOP_HEIGHT))));
         await cdp.send('Emulation.setDeviceMetricsOverride', {
           width,
           height,
@@ -1053,28 +1090,29 @@ async function run() {
     const perViewportCounts = new Map();
     for (const r of results) {
       const g = r.geometry || {};
-      const vpStat = perViewportCounts.get(r.width) || { search: 0, decor: 0, clip: 0, bounds: 0, fails: 0 };
+      const vpStat = perViewportCounts.get(r.width) || { search: 0, decor: 0, clip: 0, bounds: 0, hero: 0, fails: 0 };
       vpStat.search += g.searchChecked || 0;
       vpStat.decor += g.decorElementsChecked || 0;
       vpStat.clip += g.clipChecked || 0;
       vpStat.bounds += g.boundsChecked || 0;
-      const gFails = (g.searchFailCount || 0) + (g.decorFailCount || 0) + (g.clipFailCount || 0) + (g.horizontalFailCount || 0);
+      vpStat.hero += g.heroChecked || 0;
+      const gFails = (g.searchFailCount || 0) + (g.decorFailCount || 0) + (g.clipFailCount || 0) + (g.horizontalFailCount || 0) + (g.heroFailCount || 0);
       vpStat.fails += gFails;
       perViewportCounts.set(r.width, vpStat);
       geomFailTotal += gFails;
       if (gFails > 0 || r.overflowPx > 0 || r.clippedControlsCount > 0 || r.fixedOverlapCount > 0 || r.bottomCoveredCount > 0 || (r.width <= 412 && r.smallControlsCount > 0) || r.smallFontInputs.length > 0 || r.brokenImgs.length > 0 || r.missingIconsCount > 0) {
         console.log(
-          `[${gFails > 0 || r.overflowPx > 0 ? 'FAIL' : 'WARN'} ${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px geomFails=${gFails} (s=${g.searchFailCount},d=${g.decorFailCount},c=${g.clipFailCount},h=${g.horizontalFailCount}) smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} missingIcons=${r.missingIconsCount} CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB})`
+          `[${gFails > 0 || r.overflowPx > 0 ? 'FAIL' : 'WARN'} ${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px geomFails=${gFails} (s=${g.searchFailCount},d=${g.decorFailCount},c=${g.clipFailCount},h=${g.horizontalFailCount},hero=${g.heroFailCount || 0}) smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} missingIcons=${r.missingIconsCount} CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB})`
         );
       } else {
         console.log(
-          `[PASS ${r.slug} @ ${r.width}px] overflow=0 geomFails=0 (checked s=${g.searchChecked},d=${g.decorElementsChecked},c=${g.clipChecked},h=${g.boundsChecked}) smallBtns=${r.smallControlsCount} overlap=0 botCov=0 missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB})`
+          `[PASS ${r.slug} @ ${r.width}px] overflow=0 geomFails=0 (checked s=${g.searchChecked},d=${g.decorElementsChecked},c=${g.clipChecked},h=${g.boundsChecked},hero=${g.heroChecked || 0}) smallBtns=${r.smallControlsCount} overlap=0 botCov=0 missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB})`
         );
       }
     }
     console.log('\n=== GEOMETRY CHECK COUNTS PER VIEWPORT ===');
     for (const [vwKey, st] of perViewportCounts.entries()) {
-      console.log(`  Viewport ${vwKey}px: search=${st.search}, decor=${st.decor}, clip=${st.clip}, bounds=${st.bounds}, fails=${st.fails}`);
+      console.log(`  Viewport ${vwKey}px: search=${st.search}, decor=${st.decor}, clip=${st.clip}, bounds=${st.bounds}, hero=${st.hero}, fails=${st.fails}`);
     }
     if (zoomResults.length > 0) {
       console.log('\n=== TEXT ZOOM VERIFICATION (125% & 150%) ===');

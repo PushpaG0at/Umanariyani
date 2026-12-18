@@ -141,12 +141,13 @@ body.home-creative-body .mobile-search-strip {
 }
 
 /* ==========================================================================
-   HERO CAROUSEL (Slide 1 v2 Crop + Botanical Product Spotlight Scenes)
+   HERO CAROUSEL (Slide 1 Full-Bleed v3 + Botanical Product Spotlight Scenes)
    ========================================================================== */
 .dp-hero {
   position: relative;
   width: 100%;
-  min-height: clamp(540px, 86svh, 800px);
+  aspect-ratio: 16 / 9;
+  max-height: min(920px, calc(100svh - 72px));
   overflow: hidden;
   background: #142f16;
   touch-action: pan-y;
@@ -155,14 +156,14 @@ body.home-creative-body .mobile-search-strip {
 .dp-hero-stage {
   position: relative;
   width: 100%;
-  min-height: inherit;
+  height: 100%;
 }
 
 .dp-hero-slide {
   position: absolute;
   inset: 0;
   width: 100%;
-  min-height: inherit;
+  height: 100%;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -172,6 +173,7 @@ body.home-creative-body .mobile-search-strip {
 
 .dp-hero-slide.is-active {
   position: relative;
+  height: 100%;
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -180,37 +182,32 @@ body.home-creative-body .mobile-search-strip {
 }
 
 .dp-slide--brand-banner {
-  background:
-    linear-gradient(180deg, transparent 78%, rgba(12, 49, 15, 0.72) 100%),
-    linear-gradient(90deg, rgba(92, 119, 71, 0.94) 0%, rgba(180, 206, 192, 0.42) 18%, rgba(252, 246, 227, 0.42) 82%, rgba(115, 146, 16, 0.88) 100%),
-    linear-gradient(180deg, #b4cec0 0%, #8e9b65 56%, #3f6132 100%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  background: #142f16;
+  display: block;
 }
 
 .dp-banner-frame {
   position: relative;
   width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  height: 100%;
+  display: block;
 }
 
 .dp-banner-picture {
-  display: flex;
-  justify-content: center;
+  display: block;
   width: 100%;
+  height: 100%;
 }
 
 .dp-banner-img {
-  width: auto;
+  display: block;
+  width: 100%;
+  height: 100%;
   max-width: 100%;
-  height: auto;
-  max-height: clamp(500px, 82svh, 756px);
-  aspect-ratio: 16 / 9;
-  object-fit: contain;
+  max-height: none;
+  object-fit: cover;
+  object-position: center 45%;
 }
 
 .dp-banner-frame::after {
@@ -222,12 +219,14 @@ body.home-creative-body .mobile-search-strip {
 }
 
 .dp-banner-dock {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  bottom: 58px;
+  transform: translate3d(-50%, 0, 0);
   z-index: 6;
-  margin-top: -86px;
-  margin-bottom: 58px;
+  margin: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   gap: 12px;
   padding: 0 16px;
@@ -1954,21 +1953,38 @@ body.dp-lite-mode .dp-dial-img {
   .hc-container { padding: 0 14px; }
   .dp-bleed-branch { display: none; }
 
-  .dp-hero { min-height: 0; max-height: none; }
-  .dp-hero-slide { min-height: 0; }
+  .dp-hero { aspect-ratio: auto; min-height: 0; max-height: none; }
+  .dp-hero-stage,
+  .dp-hero-slide,
+  .dp-hero-slide.is-active { height: auto; min-height: 0; }
   .dp-slide--product.dp-hero-slide { min-height: 410px; }
-  .dp-banner-frame { width: 100%; }
-  .dp-banner-picture { display: block; width: 100%; }
+  .dp-slide--brand-banner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: linear-gradient(180deg, #b4cec0 0%, #8e9b65 56%, #3f6132 100%);
+  }
+  .dp-banner-frame {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+  .dp-banner-picture { display: block; width: 100%; height: 100%; }
   .dp-banner-img {
     display: block;
     width: 100%;
     max-width: 100%;
-    height: auto;
+    height: 100%;
     max-height: none;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: center 45%;
   }
   .dp-banner-frame::after { display: none; }
   .dp-banner-dock {
+    position: static;
+    left: auto;
+    bottom: auto;
+    transform: none;
     margin-top: 10px;
     margin-bottom: 58px;
     flex-direction: row;
@@ -2090,7 +2106,7 @@ body.dp-lite-mode .dp-dial-img {
 }
 
 @media (max-width: 539px) {
-  .dp-banner-img {
+  .dp-banner-frame {
     aspect-ratio: 940 / 756;
   }
 }
