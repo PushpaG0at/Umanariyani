@@ -1377,6 +1377,10 @@ body .policy-header h1 {
   border-color: #0c3e0b;
 }
 
+.btn-share-control[hidden] {
+  display: none;
+}
+
 .um-share-backdrop {
   position: fixed;
   inset: 0;

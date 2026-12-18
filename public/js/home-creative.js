@@ -363,6 +363,9 @@
       shareBtn.setAttribute('data-share-id', product.id);
       shareBtn.setAttribute('data-share-name', product.name);
       shareBtn.setAttribute('aria-label', `Share ${product.name}`);
+      const shareOn = Boolean(window.UM_SHARE && typeof window.UM_SHARE.isShareEnabled === 'function' && window.UM_SHARE.isShareEnabled());
+      shareBtn.hidden = !shareOn;
+      shareBtn.setAttribute('aria-hidden', shareOn ? 'false' : 'true');
     }
 
     refreshQuickViewCta();

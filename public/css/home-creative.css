@@ -1294,6 +1294,10 @@ body.home-creative-body .dp-card-title a {
   color: var(--hc-cream);
 }
 
+.dp-share-ico-btn[hidden] {
+  display: none;
+}
+
 .dp-herb-chips {
   display: flex;
   flex-wrap: wrap;

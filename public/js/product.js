@@ -69,6 +69,9 @@ async function loadShippingConfig() {
   try {
     const res = await fetch('/api/config');
     const cfg = await res.json();
+    if (window.UM_SHARE && typeof window.UM_SHARE.setShareEnabled === 'function') {
+      window.UM_SHARE.setShareEnabled(Boolean(cfg && cfg.shareEnabled), { fromConfig: true });
+    }
     if (cfg && Number.isFinite(Number(cfg.freeShippingThreshold))) {
       freeShippingThreshold = Number(cfg.freeShippingThreshold);
     }
@@ -178,8 +181,16 @@ function renderProductPage(p) {
     shareBtn.setAttribute('data-share-id', p.id);
     shareBtn.setAttribute('data-share-name', p.name);
     shareBtn.setAttribute('aria-label', `Share ${p.name}`);
+    const shareOn = Boolean(window.UM_SHARE && typeof window.UM_SHARE.isShareEnabled === 'function' && window.UM_SHARE.isShareEnabled());
+    shareBtn.hidden = !shareOn;
+    shareBtn.setAttribute('aria-hidden', shareOn ? 'false' : 'true');
   }
-  if (window.UM_SHARE) window.UM_SHARE.registerProducts([p]);
+  if (window.UM_SHARE) {
+    window.UM_SHARE.registerProducts([p]);
+    if (typeof window.UM_SHARE.applyShareVisibility === 'function') {
+      window.UM_SHARE.applyShareVisibility();
+    }
+  }
 
   // Rating Stars (strictly data-driven; hide stars cleanly and show product prompt when 0 reviews)
   const ratingBar = document.getElementById('amazonRatingBar');

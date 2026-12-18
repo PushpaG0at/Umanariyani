@@ -8,9 +8,54 @@
 
   const CANONICAL_ORIGIN = 'https://umanarayni.com';
   const catalogCache = new Map();
+  let shareEnabled = false;
+  let manualOverride = false;
+  let configPromise = null;
   let activeShareUrl = `${CANONICAL_ORIGIN}/product.html?id=herbal-shampoo`;
   let lastTriggerEl = null;
   let toastTimer = null;
+
+  function isShareEnabled() {
+    return shareEnabled;
+  }
+
+  function applyShareVisibility(root = document) {
+    const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
+    scope.querySelectorAll('#productShareBtn, #dpQvShareBtn, .dp-share-ico-btn, .btn-share-control[data-share-id]').forEach((el) => {
+      el.hidden = !shareEnabled;
+      el.setAttribute('aria-hidden', shareEnabled ? 'false' : 'true');
+    });
+    if (!shareEnabled) {
+      closeShareSheet();
+    }
+  }
+
+  function setShareEnabled(enabled, opts = {}) {
+    if (!opts || !opts.fromConfig) {
+      manualOverride = true;
+    } else if (manualOverride) {
+      return shareEnabled;
+    }
+    shareEnabled = enabled === true;
+    applyShareVisibility(document);
+    return shareEnabled;
+  }
+
+  function loadShareConfig() {
+    if (configPromise) return configPromise;
+    configPromise = (async () => {
+      try {
+        if (typeof fetch !== 'function') return shareEnabled;
+        const res = await fetch('/api/config', { cache: 'no-store' });
+        if (!res.ok) return shareEnabled;
+        const cfg = await res.json();
+        return setShareEnabled(Boolean(cfg && cfg.shareEnabled), { fromConfig: true });
+      } catch (_) {
+        return shareEnabled;
+      }
+    })();
+    return configPromise;
+  }
 
   function canonicalProductUrl(productId) {
     const cleanId = String(productId || 'herbal-shampoo').trim();
@@ -127,6 +172,10 @@
   }
 
   function openShareSheet(productOrId, contextTitle, triggerEl) {
+    if (!shareEnabled) {
+      closeShareSheet();
+      return false;
+    }
     ensureShareUi();
     lastTriggerEl = triggerEl || document.activeElement || null;
 
@@ -172,6 +221,10 @@
   }
 
   async function shareProduct(productOrId, contextTitle, triggerEl) {
+    if (!shareEnabled) {
+      closeShareSheet();
+      return false;
+    }
     const prod = typeof productOrId === 'object' && productOrId
       ? productOrId
       : (catalogCache.get(String(productOrId || '')) || {
@@ -201,6 +254,11 @@
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-share-id]');
     if (!btn) return;
+    if (!shareEnabled) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     const id = btn.getAttribute('data-share-id');
@@ -221,6 +279,13 @@
     registerProducts,
     shareProduct,
     openShareSheet,
-    closeShareSheet
+    closeShareSheet,
+    isShareEnabled,
+    setShareEnabled,
+    applyShareVisibility,
+    loadShareConfig
   };
+
+  applyShareVisibility(document);
+  loadShareConfig();
 })();

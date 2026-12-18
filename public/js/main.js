@@ -365,7 +365,7 @@ function renderProductsGrid(products) {
             <h3 class="dp-card-title">
               <a href="${productDetailUrl}" class="product-card-title-link">${escapeHtml(product.name)}</a>
             </h3>
-            <button type="button" class="dp-share-ico-btn" data-share-id="${escapeHtml(product.id)}" data-share-name="${escapeHtml(product.name)}" aria-label="Share ${escapeHtml(product.name)}">
+            <button type="button" class="dp-share-ico-btn" data-share-id="${escapeHtml(product.id)}" data-share-name="${escapeHtml(product.name)}" aria-label="Share ${escapeHtml(product.name)}"${window.UM_SHARE && typeof window.UM_SHARE.isShareEnabled === 'function' && window.UM_SHARE.isShareEnabled() ? '' : ' hidden aria-hidden="true"'}>
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="18" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.3 10.9 15.7 6.2M8.3 13.1l7.4 4.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </button>
           </div>
