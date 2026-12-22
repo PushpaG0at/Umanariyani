@@ -539,10 +539,14 @@ body:not(.scroll-past-hero) .whatsapp-floating-bubble,
 
   .brand-text-block {
     min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .brand-name,
   .top-nav .brand-title {
+    display: block;
+    max-width: 100%;
     font-size: 1.05rem;
     letter-spacing: 0.8px;
     white-space: nowrap;
@@ -1579,4 +1583,29 @@ body .policy-header h1 {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+@media (max-width: 359px) {
+  .main-header .container.nav-wrapper,
+  .top-nav .nav-container {
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .brand-link,
+  .top-nav .brand-logo {
+    gap: 6px;
+  }
+  .brand-logo-img {
+    width: 30px;
+    height: 30px;
+  }
+  .nav-actions,
+  .top-nav .nav-actions {
+    gap: 4px;
+  }
+  .brand-name,
+  .top-nav .brand-title {
+    font-size: 0.84rem;
+    letter-spacing: 0.3px;
+  }
 }

@@ -25,7 +25,7 @@
   --hc-shadow-lift: 0 20px 42px -12px rgba(12, 49, 15, 0.24), 0 4px 12px rgba(188, 155, 54, 0.16);
   --hc-font-crest: 'Cinzel', 'Cinzel Fallback', Georgia, serif;
   --hc-font-serif: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
-  --hc-font-sans: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', 'Segoe UI', system-ui, sans-serif;
+  --hc-font-sans: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', 'Plus Jakarta Sans UnixFallback', 'Segoe UI', system-ui, sans-serif;
 }
 
 body.home-creative-body {
@@ -1958,6 +1958,7 @@ body.dp-lite-mode .dp-dial-img {
   .dp-hero-slide,
   .dp-hero-slide.is-active { height: auto; min-height: 0; }
   .dp-slide--product.dp-hero-slide { min-height: 410px; }
+  .dp-slide--product.dp-hero-slide:not(.is-active) { min-height: 0; }
   .dp-slide--brand-banner {
     display: flex;
     flex-direction: column;
@@ -2127,5 +2128,39 @@ body.dp-lite-mode .dp-dial-img {
     min-width: 44px;
     padding: 0;
     font-size: 0.68rem;
+  }
+}
+
+@media (max-width: 359px) {
+  body.home-creative-body .hc-header .nav-wrapper {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  body.home-creative-body .hc-header .brand-name {
+    font-size: clamp(0.8rem, 4.1vw, 0.92rem);
+    letter-spacing: 0.03em;
+  }
+  .dp-banner-dock {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .dp-banner-dock .dp-pill-primary,
+  .dp-banner-dock .dp-pill-secondary {
+    padding: 0 8px;
+    font-size: clamp(0.75rem, 3.8vw, 0.82rem);
+  }
+  .dp-hero-controls {
+    max-width: calc(100% - 4px);
+    padding: 0 2px;
+    gap: 0;
+  }
+  .dp-hero-dots {
+    gap: 0;
+  }
+  .dp-pause-btn {
+    width: auto;
+    min-width: 44px;
+    padding: 0 3px;
+    font-size: clamp(10.5px, 0.68rem, 12.5px);
   }
 }
