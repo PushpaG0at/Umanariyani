@@ -361,6 +361,15 @@ async function collectPageMetrics(cdp, slug, width) {
       }
     }
 
+    const describeSel = (node) => {
+      if (!node || !node.tagName) return '';
+      const tag = node.tagName.toLowerCase();
+      const id = node.id ? '#' + node.id : '';
+      const rawCls = typeof node.className === 'string' ? node.className : (node.className && typeof node.className.baseVal === 'string' ? node.className.baseVal : '');
+      const cls = rawCls.trim() ? '.' + rawCls.trim().split(/\s+/).slice(0, 3).join('.') : '';
+      return tag + id + cls;
+    };
+
     // (b) Decorative / child containment inside card, tile and slide stage containers
     const stageContainers = Array.from(
       document.querySelectorAll('.dp-cat-card, .dp-cat-stage, .product-card.dp-card, .dp-card-media, .dp-scene-stage, .dp-qv-media, .dp-reel-card, .dp-reel-poster, .dp-hero-slide.is-active')
@@ -388,8 +397,11 @@ async function collectPageMetrics(cdp, slug, width) {
         const allowed = el.hasAttribute('data-overhang') ? 12.5 : 1.8;
         if (maxOver > allowed) {
           decorFails.push({
+            selector: describeSel(el),
+            ancSelector: describeSel(box),
             container: (box.className || box.tagName).toString().slice(0, 45),
             child: (el.className || el.tagName).toString().slice(0, 45),
+            txt: (el.textContent || el.getAttribute('alt') || el.getAttribute('aria-label') || '').trim().slice(0, 40),
             overhangPx: Math.round(maxOver * 10) / 10,
             allowedPx: allowed
           });
@@ -413,7 +425,15 @@ async function collectPageMetrics(cdp, slug, width) {
 
       if (el.children.length === 0 && (el.textContent || '').trim().length > 0 && st.whiteSpace === 'nowrap') {
         if (el.scrollWidth > el.clientWidth + 2 && st.overflowX === 'hidden') {
-          clipFails.push({ reason: 'nowrap scrollWidth clip', el: el.tagName.toLowerCase(), cls: (el.className || '').toString().slice(0, 35), txt: el.textContent.trim().slice(0, 25) });
+          clipFails.push({
+            reason: 'nowrap scrollWidth clip',
+            selector: describeSel(el),
+            el: el.tagName.toLowerCase(),
+            cls: (el.className || '').toString().slice(0, 35),
+            txt: el.textContent.trim().slice(0, 40),
+            deltaX: Math.round((el.scrollWidth - el.clientWidth) * 10) / 10,
+            deltaY: Math.round((el.scrollHeight - el.clientHeight) * 10) / 10
+          });
           return;
         }
       }
@@ -429,15 +449,25 @@ async function collectPageMetrics(cdp, slug, width) {
         const clipX = ast.overflowX === 'hidden' && !isScrollStrip && !crossedHorizontalScroller;
         const clipY = ast.overflowY === 'hidden';
         if (clipX || clipY) {
+          const overX = clipX ? Math.max(0, ar.left - r.left, r.right - ar.right) : 0;
+          const overY = clipY ? Math.max(0, ar.top - r.top, r.bottom - ar.bottom) : 0;
           const hitX = clipX && (r.left < ar.left - 2 || r.right > ar.right + 2);
           const hitY = clipY && (r.top < ar.top - 2 || r.bottom > ar.bottom + 2);
           if ((hitX || hitY) && ar.width > 0 && ar.height > 0 && !(el.hasAttribute('data-overhang') && Math.max(ar.top - r.top, r.bottom - ar.bottom, ar.left - r.left, r.right - ar.right) <= 12.5)) {
             clipFails.push({
               reason: hitX ? 'overflow-x hidden clip' : 'overflow-y hidden clip',
+              selector: describeSel(el),
+              ancSelector: describeSel(anc),
               el: (el.tagName + (el.id ? '#' + el.id : '')).toLowerCase(),
               cls: (el.className || '').toString().slice(0, 32),
               anc: (anc.className || anc.tagName).toString().slice(0, 32),
-              txt: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24)
+              txt: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 40),
+              deltaX: Math.round(overX * 10) / 10,
+              deltaY: Math.round(overY * 10) / 10,
+              selfScrollDX: Math.round((el.scrollWidth - el.clientWidth) * 10) / 10,
+              selfScrollDY: Math.round((el.scrollHeight - el.clientHeight) * 10) / 10,
+              ancScrollDX: Math.round((anc.scrollWidth - anc.clientWidth) * 10) / 10,
+              ancScrollDY: Math.round((anc.scrollHeight - anc.clientHeight) * 10) / 10
             });
             break;
           }
@@ -458,8 +488,12 @@ async function collectPageMetrics(cdp, slug, width) {
       const r = el.getBoundingClientRect();
       if (r.right > vw + 1.5 || r.left < -1.5) {
         horizontalFails.push({
+          selector: describeSel(el),
           tag: el.tagName.toLowerCase(),
           cls: (el.className || '').toString().slice(0, 40),
+          txt: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 40),
+          deltaX: Math.round((el.scrollWidth - el.clientWidth) * 10) / 10,
+          deltaY: Math.round((el.scrollHeight - el.clientHeight) * 10) / 10,
           left: Math.round(r.left),
           right: Math.round(r.right),
           vw
@@ -511,20 +545,20 @@ async function collectPageMetrics(cdp, slug, width) {
       geometry: {
         searchChecked,
         searchFailCount: searchFails.length,
-        searchFails: searchFails.slice(0, 5),
+        searchFails: searchFails.slice(0, 10),
         stageContainersChecked,
         decorElementsChecked,
         decorFailCount: decorFails.length,
-        decorFails: decorFails.slice(0, 5),
+        decorFails: decorFails.slice(0, 10),
         clipChecked,
         clipFailCount: clipFails.length,
-        clipFails: clipFails.slice(0, 5),
+        clipFails: clipFails.slice(0, 10),
         boundsChecked,
         horizontalFailCount: horizontalFails.length,
-        horizontalFails: horizontalFails.slice(0, 5),
+        horizontalFails: horizontalFails.slice(0, 10),
         heroChecked,
         heroFailCount: heroFails.length,
-        heroFails: heroFails.slice(0, 5)
+        heroFails: heroFails.slice(0, 10)
       },
       smallControlsCount: smallControls.length,
       smallControlsSample: smallControls.slice(0, 8),
@@ -1104,6 +1138,37 @@ async function run() {
         console.log(
           `[${gFails > 0 || r.overflowPx > 0 ? 'FAIL' : 'WARN'} ${r.slug} @ ${r.width}px] overflow=${r.overflowPx}px geomFails=${gFails} (s=${g.searchFailCount},d=${g.decorFailCount},c=${g.clipFailCount},h=${g.horizontalFailCount},hero=${g.heroFailCount || 0}) smallBtns=${r.smallControlsCount} overlap=${r.fixedOverlapCount} botCov=${r.bottomCoveredCount || 0} missingIcons=${r.missingIconsCount} CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB})`
         );
+        if (gFails > 0) {
+          const printBucket = (bucket, items) => {
+            if (!Array.isArray(items) || items.length === 0) return;
+            for (const item of items) {
+              const sel = item.selector || item.inputId || item.el || item.child || item.tag || '';
+              const anc = item.ancSelector || item.anc || item.container || '';
+              const txt = item.txt ? ` text=${JSON.stringify(item.txt)}` : '';
+              const deltas = [];
+              if (item.deltaX !== undefined) deltas.push(`dX=${item.deltaX}px`);
+              if (item.deltaY !== undefined) deltas.push(`dY=${item.deltaY}px`);
+              if (item.selfScrollDX !== undefined && item.selfScrollDX > 0) deltas.push(`selfSW-CW=${item.selfScrollDX}px`);
+              if (item.selfScrollDY !== undefined && item.selfScrollDY > 0) deltas.push(`selfSH-CH=${item.selfScrollDY}px`);
+              if (item.ancScrollDX !== undefined && item.ancScrollDX > 0) deltas.push(`ancSW-CW=${item.ancScrollDX}px`);
+              if (item.ancScrollDY !== undefined && item.ancScrollDY > 0) deltas.push(`ancSH-CH=${item.ancScrollDY}px`);
+              if (item.yDelta !== undefined) deltas.push(`yDelta=${item.yDelta}px`);
+              if (item.overhangPx !== undefined) deltas.push(`overhang=${item.overhangPx}px/${item.allowedPx}px`);
+              if (item.left !== undefined && item.right !== undefined) deltas.push(`left=${item.left}px right=${item.right}px vw=${item.vw}px`);
+              if (item.imgW !== undefined && item.heroW !== undefined) deltas.push(`imgW=${item.imgW} heroW=${item.heroW}`);
+              if (item.imgH !== undefined && item.heroH !== undefined) deltas.push(`imgH=${item.imgH} heroH=${item.heroH}`);
+              if (item.renderedRatio !== undefined) deltas.push(`rendered=${item.renderedRatio} natural=${item.naturalRatio}`);
+              const reasonStr = item.reason ? ` (${item.reason})` : '';
+              const ancStr = anc ? ` in ${anc}` : '';
+              console.log(`    -> [${bucket}] ${sel}${ancStr}${reasonStr}${txt}${deltas.length ? ' ' + deltas.join(' ') : ''}`);
+            }
+          };
+          printBucket('search', g.searchFails);
+          printBucket('decor', g.decorFails);
+          printBucket('clip', g.clipFails);
+          printBucket('horiz', g.horizontalFails);
+          printBucket('hero', g.heroFails);
+        }
       } else {
         console.log(
           `[PASS ${r.slug} @ ${r.width}px] overflow=0 geomFails=0 (checked s=${g.searchChecked},d=${g.decorElementsChecked},c=${g.clipChecked},h=${g.boundsChecked},hero=${g.heroChecked || 0}) smallBtns=${r.smallControlsCount} overlap=0 botCov=0 missingIcons=${r.missingIconsCount} FCP=${r.fcpMs}ms LCP=${r.lcpMs}ms CLS=${r.cls !== null ? r.cls.toFixed(3) : 'n/a'} KB=${r.totalTransferKB} (imgKB=${r.imageTransferKB}, wireKB=${r.netTotalKB})`
@@ -1120,6 +1185,9 @@ async function run() {
         const zFail = z.overflowPx > 0 || z.searchFailCount > 0 || z.horizontalFailCount > 0;
         if (zFail) geomFailTotal += 1;
         console.log(`  [${zFail ? 'FAIL' : 'PASS'} ${z.zoomPct}% @ ${z.width}px] search=${z.searchChecked} searchFails=${z.searchFailCount} overflow=${z.overflowPx} horizFails=${z.horizontalFailCount}`);
+        if (zFail && Array.isArray(z.searchFails) && z.searchFails.length > 0) {
+          z.searchFails.forEach((f) => console.log(`    -> [zoom-search] ${JSON.stringify(f)}`));
+        }
       }
     }
     if (args.failOnGeometry && (geomFailTotal > 0 || cspIssues.length > 0 || runtimeErrors.length > 0 || allHttpErrors.length > 0)) {
