@@ -581,23 +581,28 @@ const WHATSAPP_NO = "918641033514";
       document.getElementById('summaryDiscount').textContent = `-₹${mrp - payable}`;
 
       const shipEl = document.getElementById('summaryShipping');
-      const hintEl = document.getElementById('shippingThresholdHint');
+      const meterBox = document.getElementById('cartShipProgressBox');
+      const meterMsg = document.getElementById('cartShipProgressMsg');
+      const meterFill = document.getElementById('cartShipProgressFill');
+      const shipText = payable <= 0 ? '₹0' : (shippingFee === 0 ? 'FREE' : `₹${shippingFee}`);
+      const shipColor = payable <= 0 ? '#1B4332' : (shippingFee === 0 ? '#007600' : '#1B4332');
       if (shipEl) {
-        if (shippingFee === 0) {
-          shipEl.textContent = 'FREE';
-          shipEl.style.color = '#007600';
-        } else {
-          shipEl.textContent = `₹${shippingFee}`;
-          shipEl.style.color = '#1B4332';
-        }
+        shipEl.textContent = shipText;
+        shipEl.style.color = shipColor;
       }
-      if (hintEl) {
-        if (payable > 0 && shippingFee > 0) {
-          const remaining = freeShippingThreshold - payable;
-          hintEl.style.display = 'block';
-          hintEl.innerHTML = `<i class="fa-solid fa-truck-fast"></i> Add <strong>₹${remaining}</strong> more for FREE Delivery (orders ≥ ₹${freeShippingThreshold}).`;
+      if (meterBox && meterMsg && meterFill) {
+        if (payable <= 0) {
+          meterBox.style.display = 'none';
         } else {
-          hintEl.style.display = 'none';
+          meterBox.style.display = 'grid';
+          const ratio = Math.min(1, payable / Math.max(1, freeShippingThreshold));
+          meterFill.style.transform = `scaleX(${ratio.toFixed(3)})`;
+          if (shippingFee > 0) {
+            const remaining = Math.max(0, freeShippingThreshold - payable);
+            meterMsg.innerHTML = `<i class="fa-solid fa-truck-fast" aria-hidden="true"></i><span>Add <strong>₹${remaining}</strong> more for free delivery (₹${shippingFee} fee below ₹${freeShippingThreshold}).</span>`;
+          } else {
+            meterMsg.innerHTML = `<i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>Free delivery unlocked (orders ≥ ₹${freeShippingThreshold}).</span>`;
+          }
         }
       }
 
@@ -1264,10 +1269,6 @@ const WHATSAPP_NO = "918641033514";
         }
         if (cfg && Number.isFinite(Number(cfg.shippingFee))) {
           standardShippingFee = Number(cfg.shippingFee);
-        }
-        const topBanner = document.getElementById('topShippingBanner');
-        if (topBanner) {
-          topBanner.textContent = `Pure Herbal Care • Free Delivery Above ₹${freeShippingThreshold}`;
         }
         const ruleBadge = document.getElementById('deliveryRuleBadge');
         if (ruleBadge) {

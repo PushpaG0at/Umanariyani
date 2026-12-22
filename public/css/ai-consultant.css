@@ -75,6 +75,7 @@
   padding: 24px 28px;
   border-bottom: 1px solid rgba(45, 106, 79, 0.1);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -94,6 +95,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
+  flex: 1 1 200px;
 }
 
 .consult-avatar-img {
@@ -508,7 +511,9 @@
 }
 
 .ai-input-field {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
   padding: 12px 18px;
   border: 1.5px solid rgba(45, 106, 79, 0.2);
   border-radius: 24px;
@@ -772,6 +777,7 @@
 
 .helpline-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: center;
 }
@@ -978,7 +984,12 @@
     padding: 36px 0;
   }
   .consult-card-header {
-    padding: 16px;
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .gemini-badge {
+    white-space: normal;
+    font-size: 0.72rem;
   }
   .ai-chat-body {
     padding: 14px;
@@ -1281,7 +1292,9 @@ body.ai-sheet-open {
 }
 
 .ai-floating-input {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
   padding: 10px 14px;
   border: 1.5px solid rgba(45, 106, 79, 0.2);
   border-radius: 20px;
@@ -1314,4 +1327,43 @@ body.ai-sheet-open {
 
 .ai-floating-send-btn:hover {
   transform: scale(1.08);
+}
+
+@media (max-width: 359px) {
+  .consult-card-header {
+    padding: 12px;
+  }
+  .ai-mode-tabs {
+    flex-wrap: wrap;
+  }
+  .ai-tab-btn {
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+  .ai-quick-chip {
+    white-space: normal;
+    text-align: left;
+  }
+  .ai-chat-input-bar {
+    padding: 10px;
+    gap: 8px;
+  }
+  .ai-input-field {
+    padding: 10px 14px;
+  }
+  .human-specialist-body {
+    padding: 12px;
+    gap: 16px;
+  }
+  .helpline-callout {
+    padding: 14px 12px;
+  }
+  .helpline-actions {
+    gap: 8px;
+  }
+  .btn-helpline-action {
+    padding: 8px 12px;
+    font-size: 0.78rem;
+    gap: 6px;
+  }
 }

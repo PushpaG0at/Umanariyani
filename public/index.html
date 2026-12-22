@@ -5,49 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>UMANARAYNI — Pure Nature, Pure Care | Ayurvedic Personal Care</title>
   <meta name="description" content="Discover classical Ayurvedic personal care products by Umanarayni. Pure herbal hair oils, shampoos, orange face wash, and botanical cosmetics crafted with time-honoured Indian herbs.">
-  <link rel="icon" type="image/png" href="/images/logo-center.png">
+  <link rel="icon" type="image/webp" href="/images/logo-center-400w.webp">
 
-  <!-- Preload Above-the-Fold Fonts -->
+  <!-- Preload Above-the-Fold Fonts & LCP Hero Banner -->
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-600-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
+  <link rel="preload" as="image" href="/images/hero/hero-1-v4-desktop-1024w.webp" imagesrcset="/images/hero/hero-1-v4-desktop-640w.webp 640w, /images/hero/hero-1-v4-desktop-960w.webp 960w, /images/hero/hero-1-v4-desktop-1024w.webp 1024w" imagesizes="100vw" media="(min-width: 540px)">
+  <link rel="preload" as="image" href="/images/hero/hero-1-v4-mobile-656w.webp" imagesrcset="/images/hero/hero-1-v4-mobile-480w.webp 480w, /images/hero/hero-1-v4-mobile-656w.webp 656w" imagesizes="100vw" media="(max-width: 539px)">
 
-  <!-- Self-Hosted Typography & Font Awesome Icons -->
-  <link rel="stylesheet" href="/css/fonts.css?v=1.1">
+  <!-- Self-Hosted Typography & Icons -->
+  <link rel="stylesheet" href="/css/fonts.css?v=1.3">
   <link rel="stylesheet" href="/css/fontawesome.min.css?v=1.1">
 
-  <!-- Core Stylesheets -->
-  <link rel="stylesheet" href="/css/style.css?v=3.3">
-  <link rel="stylesheet" href="/css/ai-consultant.css?v=3.1">
-  <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
-  <script src="/js/mobile-nav.js?v=3.8" defer></script>
+  <!-- Storefront & Creative Home Stylesheets -->
+  <link rel="stylesheet" href="/css/style.css?v=3.4">
+  <link rel="stylesheet" href="/css/ai-consultant.css?v=3.3">
+  <link rel="stylesheet" href="/css/mobile-system.css?v=4.8">
+  <link rel="stylesheet" href="/css/home-creative.css?v=2.3">
+
+  <script src="/js/mobile-nav.js?v=4.0" defer></script>
 </head>
-<body>
+<body class="home-creative-body">
 
-  <!-- ==================== TOP ANNOUNCEMENT BAR & LIVE USERS INDICATOR ==================== -->
-  <div class="top-bar">
-    <div class="container top-bar-inner">
-      <div class="top-bar-left">
-        <span class="ayush-badge" id="topShippingBanner">
-          Pure Herbal Care &bull; Free Delivery Above ₹999
-        </span>
-        <div class="live-users-pill" title="Live active visitors and registered members" hidden aria-hidden="true">
-          <span class="live-pulse"></span>
-          <span><strong id="liveUsersCount">1</strong> Active Live &bull; <strong id="totalUsersCount">&mdash;</strong> Registered</span>
-        </div>
-      </div>
-      <div class="top-bar-right">
-        <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20I%20have%20a%20query%20about%20your%20Ayurvedic%20products." target="_blank" rel="noopener" class="top-whatsapp-link">
-          <i class="fa-brands fa-whatsapp"></i> Ayurvedic Helpline: +91 8641033514
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== MAIN NAVIGATION HEADER ==================== -->
-  <header class="main-header">
+  <!-- ==================== STICKY HEADER (FIRST ELEMENT ON PAGE) ==================== -->
+  <header class="main-header hc-header">
     <div class="container nav-wrapper">
-      <!-- Brand Logo -->
       <a href="index.html" class="brand-link">
         <img src="/images/logo-center-400w.webp" alt="Umanarayni Ayurveda Logo" class="brand-logo-img" width="60" height="60">
         <div class="brand-text-block">
@@ -56,41 +39,38 @@
         </div>
       </a>
 
-      <!-- Desktop Nav Menu -->
       <ul class="nav-links">
-        <li class="nav-item active"><a href="index.html">Home</a></li>
-        <li class="nav-item"><a href="#productsSection">Products</a></li>
-        <li class="nav-item"><a href="#aiSanctuarySection" style="color:var(--gold-deep); font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Consult</a></li>
-        <li class="nav-item"><a href="#herbsPhilosophy">Herbology</a></li>
+        <li class="nav-item active"><a href="#heroSlider">Home</a></li>
+        <li class="nav-item"><a href="#ritualCategories">Categories</a></li>
+        <li class="nav-item"><a href="#productsSection">Formulations</a></li>
+        <li class="nav-item"><a href="#herbsPhilosophy">Eight Herbs</a></li>
+        <li class="nav-item"><a href="#aiSanctuarySection"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> AI Consult</a></li>
       </ul>
 
-      <!-- Nav Actions -->
       <div class="nav-actions">
-        <!-- Search Products Bar with Live Dropdown -->
         <div class="search-bar-wrap">
-          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </span>
           <input type="text" id="globalSearchInput" class="search-input" placeholder="Search products..." autocomplete="off" aria-label="Search Ayurvedic Products">
           <button type="button" id="searchClearBtn" class="search-clear-btn" title="Clear search" aria-label="Clear search">
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
           <div id="searchResultsDropdown" class="search-results-dropdown" style="display:none;" role="listbox"></div>
         </div>
 
-        <!-- Sign-in Button -->
         <a href="signin.html" class="btn-signin" id="headerSignInBtn" aria-label="Sign In or Account">
-          <i class="fa-regular fa-user"></i>
+          <i class="fa-regular fa-user" aria-hidden="true"></i>
           <span>Sign In</span>
         </a>
 
-        <!-- Cart Icon -->
         <a href="cart.html" class="btn-icon" title="View Cart" aria-label="View Shopping Cart">
-          <i class="fa-solid fa-bag-shopping"></i>
+          <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
           <span class="badge-count" id="cartBadgeCount" style="display:none;">0</span>
         </a>
 
-        <!-- Hamburger Menu Trigger -->
         <button type="button" class="mobile-menu-toggle" id="mobileMenuBtn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileNavDrawer">
-          <i class="fa-solid fa-bars"></i>
+          <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
       </div>
     </div>
@@ -100,428 +80,814 @@
   <div class="mobile-search-strip">
     <div class="container">
       <div class="search-bar-wrap">
-        <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+        <span class="search-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
         <input type="search" id="mobileSearchInput" class="search-input" placeholder="Search hair oil, shampoo, face wash..." autocomplete="off" aria-label="Search Ayurvedic Products">
         <button type="button" id="mobileSearchClearBtn" class="search-clear-btn" title="Clear search" aria-label="Clear search">
-          <i class="fa-solid fa-xmark"></i>
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== AYURVEDIC PRODUCT CATALOG ==================== -->
-  <section class="section-products" id="productsSection">
-    <div class="container">
-      <div class="section-header-wrap">
-        <span class="section-tag">
-          <i class="fa-solid fa-spa"></i> Sacred Ayurvedic Formulations
-        </span>
-        <h2 class="section-title">Pure Nature, Pure Care.</h2>
-        <p class="section-desc">
-          Crafted with pure herbal distillates and classical botanicals. Explore traditional Ayurvedic care for hair, skin, and body.
-        </p>
+  <main>
+    <!-- ==================== 1. HERO STORY SLIDER ==================== -->
+    <section class="dp-hero" id="heroSlider" tabindex="0" aria-roledescription="carousel" aria-label="Featured Botanical Formulations">
+      <div class="dp-hero-stage" id="dpHeroTrack">
+
+        <!-- SLIDE 1: Brand Trio Banner (image-only mode with un-stretched v4 WebPs) -->
+        <article class="dp-hero-slide dp-slide--brand-banner is-active" data-slide="0" data-slide-id="brand-hero-trio" data-mode="image-only" aria-hidden="false">
+          <div class="dp-banner-frame">
+            <picture class="dp-banner-picture">
+              <source media="(min-width: 540px)" srcset="/images/hero/hero-1-v4-desktop-640w.webp 640w, /images/hero/hero-1-v4-desktop-960w.webp 960w, /images/hero/hero-1-v4-desktop-1024w.webp 1024w" sizes="100vw" width="1024" height="576">
+              <img src="/images/hero/hero-1-v4-mobile-656w.webp" srcset="/images/hero/hero-1-v4-mobile-480w.webp 480w, /images/hero/hero-1-v4-mobile-656w.webp 656w" sizes="100vw" alt="Umanarayni herbal: Ayurvedic shampoo, orange face wash and hair oil on a stone podium with aloe leaves and green hills" class="dp-banner-img" width="656" height="576" fetchpriority="high" decoding="sync">
+            </picture>
+          </div>
+          <div class="dp-banner-dock">
+            <a href="#productsSection" class="dp-pill-primary">Shop formulations</a>
+            <a href="#herbsPhilosophy" class="dp-pill-secondary">Meet the herbs</a>
+          </div>
+        </article>
+
+        <!-- SLIDE 2: Ayurvedic Hair Oil -->
+        <article class="dp-hero-slide dp-slide--product dp-slide--hairoil" data-slide="1" data-slide-id="ayurvedic-hair-oil" data-mode="headline" aria-hidden="true">
+          <div class="dp-scene-real" hidden></div>
+          <div class="dp-scene-placeholder" aria-hidden="true">
+            <div class="dp-scene-orb dp-orb-a"></div>
+            <div class="dp-scene-orb dp-orb-b"></div>
+            <div class="dp-motif-layer">
+              <div class="dp-gold-draw-line"></div>
+              <div class="dp-motif dp-depth-back dp-m1"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-amla"></use></svg></div></div>
+              <div class="dp-motif dp-depth-mid dp-m2"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-hibiscus"></use></svg></div></div>
+              <div class="dp-motif dp-depth-mid dp-m3"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-curry-leaf"></use></svg></div></div>
+              <div class="dp-motif dp-depth-front dp-m4"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-hibiscus"></use></svg></div></div>
+              <div class="dp-motif dp-depth-back dp-m5 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-brahmi"></use></svg></div></div>
+              <div class="dp-motif dp-depth-front dp-m6 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-curry-leaf"></use></svg></div></div>
+            </div>
+          </div>
+
+          <div class="hc-container dp-product-slide-grid">
+            <div class="dp-product-slide-copy">
+              <span class="dp-slide-eyebrow">Hair Care &bull; 200 ml</span>
+              <h2 class="dp-slide-h" aria-label="Ayurvedic Hair Oil">
+                <span class="dp-word"><span class="dp-char" aria-hidden="true">A</span><span class="dp-char" aria-hidden="true">y</span><span class="dp-char" aria-hidden="true">u</span><span class="dp-char" aria-hidden="true">r</span><span class="dp-char" aria-hidden="true">v</span><span class="dp-char" aria-hidden="true">e</span><span class="dp-char" aria-hidden="true">d</span><span class="dp-char" aria-hidden="true">i</span><span class="dp-char" aria-hidden="true">c</span></span>
+                <span class="dp-word"><span class="dp-char" aria-hidden="true">H</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">i</span><span class="dp-char" aria-hidden="true">r</span></span>
+                <span class="dp-word"><span class="dp-char" aria-hidden="true">O</span><span class="dp-char" aria-hidden="true">i</span><span class="dp-char" aria-hidden="true">l</span></span>
+              </h2>
+              <p class="dp-slide-ingredients">Brahmi &bull; Nagarmotha &bull; Curry Leaves &bull; Hibiscus &bull; Bhringraj &bull; Shikakai &bull; Amla &bull; Amarbel &bull; Methi Dana</p>
+              <div class="dp-slide-price-row">
+                <strong class="dp-slide-price">&#8377;649</strong>
+                <span class="dp-slide-mrp">&#8377;849</span>
+                <span class="dp-slide-save">-24%</span>
+              </div>
+              <div class="dp-hero-actions">
+                <a href="/product.html?id=ayurvedic-hair-oil" class="dp-pill-primary">Shop now</a>
+                <button type="button" class="dp-pill-secondary dp-pill-cream" data-hero-add-id="ayurvedic-hair-oil">Add to cart</button>
+              </div>
+            </div>
+            <div class="dp-scene-stage dp-scene-placeholder-bottle">
+              <div class="dp-scene-disc" aria-hidden="true"></div>
+              <div class="dp-bottle-shadow" aria-hidden="true"></div>
+              <img data-lazy-src="/images/hair-oil-bottle-400w.webp" data-lazy-srcset="/images/hair-oil-bottle-400w.webp 400w, /images/hair-oil-bottle-800w.webp 800w" sizes="(max-width: 768px) 170px, 290px" alt="Umanarayni Ayurvedic Hair Oil 200 ml bottle" class="dp-scene-bottle-img dp-blend-multiply" width="400" height="400">
+            </div>
+          </div>
+        </article>
+
+        <!-- SLIDE 3: Herbal Shampoo (sage disc + light bottle multiply) -->
+        <article class="dp-hero-slide dp-slide--product dp-slide--shampoo" data-slide="2" data-slide-id="herbal-shampoo" data-mode="headline" aria-hidden="true">
+          <div class="dp-scene-real" hidden></div>
+          <div class="dp-scene-placeholder" aria-hidden="true">
+            <div class="dp-scene-orb dp-orb-a"></div>
+            <div class="dp-scene-orb dp-orb-b"></div>
+            <div class="dp-motif-layer">
+              <div class="dp-motif dp-depth-back dp-m1"><div class="dp-motif-bubble"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-bubble"></use></svg></div></div>
+              <div class="dp-motif dp-depth-mid dp-m2"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-reetha"></use></svg></div></div>
+              <div class="dp-motif dp-depth-mid dp-m3"><div class="dp-motif-bubble"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-bubble"></use></svg></div></div>
+              <div class="dp-motif dp-depth-front dp-m4"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-shikakai"></use></svg></div></div>
+              <div class="dp-motif dp-depth-back dp-m5 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-amla"></use></svg></div></div>
+              <div class="dp-motif dp-depth-front dp-m6 dp-motif-hide-sm"><div class="dp-motif-bubble"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-bubble"></use></svg></div></div>
+            </div>
+          </div>
+
+          <div class="hc-container dp-product-slide-grid">
+            <div class="dp-product-slide-copy">
+              <span class="dp-slide-eyebrow">Hair Care &bull; 500 ml</span>
+              <h2 class="dp-slide-h" aria-label="Herbal Shampoo">
+                <span class="dp-word"><span class="dp-char" aria-hidden="true">H</span><span class="dp-char" aria-hidden="true">e</span><span class="dp-char" aria-hidden="true">r</span><span class="dp-char" aria-hidden="true">b</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">l</span></span>
+                <span class="dp-word"><span class="dp-char" aria-hidden="true">S</span><span class="dp-char" aria-hidden="true">h</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">m</span><span class="dp-char" aria-hidden="true">p</span><span class="dp-char" aria-hidden="true">o</span><span class="dp-char" aria-hidden="true">o</span></span>
+              </h2>
+              <p class="dp-slide-ingredients">Shikakai &bull; Reetha &bull; Amla &bull; Hibiscus &bull; Aloe Vera &bull; Brahmi</p>
+              <div class="dp-slide-price-row">
+                <strong class="dp-slide-price">&#8377;749</strong>
+                <span class="dp-slide-mrp">&#8377;999</span>
+                <span class="dp-slide-save">-25%</span>
+              </div>
+              <div class="dp-hero-actions">
+                <a href="/product.html?id=herbal-shampoo" class="dp-pill-primary dp-pill-cream">Shop now</a>
+                <button type="button" class="dp-pill-secondary" data-hero-add-id="herbal-shampoo">Add to cart</button>
+              </div>
+            </div>
+            <div class="dp-scene-stage dp-scene-placeholder-bottle">
+              <div class="dp-scene-disc dp-scene-disc--sage" aria-hidden="true"></div>
+              <div class="dp-bottle-shadow" aria-hidden="true"></div>
+              <img data-lazy-src="/images/shampoo-bottle-400w.webp" data-lazy-srcset="/images/shampoo-bottle-400w.webp 400w, /images/shampoo-bottle-800w.webp 800w" sizes="(max-width: 768px) 160px, 270px" alt="Umanarayni Herbal Shampoo 500 ml bottle" class="dp-scene-bottle-img dp-blend-multiply dp-blend-multiply--light" width="400" height="400">
+            </div>
+          </div>
+        </article>
+
+        <!-- SLIDE 4: Orange Face Wash -->
+        <article class="dp-hero-slide dp-slide--product dp-slide--facewash" data-slide="3" data-slide-id="orange-face-wash" data-mode="headline" aria-hidden="true">
+          <div class="dp-scene-real" hidden></div>
+          <div class="dp-scene-placeholder" aria-hidden="true">
+            <div class="dp-scene-orb dp-orb-a"></div>
+            <div class="dp-scene-orb dp-orb-b"></div>
+            <div class="dp-motif-layer">
+              <div class="dp-motif dp-depth-back dp-m1"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-orange-slice"></use></svg></div></div>
+              <div class="dp-motif dp-depth-mid dp-m2"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-neem"></use></svg></div></div>
+              <div class="dp-motif dp-depth-mid dp-m3"><div class="dp-motif-drift"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-droplet"></use></svg></div></div>
+              <div class="dp-motif dp-depth-front dp-m4"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-orange-slice"></use></svg></div></div>
+              <div class="dp-motif dp-depth-back dp-m5 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-haldi"></use></svg></div></div>
+              <div class="dp-motif dp-depth-front dp-m6 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-droplet"></use></svg></div></div>
+            </div>
+          </div>
+
+          <div class="hc-container dp-product-slide-grid">
+            <div class="dp-product-slide-copy">
+              <span class="dp-slide-eyebrow">Skin Care &bull; 200 ml</span>
+              <h2 class="dp-slide-h" aria-label="Orange Face Wash">
+                <span class="dp-word"><span class="dp-char" aria-hidden="true">O</span><span class="dp-char" aria-hidden="true">r</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">n</span><span class="dp-char" aria-hidden="true">g</span><span class="dp-char" aria-hidden="true">e</span></span>
+                <span class="dp-word"><span class="dp-char" aria-hidden="true">F</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">c</span><span class="dp-char" aria-hidden="true">e</span></span>
+                <span class="dp-word"><span class="dp-char" aria-hidden="true">W</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">s</span><span class="dp-char" aria-hidden="true">h</span></span>
+              </h2>
+              <p class="dp-slide-ingredients">Orange Peel Extract &bull; Neem Leaf Extract &bull; Aloe Vera &bull; Citrus Essential Oil &bull; Haldi &bull; Tulsi</p>
+              <div class="dp-slide-price-row">
+                <strong class="dp-slide-price">&#8377;599</strong>
+                <span class="dp-slide-mrp">&#8377;799</span>
+                <span class="dp-slide-save">-25%</span>
+              </div>
+              <div class="dp-hero-actions">
+                <a href="/product.html?id=orange-face-wash" class="dp-pill-primary dp-pill-cream">Shop now</a>
+                <button type="button" class="dp-pill-secondary" data-hero-add-id="orange-face-wash">Add to cart</button>
+              </div>
+            </div>
+            <div class="dp-scene-stage dp-scene-placeholder-bottle">
+              <div class="dp-scene-disc" aria-hidden="true"></div>
+              <div class="dp-bottle-shadow" aria-hidden="true"></div>
+              <img data-lazy-src="/images/face-wash-bottle-400w.webp" data-lazy-srcset="/images/face-wash-bottle-400w.webp 400w, /images/face-wash-bottle-800w.webp 800w" sizes="(max-width: 768px) 170px, 285px" alt="Umanarayni Orange Face Wash 200 ml bottle" class="dp-scene-bottle-img dp-blend-multiply" width="400" height="400">
+            </div>
+          </div>
+        </article>
       </div>
 
-      <!-- Category Filter Tabs -->
-      <div class="category-filter-tabs" role="tablist" aria-label="Product Categories">
-        <button type="button" class="cat-tab-btn active" data-cat="all">All Formulations</button>
-        <button type="button" class="cat-tab-btn" data-cat="hair-care">Hair Care</button>
-        <button type="button" class="cat-tab-btn" data-cat="skin-care">Skin Care</button>
-        <button type="button" class="cat-tab-btn" data-cat="body-care">Body Care</button>
-      </div>
-
-      <!-- Active Search Filter Banner (Prioritizes products at top) -->
-      <div id="activeSearchBanner" class="active-search-banner" style="display:none;">
-        <div class="active-search-banner-left">
-          <span class="active-search-badge"><i class="fa-solid fa-magnifying-glass"></i> Top Search Priority</span>
-          <h3 class="active-search-title">Showing products for: "<span id="activeSearchQueryText" class="query-highlight"></span>" (<span id="activeSearchCount">0</span> found)</h3>
-          <p class="active-search-sub">Showing relevant Ayurvedic formulations as first priority.</p>
-        </div>
-        <button type="button" class="btn-clear-search-prominent" id="btnClearSearchGlobal" title="Show all products">
-          <i class="fa-solid fa-arrow-left"></i> Clear &amp; Show All Products
+      <div class="dp-hero-controls">
+        <button type="button" class="dp-circle-btn" id="heroPrev" aria-label="Previous slide">
+          <svg class="dp-svg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
+        <div class="dp-hero-dots" id="heroDots" role="tablist" aria-label="Choose hero slide">
+          <button type="button" class="dp-dot is-active" data-goto="0" role="tab" aria-selected="true" aria-label="Slide 1: Umanarayni Formulations"></button>
+          <button type="button" class="dp-dot" data-goto="1" role="tab" aria-selected="false" aria-label="Slide 2: Ayurvedic Hair Oil"></button>
+          <button type="button" class="dp-dot" data-goto="2" role="tab" aria-selected="false" aria-label="Slide 3: Herbal Shampoo"></button>
+          <button type="button" class="dp-dot" data-goto="3" role="tab" aria-selected="false" aria-label="Slide 4: Orange Face Wash"></button>
+        </div>
+        <button type="button" class="dp-circle-btn" id="heroNext" aria-label="Next slide">
+          <svg class="dp-svg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="dp-pause-btn" id="heroToggle" aria-pressed="false">Pause</button>
       </div>
+    </section>
 
-      <!-- Interactive Products Grid (Skeleton placeholders minimize CLS before API loads) -->
-      <div class="products-grid" id="productsGrid">
-        <div class="product-skeleton-card" aria-hidden="true">
-          <div class="skeleton-box skeleton-img"></div>
-          <div class="skeleton-box skeleton-line"></div>
-          <div class="skeleton-box skeleton-line short"></div>
-          <div class="skeleton-box skeleton-btn"></div>
-        </div>
-        <div class="product-skeleton-card" aria-hidden="true">
-          <div class="skeleton-box skeleton-img"></div>
-          <div class="skeleton-box skeleton-line"></div>
-          <div class="skeleton-box skeleton-line short"></div>
-          <div class="skeleton-box skeleton-btn"></div>
-        </div>
-        <div class="product-skeleton-card" aria-hidden="true">
-          <div class="skeleton-box skeleton-img"></div>
-          <div class="skeleton-box skeleton-line"></div>
-          <div class="skeleton-box skeleton-line short"></div>
-          <div class="skeleton-box skeleton-btn"></div>
-        </div>
-        <div class="product-skeleton-card" aria-hidden="true">
-          <div class="skeleton-box skeleton-img"></div>
-          <div class="skeleton-box skeleton-line"></div>
-          <div class="skeleton-box skeleton-line short"></div>
-          <div class="skeleton-box skeleton-btn"></div>
-        </div>
-        <div class="product-skeleton-card" aria-hidden="true">
-          <div class="skeleton-box skeleton-img"></div>
-          <div class="skeleton-box skeleton-line"></div>
-          <div class="skeleton-box skeleton-line short"></div>
-          <div class="skeleton-box skeleton-btn"></div>
-        </div>
-        <div class="product-skeleton-card" aria-hidden="true">
-          <div class="skeleton-box skeleton-img"></div>
-          <div class="skeleton-box skeleton-line"></div>
-          <div class="skeleton-box skeleton-line short"></div>
-          <div class="skeleton-box skeleton-btn"></div>
-        </div>
-        <div class="product-skeleton-card" aria-hidden="true">
-          <div class="skeleton-box skeleton-img"></div>
-          <div class="skeleton-box skeleton-line"></div>
-          <div class="skeleton-box skeleton-line short"></div>
-          <div class="skeleton-box skeleton-btn"></div>
-        </div>
-      </div>
+    <div class="dp-wave-sep dp-wave-from-hero" id="heroWaveAfter" aria-hidden="true">
+      <svg viewBox="0 0 1440 36" preserveAspectRatio="none"><path d="M0 16 C360 36, 720 0, 1080 20 C1260 30, 1380 22, 1440 16 L1440 36 L0 36 Z" fill="currentColor"/></svg>
     </div>
-  </section>
 
-  <!-- ==================== BOTANICAL SCIENCE & REVOLVING HERBS SHOWCASE ==================== -->
-  <section class="section-botanical-showcase" id="herbsPhilosophy">
-    <div class="container botanical-grid">
-      <div class="botanical-artwork-wrap">
-        <picture>
-          <source type="image/webp" srcset="/images/ayurvedic_herbs_circle-400w.webp 400w, /images/ayurvedic_herbs_circle-800w.webp 800w" sizes="(max-width: 768px) 92vw, 400px">
-          <img src="/images/ayurvedic_herbs_circle.jpg" alt="Ayurvedic Botanical Circle of Herbs" class="botanical-artwork-img" width="400" height="400" loading="lazy" decoding="async">
-        </picture>
-      </div>
-
-      <div class="botanical-content-block">
-        <span class="section-tag"><i class="fa-solid fa-leaf"></i> Ancient Herbology</span>
-        <h2 style="font-size:2.2rem; color:var(--green-primary); font-family:'Playfair Display', 'Playfair Display Fallback', Georgia, serif;">
-          The Eight Sacred Pillars of Umanarayni Formulations
-        </h2>
-        <p style="color:var(--text-muted); font-size:1rem; line-height:1.65;">
-          Every bottle of Umanarayni is powered by classical Rasayana botanicals: Amla for youthfulness, Reetha & Shikakai for gentle natural lather, Brahmi & Jatamansi for root tranquility, Nagarmotha & Kalonji for scalp strength, and Amarbel for length preservation.
-        </p>
-
-        <div class="herb-feature-list">
-          <div class="herb-feature-card">
-            <div class="herb-feature-icon">🌿</div>
-            <div class="herb-feature-info">
-              <h4>Brahmi &amp; Jatamansi</h4>
-              <p>Cool crown heat and support calm scalp comfort during soothing head massage.</p>
+    <!-- ==================== 2. WATCH & SHOP SLOT (HIDDEN UNTIL REAL REELS EXIST) ==================== -->
+    <section class="dp-section dp-bg-moss-dark dp-reels-pos2" id="watchAndShopSection" hidden>
+      <div class="hc-container">
+        <div class="dp-section-head-split" data-reveal>
+          <div class="dp-heading-wrap">
+            <div class="dp-heading-meta">
+              <span class="dp-drop-numeral dp-drop-numeral--gold" aria-hidden="true">01</span>
+              <span class="dp-eyebrow dp-eyebrow-light">Rituals in Motion</span>
             </div>
-          </div>
-
-          <div class="herb-feature-card">
-            <div class="herb-feature-icon">✨</div>
-            <div class="herb-feature-info">
-              <h4>Amla &amp; Amarbel</h4>
-              <p>Supply bioavailable Vitamin C to nourish hair shine and natural-looking length.</p>
-            </div>
-          </div>
-
-          <div class="herb-feature-card">
-            <div class="herb-feature-icon">🍃</div>
-            <div class="herb-feature-info">
-              <h4>Shikakai &amp; Reetha</h4>
-              <p>Ancient natural saponins that wash away excess oil without harsh sulphate detergents.</p>
-            </div>
-          </div>
-
-          <div class="herb-feature-card">
-            <div class="herb-feature-icon">🌱</div>
-            <div class="herb-feature-info">
-              <h4>Nagarmotha &amp; Kalonji</h4>
-              <p>Deep botanical conditioning that leaves the scalp feeling clean, balanced, and refreshed.</p>
-            </div>
+            <h2 class="dp-section-title dp-title-light">Watch &amp; <em class="dp-italic-accent-gold">Shop</em></h2>
+            <svg class="dp-hand-underline" viewBox="0 0 120 10" aria-hidden="true"><path d="M2 7 C36 2, 78 9, 118 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </div>
         </div>
+        <div class="dp-reels-rail" id="reelsRail" data-reveal></div>
       </div>
+    </section>
+
+    <div class="dp-wave-sep dp-wave-from-dark-to-parchment" id="reelsWaveAfter" hidden aria-hidden="true">
+      <svg viewBox="0 0 1440 36" preserveAspectRatio="none"><path d="M0 16 C360 36, 720 0, 1080 20 C1260 30, 1380 22, 1440 16 L1440 36 L0 36 Z" fill="currentColor"/></svg>
     </div>
-  </section>
 
-  <!-- ==================== AYURVEDIC CONSULTATION SANCTUARY (AI VAIDYA & HUMAN SPECIALIST) ==================== -->
-  <section class="section-ai-sanctuary" id="aiSanctuarySection">
-    <div class="container">
-      <div class="section-header-wrap">
-        <span class="section-tag">
-          <i class="fa-solid fa-wand-magic-sparkles"></i> Dual Consultation Care
-        </span>
-        <h2 class="section-title">Ask AI Vaidya or Talk with Human Specialist</h2>
-        <p class="section-desc">
-          Have queries about hair nourishment, scalp comfort, skincare, or ingredient rituals? Ask our intelligent <strong>Gemini AI Vaidya</strong> for instant tailored advice, or chat directly with our <strong>Ayurvedic Herbal Care Team on WhatsApp (+91 8641033514)</strong>. The choice is completely yours.
-        </p>
-      </div>
+    <!-- ==================== 3. DAILY PERSONAL CARE CATEGORY TILES ==================== -->
+    <section class="dp-categories-band dp-grain" id="ritualCategories" aria-label="Shop by category">
+      <svg class="dp-bleed-branch dp-bleed-branch--tl" viewBox="0 0 300 340" aria-hidden="true"><use href="/images/herbs-sprite.svg#botanical-bleed-branch"></use></svg>
+      <svg class="dp-bleed-branch dp-bleed-branch--tr" viewBox="0 0 300 340" aria-hidden="true"><use href="/images/herbs-sprite.svg#botanical-bleed-branch"></use></svg>
 
-      <div class="ai-consult-grid">
-        <!-- LEFT CARD: AI VAIDYA POWERED BY GOOGLE GEMINI -->
-        <div class="consult-card">
-          <div class="consult-card-header ai-header">
-            <div class="header-brand-group">
-              <img src="/images/logo-center-400w.webp" alt="Umanarayni AI Vaidya" class="consult-avatar-img" width="48" height="48">
-              <div class="consult-title-wrap">
-                <h3>Umanarayni AI Vaidya</h3>
-                <span class="consult-subtitle">
-                  <span class="pulse-dot"></span> 24/7 Virtual Ayurvedic Intelligence
-                </span>
-              </div>
+      <div class="hc-container">
+        <div class="dp-heading-wrap dp-heading-with-mandala" data-reveal>
+          <img src="/images/ayurvedic_herbs_circle-400w.webp" alt="" class="dp-heading-mandala" width="180" height="180" loading="lazy" aria-hidden="true">
+          <div class="dp-heading-meta">
+            <span class="dp-drop-numeral" aria-hidden="true">01</span>
+            <span class="dp-eyebrow">Botanical Categories</span>
+          </div>
+          <h2 class="dp-section-title">Daily <em class="dp-italic-accent">Personal Care</em></h2>
+          <svg class="dp-hand-underline" viewBox="0 0 120 10" aria-hidden="true"><path d="M2 7 C36 2, 78 9, 118 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+
+        <div class="dp-cat-grid" data-reveal>
+          <button type="button" class="dp-cat-card dp-cat--citrus" data-cat-jump="skin-care" data-product-tile="orange-face-wash">
+            <div class="dp-cat-stage">
+              <svg class="dp-corner-foil dp-corner-tr" viewBox="0 0 40 40" aria-hidden="true"><use href="/images/herbs-sprite.svg#ornament-corner"></use></svg>
+              <div class="dp-cat-disc" aria-hidden="true"></div>
+              <img src="/images/face-wash-bottle-400w.webp" alt="Orange Face Wash" class="dp-cat-img dp-cat-img--bottle dp-blend-multiply" width="140" height="140" loading="lazy">
             </div>
-            <span class="gemini-badge">
-              <i class="fa-solid fa-bolt"></i> Powered by Gemini 3.6
+            <div class="dp-cat-copy">
+              <strong class="dp-cat-name">Face Wash</strong>
+              <span class="dp-cat-sub">Orange Peel &amp; Neem</span>
+              <span class="dp-cat-arrow">Shop skin care &rarr;</span>
+            </div>
+          </button>
+
+          <button type="button" class="dp-cat-card dp-cat--henna" data-cat-jump="hair-care" data-product-tile="ayurvedic-mehndi-kit">
+            <div class="dp-cat-stage">
+              <svg class="dp-corner-foil dp-corner-tr" viewBox="0 0 40 40" aria-hidden="true"><use href="/images/herbs-sprite.svg#ornament-corner"></use></svg>
+              <div class="dp-cat-disc" aria-hidden="true"></div>
+              <img src="/images/mehndi-kit-400w.webp" alt="Mehndi and Kits" class="dp-cat-img dp-cat-img--cover dp-blend-normal" width="140" height="140" loading="lazy">
+            </div>
+            <div class="dp-cat-copy">
+              <strong class="dp-cat-name">Mehndi &amp; Kits</strong>
+              <span class="dp-cat-sub">Botanical leaf powders</span>
+              <span class="dp-cat-arrow">Shop hair care &rarr;</span>
+            </div>
+          </button>
+
+          <button type="button" class="dp-cat-card dp-cat--sage" data-cat-jump="hair-care" data-product-tile="herbal-shampoo">
+            <div class="dp-cat-stage">
+              <svg class="dp-corner-foil dp-corner-tr" viewBox="0 0 40 40" aria-hidden="true"><use href="/images/herbs-sprite.svg#ornament-corner"></use></svg>
+              <div class="dp-cat-disc" aria-hidden="true"></div>
+              <img src="/images/shampoo-bottle-400w.webp" alt="Herbal Shampoos" class="dp-cat-img dp-cat-img--bottle dp-blend-multiply dp-blend-multiply--light" width="140" height="140" loading="lazy">
+            </div>
+            <div class="dp-cat-copy">
+              <strong class="dp-cat-name">Shampoos</strong>
+              <span class="dp-cat-sub">Reetha &amp; Shikakai wash</span>
+              <span class="dp-cat-arrow">Shop hair care &rarr;</span>
+            </div>
+          </button>
+
+          <button type="button" class="dp-cat-card dp-cat--aloe dp-cat--deep" data-cat-jump="skin-care" data-product-tile="ayurvedic-ubtan">
+            <div class="dp-cat-stage">
+              <svg class="dp-corner-foil dp-corner-tr dp-corner-gold" viewBox="0 0 40 40" aria-hidden="true"><use href="/images/herbs-sprite.svg#ornament-corner"></use></svg>
+              <div class="dp-cat-disc dp-cat-disc--emerald" aria-hidden="true"></div>
+              <img src="/images/ubtan-400w.webp" alt="Ubtan and Aloe" class="dp-cat-img dp-cat-img--cover dp-blend-normal" width="140" height="140" loading="lazy">
+            </div>
+            <div class="dp-cat-copy dp-cat-copy--light">
+              <strong class="dp-cat-name">Ubtan &amp; Aloe</strong>
+              <span class="dp-cat-sub">500 g Daily Care Jars</span>
+              <span class="dp-cat-arrow">Shop skin care &rarr;</span>
+            </div>
+          </button>
+
+          <button type="button" class="dp-cat-card dp-cat--amber" data-cat-jump="hair-care" data-product-tile="ayurvedic-hair-oil">
+            <div class="dp-cat-stage">
+              <svg class="dp-corner-foil dp-corner-tr" viewBox="0 0 40 40" aria-hidden="true"><use href="/images/herbs-sprite.svg#ornament-corner"></use></svg>
+              <div class="dp-cat-disc" aria-hidden="true"></div>
+              <img src="/images/hair-oil-bottle-400w.webp" alt="Ayurvedic Hair Oils" class="dp-cat-img dp-cat-img--bottle dp-blend-multiply" width="140" height="140" loading="lazy">
+            </div>
+            <div class="dp-cat-copy">
+              <strong class="dp-cat-name">Hair Oils</strong>
+              <span class="dp-cat-sub">Classical Brahmi &amp; Amla</span>
+              <span class="dp-cat-arrow">Shop hair care &rarr;</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="dp-wave-sep dp-wave-parchment" aria-hidden="true">
+      <svg viewBox="0 0 1440 36" preserveAspectRatio="none"><path d="M0 16 C360 36, 720 0, 1080 20 C1260 30, 1380 22, 1440 16 L1440 36 L0 36 Z" fill="currentColor"/></svg>
+    </div>
+
+    <!-- ==================== 4. APOTHECARY COLLECTION CATALOG (LIVE /api/products) ==================== -->
+    <section class="section-products dp-grain" id="productsSection">
+      <svg class="dp-bleed-branch dp-bleed-branch--bl" viewBox="0 0 300 340" aria-hidden="true"><use href="/images/herbs-sprite.svg#botanical-bleed-branch"></use></svg>
+      <div class="hc-container">
+        <div class="dp-catalog-head" data-reveal>
+          <div class="dp-heading-wrap dp-heading-with-mandala">
+            <img src="/images/ayurvedic_herbs_circle-400w.webp" alt="" class="dp-heading-mandala" width="180" height="180" loading="lazy" aria-hidden="true">
+            <div class="dp-heading-meta">
+              <span class="dp-drop-numeral" aria-hidden="true">02</span>
+              <span class="dp-eyebrow">Classical Formulations</span>
+            </div>
+            <h2 class="dp-section-title">Apothecary <em class="dp-italic-accent">Collection</em></h2>
+            <svg class="dp-hand-underline" viewBox="0 0 120 10" aria-hidden="true"><path d="M2 7 C36 2, 78 9, 118 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+
+          <div class="category-filter-tabs" role="tablist" aria-label="Product Categories">
+            <button type="button" class="cat-tab-btn active" data-cat="all">All Formulations</button>
+            <button type="button" class="cat-tab-btn" data-cat="hair-care">Hair Care</button>
+            <button type="button" class="cat-tab-btn" data-cat="skin-care">Skin Care</button>
+            <button type="button" class="cat-tab-btn" data-cat="body-care">Body Care</button>
+          </div>
+        </div>
+
+        <!-- Active Search Filter Banner -->
+        <div id="activeSearchBanner" class="active-search-banner" style="display:none;">
+          <div class="active-search-banner-left">
+            <span class="active-search-badge">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <span>Search Results</span>
             </span>
-          </div>
-
-          <!-- Mode Toggle: Chat vs Dosha Quiz -->
-          <div class="ai-mode-tabs">
-            <button class="ai-tab-btn active" data-mode="chat">
-              <i class="fa-regular fa-comments"></i> Live Ayurvedic Q&amp;A
-            </button>
-            <button class="ai-tab-btn" data-mode="dosha">
-              <i class="fa-solid fa-leaf"></i> 1-Min Dosha Prakriti Quiz
-            </button>
-          </div>
-
-          <!-- View 1: Chat Stream -->
-          <div id="aiChatView" style="display:flex; flex-direction:column; flex:1;">
-            <div class="ai-chat-body" id="aiChatBody">
-              <div class="chat-msg bot">
-                <div class="msg-avatar">
-                  <img src="/images/logo-center-400w.webp" alt="AI Vaidya" width="38" height="38" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">
-                </div>
-                <div class="msg-content">
-                  <p><strong>Namaste! 🙏 Welcome to Umanarayni Ayurvedic Sanctuary.</strong></p>
-                  <p>I am your AI Vaidya, trained in classical Ayurveda and our 100% natural personal care formulations (Hair Oil, Shampoo, Orange Face Wash).</p>
-                  <p>Ask me anything regarding hair nourishment, scalp champi, sun-exposed skincare, or our eight revolving sacred herbs!</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Quick Query Chips -->
-            <div class="quick-chips-wrapper">
-              <button class="ai-quick-chip" data-query="Which herbs in Umanarayni Hair Oil help nourish dry scalps and strengthen hair strands?">
-                🌿 Hair Strength &amp; Oil Benefits
-              </button>
-              <button class="ai-quick-chip" data-query="How does Orange Face Wash cleanse dull, sun-exposed and oily skin?">
-                🍊 Orange Face Wash for Glowing Skin
-              </button>
-              <button class="ai-quick-chip" data-query="Why are Shikakai and Reetha used in Umanarayni Shampoo instead of sulphates?">
-                🧴 Reetha &amp; Shikakai Natural Cleanse
-              </button>
-              <button class="ai-quick-chip" data-query="What is the ideal Ayurvedic weekly ritual for dry scalp and frizz?">
-                ✨ Weekly Scalp Ritual
-              </button>
-            </div>
-
-            <!-- Chat Input -->
-            <div class="ai-chat-input-bar">
-              <input type="text" id="aiInputField" class="ai-input-field" placeholder="Ask AI Vaidya any query about our Ayurvedic products...">
-              <button class="ai-send-btn" id="aiSendBtn" title="Send Question to AI">
-                <i class="fa-solid fa-paper-plane"></i>
+            <h3 class="active-search-title">Showing products for: "<span id="activeSearchQueryText" class="query-highlight"></span>" (<span id="activeSearchCount">0</span> found)</h3>
+            <p class="active-search-sub">Showing matching Ayurvedic formulations.</p>
+            <div class="search-bar-wrap active-search-inline-wrap">
+              <span class="search-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              </span>
+              <input type="search" id="bannerSearchInput" class="search-input" placeholder="Refine search..." autocomplete="off" aria-label="Refine search query">
+              <button type="button" id="bannerSearchClearBtn" class="search-clear-btn" title="Clear search" aria-label="Clear search">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
               </button>
             </div>
           </div>
+          <button type="button" class="btn-clear-search-prominent" id="btnClearSearchGlobal" title="Show all products">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Clear &amp; Show All Products
+          </button>
+        </div>
 
-          <!-- View 2: Dosha Quiz -->
-          <div class="dosha-quiz-container" id="doshaQuizView">
-            <form id="doshaQuizForm">
-              <div class="dosha-step-card">
-                <div class="dosha-step-title">
-                  <span>1.</span> What is your primary hair texture?
+        <!-- Live Products Grid (Skeleton placeholders minimize CLS before API loads) -->
+        <div class="products-grid" id="productsGrid">
+          <div class="product-skeleton-card" aria-hidden="true">
+            <div class="skeleton-box skeleton-img"></div>
+            <div class="skeleton-box skeleton-line"></div>
+            <div class="skeleton-box skeleton-line short"></div>
+            <div class="skeleton-box skeleton-btn"></div>
+          </div>
+          <div class="product-skeleton-card" aria-hidden="true">
+            <div class="skeleton-box skeleton-img"></div>
+            <div class="skeleton-box skeleton-line"></div>
+            <div class="skeleton-box skeleton-line short"></div>
+            <div class="skeleton-box skeleton-btn"></div>
+          </div>
+          <div class="product-skeleton-card" aria-hidden="true">
+            <div class="skeleton-box skeleton-img"></div>
+            <div class="skeleton-box skeleton-line"></div>
+            <div class="skeleton-box skeleton-line short"></div>
+            <div class="skeleton-box skeleton-btn"></div>
+          </div>
+          <div class="product-skeleton-card" aria-hidden="true">
+            <div class="skeleton-box skeleton-img"></div>
+            <div class="skeleton-box skeleton-line"></div>
+            <div class="skeleton-box skeleton-line short"></div>
+            <div class="skeleton-box skeleton-btn"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="dp-wave-sep dp-wave-sage" aria-hidden="true">
+      <svg viewBox="0 0 1440 36" preserveAspectRatio="none"><path d="M0 16 C360 36, 720 0, 1080 20 C1260 30, 1380 22, 1440 16 L1440 36 L0 36 Z" fill="currentColor"/></svg>
+    </div>
+
+    <!-- ==================== 5. TRUST STRIP (WITHOUT FREE DELIVERY PROMO) ==================== -->
+    <section class="dp-trust-band dp-grain" aria-label="Customer service commitments">
+      <div class="hc-container dp-trust-grid" data-reveal>
+        <div class="dp-trust-card">
+          <svg class="dp-trust-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.5 9 8 10 4.5-1 8-5 8-10V7l-8-4Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <div><strong>Secure Checkout</strong><span>Verified totals &amp; protected sessions</span></div>
+        </div>
+        <div class="dp-trust-card">
+          <svg class="dp-trust-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2.3 5.7M4 16v-5h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div><strong>7-Day Returns</strong><span>As published in our Refund Policy</span></div>
+        </div>
+        <div class="dp-trust-card">
+          <svg class="dp-trust-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a8 8 0 1 1 3 2l-4 1 1-3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          <div><strong>WhatsApp &amp; Helpline</strong><span>Direct support 9 AM &ndash; 9 PM IST</span></div>
+        </div>
+        <div class="dp-trust-card">
+          <svg class="dp-trust-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19 C7 11, 12 6, 19 5 C17 12, 12 17, 6 19Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6 19 15 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <div><strong>Listed Botanicals</strong><span>Full ingredients disclosed per pack</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="dp-wave-sep dp-wave-to-forest" aria-hidden="true">
+      <svg viewBox="0 0 1440 36" preserveAspectRatio="none"><path d="M0 18 C320 34, 680 4, 1040 22 C1220 30, 1340 20, 1440 16 L1440 36 L0 36 Z" fill="currentColor"/></svg>
+    </div>
+
+    <!-- ==================== 6. EIGHT SACRED HERBS DEEP FOREST BAND ==================== -->
+    <section class="dp-section dp-bg-forest dp-herbs-band" id="herbsPhilosophy">
+      <div class="dp-marquee-viewport" aria-hidden="true">
+        <div class="dp-marquee-track" id="dpHerbMarqueeTrack">
+          <span class="dp-marquee-set">&#2309;&#2350;&#2354;&#2366; <em>AMLA</em> &bull; &#2352;&#2368;&#2336;&#2366; <em>REETHA</em> &bull; &#2358;&#2367;&#2325;&#2366;&#2325;&#2366;&#2312; <em>SHIKAKAI</em> &bull; &#2348;&#2381;&#2352;&#2366;&#2361;&#2381;&#2350;&#2368; <em>BRAHMI</em> &bull; &#2325;&#2354;&#2380;&#2306;&#2332;&#2368; <em>KALONJI</em> &bull; &#2332;&#2335;&#2366;&#2350;&#2366;&#2306;&#2360;&#2368; <em>JATAMANSI</em> &bull; &#2344;&#2366;&#2327;&#2352;&#2350;&#2379;&#2341;&#2366; <em>NAGARMOTHA</em> &bull; &#2309;&#2350;&#2352;&#2348;&#2375;&#2354; <em>AMARBEL</em> &bull; </span>
+          <span class="dp-marquee-set">&#2309;&#2350;&#2354;&#2366; <em>AMLA</em> &bull; &#2352;&#2368;&#2336;&#2366; <em>REETHA</em> &bull; &#2358;&#2367;&#2325;&#2366;&#2325;&#2366;&#2312; <em>SHIKAKAI</em> &bull; &#2348;&#2381;&#2352;&#2366;&#2361;&#2381;&#2350;&#2368; <em>BRAHMI</em> &bull; &#2325;&#2354;&#2380;&#2306;&#2332;&#2368; <em>KALONJI</em> &bull; &#2332;&#2335;&#2366;&#2350;&#2366;&#2306;&#2360;&#2368; <em>JATAMANSI</em> &bull; &#2344;&#2366;&#2327;&#2352;&#2350;&#2379;&#2341;&#2366; <em>NAGARMOTHA</em> &bull; &#2309;&#2350;&#2352;&#2348;&#2375;&#2354; <em>AMARBEL</em> &bull; </span>
+        </div>
+      </div>
+
+      <div class="hc-container dp-herbs-grid">
+        <div class="dp-herbs-dial-col">
+          <div class="dp-dial-stage" data-scroll-rotate="dial">
+            <img src="/images/ayurvedic_herbs_circle-400w.webp" alt="Eight Sacred Ayurvedic Botanicals Wheel" class="dp-dial-img" width="360" height="360" loading="lazy">
+            <div class="dp-dial-core"><img src="/images/logo-center-400w.webp" alt="Umanarayni Seal" width="72" height="72" loading="lazy"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="dp-heading-wrap" data-reveal>
+            <div class="dp-heading-meta">
+              <span class="dp-drop-numeral dp-drop-numeral--gold" aria-hidden="true">03</span>
+              <span class="dp-eyebrow dp-eyebrow-light">Traditional Botanicals</span>
+            </div>
+            <h2 class="dp-section-title dp-title-light">Eight Sacred <em class="dp-italic-accent-gold">Herbs</em></h2>
+            <svg class="dp-hand-underline" viewBox="0 0 120 10" aria-hidden="true"><path d="M2 7 C36 2, 78 9, 118 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+
+          <div class="dp-herbs-cards" data-reveal>
+            <article class="dp-herb-card dp-herb-card--dark">
+              <div class="dp-herb-top"><svg class="dp-herb-ico" viewBox="0 0 120 120" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-amla"></use></svg><div><strong>Amla</strong><small>&#2309;&#2350;&#2354;&#2366; &bull; Phyllanthus emblica</small></div></div>
+              <p class="dp-herb-desc">Indian gooseberry used traditionally across hair oil and wash rituals.</p>
+              <div class="dp-found-in"><button type="button" class="dp-found-chip" data-cat-jump="hair-care">Found in Hair Care</button></div>
+            </article>
+            <article class="dp-herb-card dp-herb-card--dark">
+              <div class="dp-herb-top"><svg class="dp-herb-ico" viewBox="0 0 120 120" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-reetha"></use></svg><div><strong>Reetha</strong><small>&#2352;&#2368;&#2336;&#2366; &bull; Sapindus mukorossi</small></div></div>
+              <p class="dp-herb-desc">Traditional soapnut pod valued for mild botanical lather during hair washing.</p>
+              <div class="dp-found-in"><button type="button" class="dp-found-chip" data-cat-jump="hair-care">Found in Shampoo</button></div>
+            </article>
+            <article class="dp-herb-card dp-herb-card--dark">
+              <div class="dp-herb-top"><svg class="dp-herb-ico" viewBox="0 0 120 120" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-shikakai"></use></svg><div><strong>Shikakai</strong><small>&#2358;&#2367;&#2325;&#2366;&#2325;&#2366;&#2312; &bull; Acacia concinna</small></div></div>
+              <p class="dp-herb-desc">Botanical acacia pod known in Keshya recipes for gentle wash manageability.</p>
+              <div class="dp-found-in"><button type="button" class="dp-found-chip" data-cat-jump="hair-care">Found in Hair Care</button></div>
+            </article>
+            <article class="dp-herb-card dp-herb-card--dark">
+              <div class="dp-herb-top"><svg class="dp-herb-ico" viewBox="0 0 120 120" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-brahmi"></use></svg><div><strong>Brahmi</strong><small>&#2348;&#2381;&#2352;&#2366;&#2361;&#2381;&#2350;&#2368; &bull; Bacopa monnieri</small></div></div>
+              <p class="dp-herb-desc">Traditional botanical blended into oil infusion for calm champi massage.</p>
+              <div class="dp-found-in"><button type="button" class="dp-found-chip" data-cat-jump="hair-care">Found in Hair Care</button></div>
+            </article>
+            <article class="dp-herb-card dp-herb-card--dark">
+              <div class="dp-herb-top"><svg class="dp-herb-ico" viewBox="0 0 120 120" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-kalonji"></use></svg><div><strong>Kalonji</strong><small>&#2325;&#2354;&#2380;&#2306;&#2332;&#2368; &bull; Nigella sativa</small></div></div>
+              <p class="dp-herb-desc">Black-seed botanical included for oil richness and everyday scalp grooming.</p>
+              <div class="dp-found-in"><button type="button" class="dp-found-chip" data-cat-jump="hair-care">Found in Hair Oil</button></div>
+            </article>
+            <article class="dp-herb-card dp-herb-card--dark">
+              <div class="dp-herb-top"><svg class="dp-herb-ico" viewBox="0 0 120 120" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-jatamansi"></use></svg><div><strong>Jatamansi</strong><small>&#2332;&#2335;&#2366;&#2350;&#2366;&#2306;&#2360;&#2368; &bull; Nardostachys jatamansi</small></div></div>
+              <p class="dp-herb-desc">Fragrant spikenard root lending its earthy aroma to evening oil massage.</p>
+              <div class="dp-found-in"><button type="button" class="dp-found-chip" data-cat-jump="hair-care">Found in Hair Oil</button></div>
+            </article>
+            <article class="dp-herb-card dp-herb-card--dark">
+              <div class="dp-herb-top"><svg class="dp-herb-ico" viewBox="0 0 120 120" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-nagarmotha"></use></svg><div><strong>Nagarmotha</strong><small>&#2344;&#2366;&#2327;&#2352;&#2350;&#2379;&#2341;&#2366; &bull; Cyperus scariosus</small></div></div>
+              <p class="dp-herb-desc">Traditional rhizome grass paired in Indian oil blends for scalp refreshment.</p>
+              <div class="dp-found-in"><button type="button" class="dp-found-chip" data-cat-jump="hair-care">Found in Hair Oil</button></div>
+            </article>
+            <article class="dp-herb-card dp-herb-card--dark">
+              <div class="dp-herb-top"><svg class="dp-herb-ico" viewBox="0 0 120 120" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-amarbel"></use></svg><div><strong>Amarbel</strong><small>&#2309;&#2350;&#2352;&#2348;&#2375;&#2354; &bull; Cuscuta reflexa</small></div></div>
+              <p class="dp-herb-desc">Golden twining creeper used across traditional botanical hair oils.</p>
+              <div class="dp-found-in"><button type="button" class="dp-found-chip" data-cat-jump="hair-care">Found in Hair Oil</button></div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="dp-wave-sep dp-wave-from-forest" aria-hidden="true">
+      <svg viewBox="0 0 1440 36" preserveAspectRatio="none"><path d="M0 16 C360 36, 720 0, 1080 20 C1260 30, 1380 22, 1440 16 L1440 36 L0 36 Z" fill="currentColor"/></svg>
+    </div>
+
+    <!-- ==================== 7. ROOTED IN AYURVEDA (SLOTS HIDDEN UNTIL IMAGES EXIST) ==================== -->
+    <section class="dp-section dp-bg-parchment dp-grain dp-rooted-band" id="rootedSection">
+      <svg class="dp-bleed-branch dp-bleed-branch--tr" viewBox="0 0 300 340" aria-hidden="true"><use href="/images/herbs-sprite.svg#botanical-bleed-branch"></use></svg>
+      <div class="hc-container dp-rooted-grid dp-rooted-grid--textonly" id="rootedGrid">
+        <div class="dp-rooted-slots" id="rootedSlotsWrap" hidden>
+          <div class="dp-rooted-photo-frame">
+            <img id="rootedSlotMainImg" src="" alt="Umanarayni Ayurvedic botanical craft" loading="lazy" width="600" height="750">
+          </div>
+        </div>
+
+        <div class="dp-rooted-copy" data-reveal>
+          <div class="dp-heading-wrap dp-heading-with-mandala">
+            <img src="/images/ayurvedic_herbs_circle-400w.webp" alt="" class="dp-heading-mandala" width="180" height="180" loading="lazy" aria-hidden="true">
+            <div class="dp-heading-meta">
+              <span class="dp-drop-numeral" aria-hidden="true">04</span>
+              <span class="dp-eyebrow">Living Botanical Tradition</span>
+            </div>
+            <h2 class="dp-section-title">Rooted in <em class="dp-italic-accent">Ayurveda</em></h2>
+            <svg class="dp-hand-underline" viewBox="0 0 120 10" aria-hidden="true"><path d="M2 7 C36 2, 78 9, 118 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+          <p class="dp-rooted-lead">
+            Every Umanarayni preparation begins with recognisable roots, barks, leaves, and flowers drawn from classical Indian household care manuals&mdash;prepared cleanly for modern daily routines.
+          </p>
+          <div class="dp-rooted-points">
+            <div class="dp-rooted-point">
+              <span class="dp-point-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19 C7 11, 12 6, 19 5 C17 12, 12 17, 6 19Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+              <div><strong>Whole Botanical Identity</strong><span>Names sourced consistently across every label, page, and herb card.</span></div>
+            </div>
+            <div class="dp-rooted-point">
+              <span class="dp-point-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+              <div><strong>Careful Preparation</strong><span>Crafted in measured runs without artificial shortcuts.</span></div>
+            </div>
+            <div class="dp-rooted-point">
+              <span class="dp-point-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10h8M8 14h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+              <div><strong>Plain Ingredient Disclosures</strong><span>Full ingredient lists printed openly with zero hidden blends.</span></div>
+            </div>
+            <div class="dp-rooted-point">
+              <span class="dp-point-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+              <div><strong>External Care Only</strong><span>Dedicated strictly to daily topical hair and skin rituals.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 8. AI VAIDYA & WHATSAPP HERBAL SANCTUARY ==================== -->
+    <section class="section-ai-sanctuary" id="aiSanctuarySection">
+      <div class="container">
+        <div class="section-header-wrap">
+          <span class="section-tag">
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Dual Consultation Care
+          </span>
+          <h2 class="section-title">Ask AI Vaidya or Talk with Human Specialist</h2>
+          <p class="section-desc">
+            Have queries about hair nourishment, scalp comfort, skincare, or ingredient rituals? Ask our intelligent <strong>Gemini AI Vaidya</strong> for instant tailored advice, or chat directly with our <strong>Ayurvedic Herbal Care Team on WhatsApp (+91 8641033514)</strong>.
+          </p>
+        </div>
+
+        <div class="ai-consult-grid">
+          <div class="consult-card">
+            <div class="consult-card-header ai-header">
+              <div class="header-brand-group">
+                <img src="/images/logo-center-400w.webp" alt="Umanarayni AI Vaidya" class="consult-avatar-img" width="48" height="48" loading="lazy">
+                <div class="consult-title-wrap">
+                  <h3>Umanarayni AI Vaidya</h3>
+                  <span class="consult-subtitle">
+                    <span class="pulse-dot"></span> 24/7 Virtual Ayurvedic Intelligence
+                  </span>
                 </div>
-                <div class="dosha-options-grid">
-                  <label class="dosha-radio-label selected">
-                    <input type="radio" name="hairTexture" value="Dry & Frizzy" checked>
-                    <span class="dosha-radio-icon">🌾</span>
-                    <span>Dry &amp; Frizzy (Vata)</span>
-                  </label>
-                  <label class="dosha-radio-label">
-                    <input type="radio" name="hairTexture" value="Thin & Scalp Heat">
-                    <span class="dosha-radio-icon">🔥</span>
-                    <span>Fine &amp; Heated (Pitta)</span>
-                  </label>
-                  <label class="dosha-radio-label">
-                    <input type="radio" name="hairTexture" value="Thick & Oily">
-                    <span class="dosha-radio-icon">💧</span>
-                    <span>Thick &amp; Oily (Kapha)</span>
-                  </label>
+              </div>
+              <span class="gemini-badge">
+                <i class="fa-solid fa-bolt" aria-hidden="true"></i> Powered by Gemini 3.6
+              </span>
+            </div>
+
+            <div class="ai-mode-tabs">
+              <button type="button" class="ai-tab-btn active" data-mode="chat">
+                <i class="fa-regular fa-comments" aria-hidden="true"></i> Live Ayurvedic Q&amp;A
+              </button>
+              <button type="button" class="ai-tab-btn" data-mode="dosha">
+                <i class="fa-solid fa-leaf" aria-hidden="true"></i> 1-Min Dosha Prakriti Quiz
+              </button>
+            </div>
+
+            <div id="aiChatView" style="display:flex; flex-direction:column; flex:1;">
+              <div class="ai-chat-body" id="aiChatBody">
+                <div class="chat-msg bot">
+                  <div class="msg-avatar">
+                    <img src="/images/logo-center-400w.webp" alt="AI Vaidya" width="38" height="38" loading="lazy" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">
+                  </div>
+                  <div class="msg-content">
+                    <p><strong>Namaste! Welcome to Umanarayni Ayurvedic Sanctuary.</strong></p>
+                    <p>I am your AI Vaidya, trained in classical Ayurveda and our personal care formulations (Hair Oil, Shampoo, Orange Face Wash).</p>
+                    <p>Ask me anything regarding hair nourishment, scalp champi, skincare, or our eight sacred herbs.</p>
+                  </div>
                 </div>
               </div>
 
-              <div class="dosha-step-card" style="margin-top:14px;">
-                <div class="dosha-step-title">
-                  <span>2.</span> What is your facial skin tendency?
-                </div>
-                <div class="dosha-options-grid">
-                  <label class="dosha-radio-label selected">
-                    <input type="radio" name="skinType" value="Combination / T-Zone" checked>
-                    <span class="dosha-radio-icon">✨</span>
-                    <span>Combination / T-Zone</span>
-                  </label>
-                  <label class="dosha-radio-label">
-                    <input type="radio" name="skinType" value="Oily & Sun-Exposed">
-                    <span class="dosha-radio-icon">🍊</span>
-                    <span>Oily &amp; Sun-Exposed</span>
-                  </label>
-                  <label class="dosha-radio-label">
-                    <input type="radio" name="skinType" value="Dry & Stretchy">
-                    <span class="dosha-radio-icon">🍂</span>
-                    <span>Dry &amp; Stretchy</span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="dosha-step-card" style="margin-top:14px;">
-                <div class="dosha-step-title">
-                  <span>3.</span> What is your main concern right now?
-                </div>
-                <div class="dosha-options-grid">
-                  <label class="dosha-radio-label selected">
-                    <input type="radio" name="mainConcern" value="Hair Strengthening & Moisture" checked>
-                    <span class="dosha-radio-icon">🧴</span>
-                    <span>Hair Strengthening &amp; Moisture</span>
-                  </label>
-                  <label class="dosha-radio-label">
-                    <input type="radio" name="mainConcern" value="Scalp Comfort & Balance">
-                    <span class="dosha-radio-icon">❄️</span>
-                    <span>Scalp Comfort &amp; Balance</span>
-                  </label>
-                  <label class="dosha-radio-label">
-                    <input type="radio" name="mainConcern" value="Dull Skin & Uneven Tone">
-                    <span class="dosha-radio-icon">🌟</span>
-                    <span>Sun Dullness &amp; Uneven Tone</span>
-                  </label>
-                </div>
-              </div>
-
-              <div style="margin-top:18px; text-align:center;">
-                <button type="submit" class="btn-diagnose-dosha" style="width:100%;">
-                  <i class="fa-solid fa-wand-magic-sparkles"></i>
-                  <span>Generate AI Dosha Regimen &amp; Product Matches</span>
+              <div class="quick-chips-wrapper">
+                <button type="button" class="ai-quick-chip" data-query="Which herbs in Umanarayni Hair Oil help nourish dry scalps and strengthen hair strands?">
+                  🌿 Hair Strength &amp; Oil Benefits
+                </button>
+                <button type="button" class="ai-quick-chip" data-query="How does Orange Face Wash cleanse dull, sun-exposed and oily skin?">
+                  🍊 Orange Face Wash Care
+                </button>
+                <button type="button" class="ai-quick-chip" data-query="Why are Shikakai and Reetha used in Umanarayni Shampoo instead of sulphates?">
+                  🧴 Reetha &amp; Shikakai Cleanse
+                </button>
+                <button type="button" class="ai-quick-chip" data-query="What is the ideal Ayurvedic weekly ritual for dry scalp and frizz?">
+                  ✨ Weekly Scalp Ritual
                 </button>
               </div>
-            </form>
 
-            <div class="dosha-result-box" id="doshaResultBox">
-              <div id="doshaResultContent"></div>
-              <div style="margin-top:16px; padding-top:12px; border-top:1px dashed var(--border-gold); text-align:center;">
-                <a href="https://wa.me/918641033514" target="_blank" class="btn-helpline-action wa" id="btnDoshaWaReview" style="display:inline-flex;">
-                  <i class="fa-brands fa-whatsapp"></i> Review this Regimen on WhatsApp (+91 8641033514)
-                </a>
+              <div class="ai-chat-input-bar">
+                <input type="text" id="aiInputField" class="ai-input-field" placeholder="Ask AI Vaidya any query about our Ayurvedic products...">
+                <button type="button" class="ai-send-btn" id="aiSendBtn" title="Send Question to AI" aria-label="Send Question to AI">
+                  <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="dosha-quiz-container" id="doshaQuizView">
+              <form id="doshaQuizForm">
+                <div class="dosha-step-card">
+                  <div class="dosha-step-title"><span>1.</span> What is your primary hair texture?</div>
+                  <div class="dosha-options-grid">
+                    <label class="dosha-radio-label selected">
+                      <input type="radio" name="hairTexture" value="Dry & Frizzy" checked>
+                      <span class="dosha-radio-icon">🌾</span>
+                      <span>Dry &amp; Frizzy (Vata)</span>
+                    </label>
+                    <label class="dosha-radio-label">
+                      <input type="radio" name="hairTexture" value="Thin & Scalp Heat">
+                      <span class="dosha-radio-icon">🔥</span>
+                      <span>Fine &amp; Heated (Pitta)</span>
+                    </label>
+                    <label class="dosha-radio-label">
+                      <input type="radio" name="hairTexture" value="Thick & Oily">
+                      <span class="dosha-radio-icon">💧</span>
+                      <span>Thick &amp; Oily (Kapha)</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="dosha-step-card" style="margin-top:14px;">
+                  <div class="dosha-step-title"><span>2.</span> What is your facial skin tendency?</div>
+                  <div class="dosha-options-grid">
+                    <label class="dosha-radio-label selected">
+                      <input type="radio" name="skinType" value="Combination / T-Zone" checked>
+                      <span class="dosha-radio-icon">✨</span>
+                      <span>Combination / T-Zone</span>
+                    </label>
+                    <label class="dosha-radio-label">
+                      <input type="radio" name="skinType" value="Oily & Sun-Exposed">
+                      <span class="dosha-radio-icon">🍊</span>
+                      <span>Oily &amp; Sun-Exposed</span>
+                    </label>
+                    <label class="dosha-radio-label">
+                      <input type="radio" name="skinType" value="Dry & Stretchy">
+                      <span class="dosha-radio-icon">🍂</span>
+                      <span>Dry &amp; Stretchy</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="dosha-step-card" style="margin-top:14px;">
+                  <div class="dosha-step-title"><span>3.</span> What is your main concern right now?</div>
+                  <div class="dosha-options-grid">
+                    <label class="dosha-radio-label selected">
+                      <input type="radio" name="mainConcern" value="Hair Strengthening & Moisture" checked>
+                      <span class="dosha-radio-icon">🧴</span>
+                      <span>Hair Strengthening &amp; Moisture</span>
+                    </label>
+                    <label class="dosha-radio-label">
+                      <input type="radio" name="mainConcern" value="Scalp Comfort & Balance">
+                      <span class="dosha-radio-icon">❄️</span>
+                      <span>Scalp Comfort &amp; Balance</span>
+                    </label>
+                    <label class="dosha-radio-label">
+                      <input type="radio" name="mainConcern" value="Dull Skin & Uneven Tone">
+                      <span class="dosha-radio-icon">🌟</span>
+                      <span>Sun Dullness &amp; Uneven Tone</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div style="margin-top:18px; text-align:center;">
+                  <button type="submit" class="btn-diagnose-dosha" style="width:100%;">
+                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                    <span>Generate AI Dosha Regimen &amp; Product Matches</span>
+                  </button>
+                </div>
+              </form>
+
+              <div class="dosha-result-box" id="doshaResultBox">
+                <div id="doshaResultContent"></div>
+                <div style="margin-top:16px; padding-top:12px; border-top:1px dashed var(--border-gold); text-align:center;">
+                  <a href="https://wa.me/918641033514" target="_blank" rel="noopener noreferrer" class="btn-helpline-action wa" id="btnDoshaWaReview" style="display:inline-flex;">
+                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Review this Regimen on WhatsApp (+91 8641033514)
+                  </a>
+                </div>
               </div>
             </div>
           </div>
 
-        </div>
-
-        <!-- RIGHT CARD: HUMAN AYURVEDIC SPECIALIST ON WHATSAPP -->
-        <div class="consult-card">
-          <div class="consult-card-header human-header">
-            <div class="header-brand-group">
-              <div style="width:48px; height:48px; border-radius:50%; background:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:1.5rem; box-shadow:0 4px 12px rgba(0,0,0,0.15); flex-shrink:0;">
-                🌿
-              </div>
-              <div class="consult-title-wrap">
-                <h3>Ayurvedic Herbal Care Team</h3>
-                <span class="consult-subtitle">
-                  <span class="pulse-dot"></span> Herbal Formulations &amp; Support Team
-                </span>
-              </div>
-            </div>
-            <span class="online-pill">
-              <i class="fa-brands fa-whatsapp"></i> Online
-            </span>
-          </div>
-
-          <div class="human-specialist-body">
-            <!-- Herbal Care Team Badge -->
-            <div class="herbal-team-card">
-              <div class="team-img-wrap">
-                <img src="/images/logo-center-400w.webp" alt="Ayurvedic Care Team" class="team-avatar" width="52" height="52">
-                <span class="team-status-badge"></span>
-              </div>
-              <div class="team-info">
-                <h4>Umanarayni Herbal Care Team</h4>
-                <div class="team-credentials">Authentic Herbal Formulations &amp; Regimen Support</div>
-                <div class="team-availability">
-                  <i class="fa-regular fa-clock"></i> Available Mon–Sun, 9:00 AM – 9:00 PM IST
+          <div class="consult-card">
+            <div class="consult-card-header human-header">
+              <div class="header-brand-group">
+                <div style="width:48px; height:48px; border-radius:50%; background:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:1.5rem; box-shadow:0 4px 12px rgba(0,0,0,0.15); flex-shrink:0;">🌿</div>
+                <div class="consult-title-wrap">
+                  <h3>Ayurvedic Herbal Care Team</h3>
+                  <span class="consult-subtitle">
+                    <span class="pulse-dot"></span> Herbal Formulations &amp; Support Team
+                  </span>
                 </div>
               </div>
-            </div>
-
-            <!-- Phone Callout Box -->
-            <div class="helpline-callout">
-              <div class="helpline-label">Direct WhatsApp &amp; Phone Helpline</div>
-              <a href="tel:+918641033514" class="helpline-number">+91 8641033514</a>
-              <div class="helpline-actions">
-                <a href="https://wa.me/918641033514?text=Hello%20Umanarayni!%20I%20would%20like%20guidance%20regarding%20my%20hair%20and%20skin." target="_blank" class="btn-helpline-action wa">
-                  <i class="fa-brands fa-whatsapp" style="font-size:1.1rem;"></i>
-                  <span>WhatsApp Support</span>
-                </a>
-                <a href="tel:+918641033514" class="btn-helpline-action call">
-                  <i class="fa-solid fa-phone"></i>
-                  <span>Direct Call</span>
-                </a>
-              </div>
-            </div>
-
-            <!-- Why Talk to Human Specialist -->
-            <div class="human-benefits-list">
-              <div class="human-benefit-item">
-                <div class="benefit-icon"><i class="fa-solid fa-leaf"></i></div>
-                <div class="benefit-text">
-                  <h5>Personal Scalp &amp; Skin Guidance</h5>
-                  <p>Share your hair or skin queries for 1-on-1 herbal product advice and daily rituals.</p>
-                </div>
-              </div>
-
-              <div class="human-benefit-item">
-                <div class="benefit-icon"><i class="fa-solid fa-boxes-packing"></i></div>
-                <div class="benefit-text">
-                  <h5>Direct WhatsApp Ordering &amp; Tracking</h5>
-                  <p>Place orders directly through WhatsApp, confirm PIN code delivery, and get instant updates.</p>
-                </div>
-              </div>
-
-              <div class="human-benefit-item">
-                <div class="benefit-icon"><i class="fa-solid fa-hand-holding-heart"></i></div>
-                <div class="benefit-text">
-                  <h5>Wholesale &amp; Custom Blends</h5>
-                  <p>Inquire about family care bundles, salon packages, or bulk Ayurvedic orders.</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Quick WhatsApp Launch Buttons -->
-            <div class="direct-wa-inquiries">
-              <span style="font-size:0.78rem; text-transform:uppercase; font-weight:700; color:var(--text-muted); letter-spacing:0.5px;">
-                Quick WhatsApp Questions:
+              <span class="online-pill">
+                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Online
               </span>
-              <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20I%20want%20guidance%20on%20dry%20scalp%20and%20hair%20strengthening.%20Which%20routine%20do%20you%20recommend%3F" target="_blank" class="direct-wa-btn">
-                <span>🌿 Ask About Herbal Hair Routines</span>
-                <i class="fa-brands fa-whatsapp"></i>
-              </a>
-              <a href="https://wa.me/918641033514?text=Hello%2C%20I%20want%20to%20know%20how%20to%20order%20the%20Ayurvedic%20Hair%20Oil%20and%20Shampoo%20combo." target="_blank" class="direct-wa-btn">
-                <span>📦 Order Hair Oil &amp; Shampoo Combo</span>
-                <i class="fa-brands fa-whatsapp"></i>
-              </a>
-              <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20is%20the%20Orange%20Face%20Wash%20suitable%20for%20sensitive%20skin%3F" target="_blank" class="direct-wa-btn">
-                <span>🍊 Consult on Orange Face Wash</span>
-                <i class="fa-brands fa-whatsapp"></i>
-              </a>
             </div>
 
+            <div class="human-specialist-body">
+              <div class="herbal-team-card">
+                <div class="team-img-wrap">
+                  <img src="/images/logo-center-400w.webp" alt="Ayurvedic Care Team" class="team-avatar" width="52" height="52" loading="lazy">
+                  <span class="team-status-badge"></span>
+                </div>
+                <div class="team-info">
+                  <h4>Umanarayni Herbal Care Team</h4>
+                  <div class="team-credentials">Authentic Herbal Formulations &amp; Regimen Support</div>
+                  <div class="team-availability">
+                    <i class="fa-regular fa-clock" aria-hidden="true"></i> Available Mon&ndash;Sun, 9:00 AM &ndash; 9:00 PM IST
+                  </div>
+                </div>
+              </div>
+
+              <div class="helpline-callout">
+                <div class="helpline-label">Direct WhatsApp &amp; Phone Helpline</div>
+                <a href="tel:+918641033514" class="helpline-number">+91 8641033514</a>
+                <div class="helpline-actions">
+                  <a href="https://wa.me/918641033514?text=Hello%20Umanarayni!%20I%20would%20like%20guidance%20regarding%20my%20hair%20and%20skin." target="_blank" rel="noopener noreferrer" class="btn-helpline-action wa">
+                    <i class="fa-brands fa-whatsapp" style="font-size:1.1rem;" aria-hidden="true"></i>
+                    <span>WhatsApp Support</span>
+                  </a>
+                  <a href="tel:+918641033514" class="btn-helpline-action call">
+                    <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                    <span>Direct Call</span>
+                  </a>
+                </div>
+              </div>
+
+              <div class="human-benefits-list">
+                <div class="human-benefit-item">
+                  <div class="benefit-icon"><i class="fa-solid fa-leaf" aria-hidden="true"></i></div>
+                  <div class="benefit-text">
+                    <h5>Personal Scalp &amp; Skin Guidance</h5>
+                    <p>Share your hair or skin queries for 1-on-1 herbal product advice and daily rituals.</p>
+                  </div>
+                </div>
+                <div class="human-benefit-item">
+                  <div class="benefit-icon"><i class="fa-solid fa-boxes-packing" aria-hidden="true"></i></div>
+                  <div class="benefit-text">
+                    <h5>Direct WhatsApp Ordering &amp; Tracking</h5>
+                    <p>Place orders directly through WhatsApp, confirm PIN code delivery, and get instant updates.</p>
+                  </div>
+                </div>
+                <div class="human-benefit-item">
+                  <div class="benefit-icon"><i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i></div>
+                  <div class="benefit-text">
+                    <h5>Wholesale &amp; Custom Blends</h5>
+                    <p>Inquire about family care bundles, salon packages, or bulk Ayurvedic orders.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="direct-wa-inquiries">
+                <span style="font-size:0.78rem; text-transform:uppercase; font-weight:700; color:var(--text-muted); letter-spacing:0.5px;">Quick WhatsApp Questions:</span>
+                <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20I%20want%20guidance%20on%20herbal%20hair%20routines." target="_blank" rel="noopener noreferrer" class="direct-wa-btn">
+                  <span>🌿 Ask About Herbal Hair Routines</span>
+                  <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                </a>
+                <a href="https://wa.me/918641033514?text=Hello%2C%20I%20want%20to%20order%20Ayurvedic%20Hair%20Oil%20and%20Shampoo." target="_blank" rel="noopener noreferrer" class="direct-wa-btn">
+                  <span>📦 Order Hair Oil &amp; Shampoo</span>
+                  <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                </a>
+                <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20tell%20me%20more%20about%20Orange%20Face%20Wash." target="_blank" rel="noopener noreferrer" class="direct-wa-btn">
+                  <span>🍊 Consult on Orange Face Wash</span>
+                  <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                </a>
+              </div>
+            </div>
           </div>
         </div>
+      </div>
+    </section>
+  </main>
 
+  <!-- ==================== QUICK VIEW MODAL (#quickViewModal) ==================== -->
+  <div class="dp-qv-backdrop" id="quickViewModal" hidden role="dialog" aria-modal="true" aria-labelledby="dpQvTitle">
+    <div class="dp-qv-dialog">
+      <button type="button" class="dp-qv-close" id="dpQvClose" aria-label="Close quick view">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+      <div class="dp-qv-media" id="dpQvMediaWrap">
+        <img id="dpQvImg" src="/images/hair-oil-bottle-400w.webp" alt="Product preview" width="360" height="360">
+      </div>
+      <div class="dp-qv-body">
+        <span class="dp-eyebrow" id="dpQvEyebrow">Hair Care &bull; 200 ml</span>
+        <div class="dp-title-share-row">
+          <h2 class="dp-qv-title" id="dpQvTitle">Ayurvedic Hair Oil</h2>
+          <button type="button" class="btn-share-control" id="dpQvShareBtn" data-share-id="ayurvedic-hair-oil" data-share-name="Ayurvedic Hair Oil" aria-label="Share formulation" hidden aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="18" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.3 10.9 15.7 6.2M8.3 13.1l7.4 4.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>Share</span>
+          </button>
+        </div>
+        <div id="dpQvRating" style="font-size:0.84rem; font-weight:700; color:var(--hc-deep);" hidden></div>
+        <div id="dpQvStock" style="font-size:0.8rem; font-weight:700; color:#166534;">In Stock</div>
+        <p class="dp-qv-copy" id="dpQvDesc"></p>
+        <div class="dp-herb-chips" id="dpQvChips"></div>
+        <div class="dp-slide-price-row">
+          <strong class="dp-qv-price" id="dpQvPrice">&#8377;649</strong>
+          <span class="dp-qv-mrp" id="dpQvMrp">&#8377;849</span>
+          <span class="discount-badge" id="dpQvDiscount">-24%</span>
+        </div>
+        <div class="dp-qv-actions">
+          <button type="button" class="dp-pill-primary" id="dpQvAddBtn" data-qv-add-id="ayurvedic-hair-oil">Add to Cart</button>
+          <a href="/product.html?id=ayurvedic-hair-oil" class="dp-btn-outline" id="dpQvLink">View Full Details</a>
+        </div>
       </div>
     </div>
-  </section>
+  </div>
+
+  <!-- Floating WhatsApp Consultation Button & Modal -->
   <div class="whatsapp-floating-bubble">
     <div class="whatsapp-popup-teaser" id="whatsappTeaser">
       <img src="/images/logo-center-400w.webp" alt="Ayurvedic Consultant" class="teaser-avatar" width="36" height="36" loading="lazy">
@@ -530,14 +896,12 @@
         <span class="teaser-sub">Ask any product query &bull; Online</span>
       </div>
     </div>
-
-    <button class="whatsapp-main-btn" id="whatsappFloatingBtn" title="Chat directly with Umanarayni (+91 8641033514)">
-      <i class="fa-brands fa-whatsapp"></i>
+    <button type="button" class="whatsapp-main-btn" id="whatsappFloatingBtn" title="Chat directly with Umanarayni (+91 8641033514)" aria-label="Chat on WhatsApp">
+      <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
       <span class="whatsapp-online-dot"></span>
     </button>
   </div>
 
-  <!-- WhatsApp Interactive Drawer / Modal -->
   <div class="whatsapp-modal" id="whatsappModal">
     <div class="whatsapp-modal-header">
       <div class="header-consultant-info">
@@ -547,25 +911,24 @@
           <p>Direct WhatsApp: +91 8641033514</p>
         </div>
       </div>
-      <button class="close-modal-btn" id="btnCloseWaModal">&times;</button>
+      <button type="button" class="close-modal-btn" id="btnCloseWaModal" aria-label="Close WhatsApp Drawer">&times;</button>
     </div>
 
     <div class="whatsapp-modal-body">
       <div class="chat-bubble-received">
-        Namaste! 🙏 Welcome to Umanarayni. Which personal care routine or product can we guide you with today?
+        Namaste! Welcome to Umanarayni. Which personal care routine or product can we guide you with today?
       </div>
-
       <div class="quick-questions-list">
-        <button class="quick-q-btn" data-query="Hello Umanarayni, which product is best for hair nourishment and dryness?">
+        <button type="button" class="quick-q-btn" data-query="Hello Umanarayni, which product is best for hair nourishment and dryness?">
           🌿 Best routine for dry &amp; fragile hair?
         </button>
-        <button class="quick-q-btn" data-query="Hello, I want to know about Umanarayni Ayurvedic Hair Oil ingredients and price.">
+        <button type="button" class="quick-q-btn" data-query="Hello, I want to know about Umanarayni Ayurvedic Hair Oil ingredients and price.">
           🧴 Inquire about Ayurvedic Hair Oil
         </button>
-        <button class="quick-q-btn" data-query="Hello, how does Orange Face Wash cleanse oily and sun-exposed skin?">
+        <button type="button" class="quick-q-btn" data-query="Hello, how does Orange Face Wash cleanse oily and sun-exposed skin?">
           🍊 Inquire about Orange Face Wash
         </button>
-        <button class="quick-q-btn" data-query="Hello, how can I place an order or check delivery to my PIN code?">
+        <button type="button" class="quick-q-btn" data-query="Hello, how can I place an order or check delivery to my PIN code?">
           📦 Order / Delivery Assistance
         </button>
       </div>
@@ -573,41 +936,49 @@
 
     <div class="whatsapp-modal-footer">
       <input type="text" id="waInput" class="wa-input" placeholder="Type your Ayurvedic query...">
-      <button class="wa-send-btn" id="btnWaSend">
-        <i class="fa-solid fa-paper-plane"></i>
+      <button type="button" class="wa-send-btn" id="btnWaSend" aria-label="Send WhatsApp Message">
+        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
       </button>
     </div>
   </div>
 
-  <!-- ==================== FOOTER ==================== -->
-  <footer class="main-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-brand-col">
-          <div class="footer-logo-row">
-            <img src="/images/logo-center-400w.webp" alt="Umanarayni" class="footer-logo-img" width="52" height="52">
-            <span class="footer-brand-title">UMANARAYNI</span>
+  <!-- BOTANICAL ILLUSTRATED SILHOUETTE BAND ABOVE FOOTER -->
+  <div class="dp-footer-flora-band" aria-hidden="true">
+    <svg viewBox="0 0 1440 60" preserveAspectRatio="none">
+      <path d="M0 60 L0 36 Q120 18 240 34 T480 28 T720 38 T960 22 T1200 32 T1440 24 L1440 60 Z" fill="currentColor"/>
+      <path d="M180 34 C172 16, 186 8, 196 18 C206 10, 218 20, 204 34 Z M540 28 C532 10, 548 6, 558 18 C568 12, 576 22, 562 32 Z M980 26 C970 10, 988 6, 996 18 C1006 10, 1018 22, 1004 30 Z M1260 32 C1252 14, 1270 10, 1278 22 C1288 14, 1296 26, 1284 36 Z" fill="currentColor"/>
+    </svg>
+  </div>
+
+  <!-- ==================== BOTANICAL FOOTER ==================== -->
+  <footer class="main-footer dp-footer">
+    <div class="hc-container">
+      <div class="dp-footer-grid">
+        <div>
+          <div class="dp-footer-brand"><img src="/images/logo-center-400w.webp" alt="Umanarayni" width="38" height="38" loading="lazy"><span>UMANARAYNI</span></div>
+          <p class="dp-footer-desc">Pure Nature, Pure Care. Traditional Ayurvedic hair and skin care preparations crafted with botanical integrity.</p>
+          <div class="dp-footer-help-row">
+            <a href="tel:+918641033514" class="dp-footer-pill">Call +91 8641033514</a>
+            <a href="https://wa.me/918641033514" target="_blank" rel="noopener noreferrer" class="dp-footer-pill">WhatsApp Us</a>
           </div>
-          <p class="footer-desc">
-            Traditional herbal personal care dedicated to pure nature and holistic wellness. Experience classical hair oils, herbal shampoos, and brightening botanical face cleansers.
-          </p>
-          <span class="ayush-badge" style="width:fit-content;">100% Herbal Formulations</span>
         </div>
 
         <div>
-          <h4 class="footer-col-title">Ayurvedic Formulations</h4>
-          <ul class="footer-links-list">
-            <li><a href="product.html?id=ayurvedic-hair-oil" target="_blank">Ayurvedic Hair Oil</a></li>
-            <li><a href="product.html?id=herbal-shampoo" target="_blank">Herbal Shampoo</a></li>
-            <li><a href="product.html?id=orange-face-wash" target="_blank">Orange Face Wash</a></li>
+          <h3 class="dp-footer-head">Formulations</h3>
+          <ul class="dp-footer-links">
+            <li><a href="/product.html?id=ayurvedic-hair-oil">Ayurvedic Hair Oil</a></li>
+            <li><a href="/product.html?id=herbal-shampoo">Herbal Shampoo</a></li>
+            <li><a href="/product.html?id=orange-face-wash">Orange Face Wash</a></li>
+            <li><a href="/product.html?id=pure-aloe-vera-gel">Pure Aloe Vera Gel</a></li>
+            <li><a href="/product.html?id=ayurvedic-ubtan">Ayurvedic Herbal Ubtan</a></li>
           </ul>
         </div>
 
         <div>
-          <h4 class="footer-col-title">Customer Care &amp; Legal</h4>
-          <ul class="footer-links-list">
-            <li><a href="signin.html">Ayurvedic Profile / Sign In</a></li>
-            <li><a href="cart.html">View Cart &amp; Checkout</a></li>
+          <h3 class="dp-footer-head">Customer Care &amp; Policies</h3>
+          <ul class="dp-footer-links">
+            <li><a href="/signin.html">Account &amp; Order Tracking</a></li>
+            <li><a href="/cart.html">View Cart &amp; Checkout</a></li>
             <li><a href="/privacy.html">Privacy Policy</a></li>
             <li><a href="/terms.html">Terms of Service</a></li>
             <li><a href="/shipping.html">Shipping Policy</a></li>
@@ -617,36 +988,28 @@
         </div>
 
         <div>
-          <h4 class="footer-col-title">Direct Contact</h4>
-          <div class="footer-contact-item">
-            <i class="fa-brands fa-whatsapp" style="color:var(--whatsapp-green); font-size:1.2rem;"></i>
-            <span>WhatsApp: <a href="tel:+918641033514" style="color:inherit; min-height:44px; display:inline-flex; align-items:center;"><strong>+91 8641033514</strong></a></span>
-          </div>
-          <div class="footer-contact-item">
-            <i class="fa-solid fa-envelope"></i>
-            <span>Email: <a href="mailto:Contact_67@umanarayni.com" style="color:inherit;"><strong>Contact_67@umanarayni.com</strong></a></span>
-          </div>
-          <div class="footer-contact-item">
-            <i class="fa-solid fa-clock"></i>
-            <span>Ayurvedic Support: 9:00 AM – 9:00 PM IST</span>
-          </div>
-          <div class="footer-contact-item">
-            <i class="fa-solid fa-location-dot"></i>
-            <span>Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, Madhya Pradesh - 462022</span>
-          </div>
+          <h3 class="dp-footer-head">Merchant Details</h3>
+          <p class="dp-footer-kyc">
+            Legal Name: Ajab Singh Rao (Proprietorship)<br>
+            GSTIN: 23DRLPR5566M1ZZ<br>
+            Grievance Officer: Akash Rao<br>
+            <a href="mailto:Contact_67@umanarayni.com">Contact_67@umanarayni.com</a> &bull; <a href="tel:+918641033514">+91 8641033514</a><br>
+            Support Hours: 9:00 AM &ndash; 9:00 PM IST<br>
+            Home No. 131, Old Shiv Nagar, Raisen Road, Anand Nagar, Bhopal, Madhya Pradesh - 462022
+          </p>
         </div>
       </div>
 
-      <div class="footer-bottom-bar">
-        <span>&copy; 2026 UMANARAYNI &bull; Legal Name: Ajab Singh Rao (Proprietorship) &bull; GSTIN: 23DRLPR5566M1ZZ. All Rights Reserved.</span>
-        <span>Grievance Officer: Akash Rao &bull; Classical Ayurveda</span>
+      <div class="dp-footer-bottom">
+        <span>&copy; 2026 UMANARAYNI &bull; All Rights Reserved.</span>
+        <span>External personal care use only.</span>
       </div>
     </div>
   </footer>
 
-  <!-- Floating AI Quick Assistant Button (Bottom Right) -->
-  <button class="ai-floating-assistant-btn" id="floatingAiBtn" title="Ask AI Vaidya or WhatsApp Herbal Support">
-    <i class="fa-solid fa-wand-magic-sparkles"></i>
+  <!-- Floating AI Quick Assistant Button -->
+  <button type="button" class="ai-floating-assistant-btn" id="floatingAiBtn" title="Ask AI Vaidya or WhatsApp Herbal Support" aria-label="Open AI Vaidya Assistant">
+    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
     <span class="ai-floating-badge">AI</span>
   </button>
 
@@ -663,51 +1026,49 @@
         </div>
       </div>
       <div class="ai-floating-header-actions">
-        <a href="https://wa.me/918641033514?text=Hello%20Umanarayni!%20I%20want%20to%20connect%20with%20your%20herbal%20care%20team." target="_blank" class="ai-header-wa-pill" title="Chat on WhatsApp">
-          <i class="fa-brands fa-whatsapp"></i> WhatsApp
+        <a href="https://wa.me/918641033514?text=Hello%20Umanarayni!%20I%20want%20to%20connect%20with%20your%20herbal%20care%20team." target="_blank" rel="noopener noreferrer" class="ai-header-wa-pill" title="Chat on WhatsApp">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp
         </a>
-        <button class="ai-floating-close-btn" id="btnCloseAiModal" title="Close AI Chat">&times;</button>
+        <button type="button" class="ai-floating-close-btn" id="btnCloseAiModal" title="Close AI Chat" aria-label="Close AI Chat">&times;</button>
       </div>
     </div>
 
-    <!-- Messages Container -->
     <div class="ai-floating-body" id="aiFloatingChatBody">
       <div class="chat-msg bot">
         <div class="msg-avatar">🌿</div>
         <div class="msg-content">
-          <p><strong>Namaste! 🙏 I am your AI Vaidya.</strong></p>
-          <p>Ask me any query about our Ayurvedic hair oil, herbal shampoo, orange face wash, or personal scalp &amp; skin care routines!</p>
+          <p><strong>Namaste! I am your AI Vaidya.</strong></p>
+          <p>Ask me any query about our Ayurvedic hair oil, herbal shampoo, orange face wash, or daily care routines.</p>
         </div>
       </div>
     </div>
 
-    <!-- Quick Prompt Chips -->
     <div class="ai-floating-chips">
-      <button class="ai-mini-chip" data-query="Which herbs in Umanarayni oil nourish hair roots and reduce dryness?">🌿 Hair Strength Oil</button>
-      <button class="ai-mini-chip" data-query="How does Orange Face Wash cleanse sun-exposed and oily skin?">🍊 Face Wash</button>
-      <button class="ai-mini-chip" data-query="How does Reetha and Shikakai shampoo cleanse gently?">🧴 Shampoo</button>
-      <button class="ai-mini-chip" data-query="Tell me about Brahmi & Jatamansi benefits">🌱 Brahmi Benefits</button>
+      <button type="button" class="ai-mini-chip" data-query="Which herbs in Umanarayni oil nourish hair roots and balance scalp moisture?">🌿 Hair Strength Oil</button>
+      <button type="button" class="ai-mini-chip" data-query="How does Orange Face Wash cleanse sun-exposed and oily skin?">🍊 Face Wash</button>
+      <button type="button" class="ai-mini-chip" data-query="How does Reetha and Shikakai shampoo cleanse gently?">🧴 Shampoo</button>
+      <button type="button" class="ai-mini-chip" data-query="Tell me about Brahmi & Jatamansi benefits">🌱 Brahmi Benefits</button>
     </div>
 
-    <!-- Human Herbal Support Bar -->
     <div class="ai-floating-support-bar">
       <span>Need personalized guidance?</span>
-      <a href="https://wa.me/918641033514?text=Hello%20Umanarayni!%20I%20want%20guidance%20on%20your%20herbal%20products." target="_blank">
-        <i class="fa-brands fa-whatsapp"></i> WhatsApp Herbal Support &rarr;
+      <a href="https://wa.me/918641033514?text=Hello%20Umanarayni!%20I%20want%20guidance%20on%20your%20herbal%20products." target="_blank" rel="noopener noreferrer">
+        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp Herbal Support &rarr;
       </a>
     </div>
 
-    <!-- Chat Input -->
     <div class="ai-floating-footer">
       <input type="text" id="aiFloatingInput" class="ai-floating-input" placeholder="Ask AI Vaidya anything...">
-      <button class="ai-floating-send-btn" id="aiFloatingSendBtn" title="Send Question to AI">
-        <i class="fa-solid fa-paper-plane"></i>
+      <button type="button" class="ai-floating-send-btn" id="aiFloatingSendBtn" title="Send Question to AI" aria-label="Send Question to AI">
+        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
       </button>
     </div>
   </div>
 
-  <!-- Scripts -->
-  <script src="/js/main.js?v=3.4" defer></script>
+  <!-- Scripts (deferred, strict execution order) -->
+  <script src="/js/share.js?v=1.2" defer></script>
+  <script src="/js/home-creative.js?v=1.3" defer></script>
+  <script src="/js/main.js?v=3.9" defer></script>
   <script src="/js/ai-consultant.js?v=3.0" defer></script>
 </body>
 </html>

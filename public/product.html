@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Product Details — Umanarayni Ayurveda</title>
-  <link rel="icon" type="image/png" href="/images/logo-center.png">
+  <link rel="icon" type="image/webp" href="/images/logo-center-400w.webp">
 
   <!-- Preload Above-the-Fold Fonts (Product LCP image preloaded dynamically by product.js) -->
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
@@ -12,37 +12,17 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
 
   <!-- Self-Hosted Typography & Font Awesome Icons -->
-  <link rel="stylesheet" href="/css/fonts.css?v=1.1">
+  <link rel="stylesheet" href="/css/fonts.css?v=1.3">
   <link rel="stylesheet" href="/css/fontawesome.min.css?v=1.1">
 
   <!-- Core & Product Stylesheets -->
-  <link rel="stylesheet" href="/css/style.css?v=3.3">
-  <link rel="stylesheet" href="/css/product.css?v=3.9">
-  <link rel="stylesheet" href="/css/ai-consultant.css?v=3.1">
-  <link rel="stylesheet" href="/css/mobile-system.css?v=3.9">
-  <script src="/js/mobile-nav.js?v=3.8" defer></script>
+  <link rel="stylesheet" href="/css/style.css?v=3.4">
+  <link rel="stylesheet" href="/css/product.css?v=4.2">
+  <link rel="stylesheet" href="/css/ai-consultant.css?v=3.3">
+  <link rel="stylesheet" href="/css/mobile-system.css?v=4.8">
+  <script src="/js/mobile-nav.js?v=4.0" defer></script>
 </head>
 <body class="product-page-body">
-
-  <!-- ==================== TOP ANNOUNCEMENT BAR ==================== -->
-  <div class="top-bar">
-    <div class="container top-bar-inner">
-      <div class="top-bar-left">
-        <span class="ayush-badge" id="topShippingBanner">
-          Pure Herbal Care &bull; Free Delivery Above ₹999
-        </span>
-        <div class="live-users-pill" title="Live active visitors and registered members" hidden aria-hidden="true">
-          <span class="live-pulse"></span>
-          <span><strong id="liveUsersCount">1</strong> Active Live &bull; <strong id="totalUsersCount">&mdash;</strong> Registered</span>
-        </div>
-      </div>
-      <div class="top-bar-right">
-        <a href="https://wa.me/918641033514?text=Hello%20Umanarayni%2C%20I%20have%20a%20query%20about%20this%20product." target="_blank" rel="noopener" class="top-whatsapp-link">
-          <i class="fa-brands fa-whatsapp"></i> WhatsApp Help: +91 8641033514
-        </a>
-      </div>
-    </div>
-  </div>
 
   <!-- ==================== MAIN HEADER ==================== -->
   <header class="main-header">
@@ -65,10 +45,12 @@
       <div class="nav-actions">
         <!-- Search Products Bar with Live Dropdown -->
         <div class="search-bar-wrap">
-          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </span>
           <input type="text" id="globalSearchInput" class="search-input" placeholder="Search products..." autocomplete="off" aria-label="Search Ayurvedic Products">
           <button type="button" id="searchClearBtn" class="search-clear-btn" title="Clear search" aria-label="Clear search">
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
           <div id="searchResultsDropdown" class="search-results-dropdown" style="display:none;" role="listbox"></div>
         </div>
@@ -173,7 +155,13 @@
       <!-- MIDDLE COLUMN: PRODUCT INFO & SPECS -->
       <div class="product-info-col">
         <a href="index.html" class="store-brand-link">Visit the Umanarayni Official Store</a>
-        <h1 class="product-main-title" id="productTitle">Loading Product...</h1>
+        <div class="product-title-share-row">
+          <h1 class="product-main-title" id="productTitle">Loading Product...</h1>
+          <button type="button" class="btn-share-control" id="productShareBtn" data-share-id="" aria-label="Share this formulation" hidden aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="18" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.3 10.9 15.7 6.2M8.3 13.1l7.4 4.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>Share</span>
+          </button>
+        </div>
         <p class="product-sub-title" id="productSubtitle"></p>
 
         <!-- Ratings (data-driven only; placeholder reserves layout space to prevent CLS) -->
@@ -212,8 +200,8 @@
               <div class="offer-desc">Free Neem Wood Detangling Comb with this order today.</div>
             </div>
             <div class="offer-card">
-              <div class="offer-title">Free Shipping</div>
-              <div class="offer-desc">Free standard delivery on all orders across India.</div>
+              <div class="offer-title">Direct Herbal Support</div>
+              <div class="offer-desc">Questions before ordering? Call or WhatsApp <strong>+91 8641033514</strong> (9 AM &ndash; 9 PM).</div>
             </div>
           </div>
         </div>
@@ -261,7 +249,7 @@
         <!-- Pincode Delivery Check -->
         <div class="delivery-estimate-block">
           <div id="pincodeResultMsg">
-            <span class="delivery-free">Free Delivery Above ₹999</span> (₹100 standard shipping below ₹999).
+            Enter your 6-digit PIN code to check estimated dispatch &amp; delivery.
           </div>
           <div class="pincode-checker-wrap">
             <input type="text" id="pincodeInput" class="pincode-input" inputmode="numeric" pattern="[0-9]{6}" autocomplete="postal-code" placeholder="Enter 6-digit PIN" maxlength="6" aria-label="Delivery PIN code">
@@ -611,7 +599,8 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="/js/product.js?v=3.12" defer></script>
+  <script src="/js/share.js?v=1.2" defer></script>
+  <script src="/js/product.js?v=3.15" defer></script>
   <script src="/js/ai-consultant.js?v=3.0" defer></script>
 
 </body>

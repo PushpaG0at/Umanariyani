@@ -69,6 +69,9 @@ async function loadShippingConfig() {
   try {
     const res = await fetch('/api/config');
     const cfg = await res.json();
+    if (window.UM_SHARE && typeof window.UM_SHARE.setShareEnabled === 'function') {
+      window.UM_SHARE.setShareEnabled(Boolean(cfg && cfg.shareEnabled), { fromConfig: true });
+    }
     if (cfg && Number.isFinite(Number(cfg.freeShippingThreshold))) {
       freeShippingThreshold = Number(cfg.freeShippingThreshold);
     }
@@ -77,7 +80,7 @@ async function loadShippingConfig() {
     }
     const resultMsg = document.getElementById('pincodeResultMsg');
     if (resultMsg && !document.getElementById('pincodeInput')?.value) {
-      resultMsg.innerHTML = `<span class="delivery-free">Free Delivery Above ₹${freeShippingThreshold}</span> (₹${standardShippingFee} standard shipping below ₹${freeShippingThreshold}).`;
+      resultMsg.textContent = 'Enter your 6-digit PIN code to check estimated dispatch & delivery.';
     }
     const deliveryFeeRule = document.getElementById('tabDeliveryFeeRule');
     if (deliveryFeeRule) {
@@ -170,9 +173,24 @@ function renderProductPage(p) {
   document.getElementById('breadcrumbCategory').textContent = p.category;
   document.getElementById('breadcrumbProduct').textContent = p.name;
 
-  // Title & Subtitle
+  // Title, Share Control & Subtitle
   document.getElementById('productTitle').textContent = p.name;
   document.getElementById('productSubtitle').textContent = p.subtitle || '';
+  const shareBtn = document.getElementById('productShareBtn');
+  if (shareBtn) {
+    shareBtn.setAttribute('data-share-id', p.id);
+    shareBtn.setAttribute('data-share-name', p.name);
+    shareBtn.setAttribute('aria-label', `Share ${p.name}`);
+    const shareOn = Boolean(window.UM_SHARE && typeof window.UM_SHARE.isShareEnabled === 'function' && window.UM_SHARE.isShareEnabled());
+    shareBtn.hidden = !shareOn;
+    shareBtn.setAttribute('aria-hidden', shareOn ? 'false' : 'true');
+  }
+  if (window.UM_SHARE) {
+    window.UM_SHARE.registerProducts([p]);
+    if (typeof window.UM_SHARE.applyShareVisibility === 'function') {
+      window.UM_SHARE.applyShareVisibility();
+    }
+  }
 
   // Rating Stars (strictly data-driven; hide stars cleanly and show product prompt when 0 reviews)
   const ratingBar = document.getElementById('amazonRatingBar');
@@ -1221,7 +1239,7 @@ function setupSearch() {
 
   input.addEventListener('input', (e) => {
     const q = e.target.value.trim();
-    if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+    if (clearBtn) clearBtn.style.display = q ? 'inline-flex' : 'none';
 
     clearTimeout(debounceTimer);
     if (!q) {

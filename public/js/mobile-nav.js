@@ -66,7 +66,7 @@
   };
 
   async function syncAnnouncementFromConfig() {
-    const els = document.querySelectorAll('#topShippingBanner, .config-shipping-announcement');
+    const els = document.querySelectorAll('.checkout-shipping-announcement');
     if (els.length === 0) return;
     try {
       const res = await fetch('/api/config');
@@ -74,7 +74,7 @@
       const cfg = await res.json();
       const threshold = Number(cfg?.freeShippingThreshold);
       if (Number.isFinite(threshold) && threshold > 0) {
-        const msg = `Pure Herbal Care • Free Delivery Above ₹${threshold}`;
+        const msg = `Free Delivery Above ₹${threshold}`;
         els.forEach((el) => {
           el.textContent = msg;
         });
@@ -114,6 +114,17 @@
         </button>
       </div>
       <nav class="mobile-drawer-body">
+        <form class="mobile-drawer-search" id="mobileDrawerSearchForm" role="search">
+          <div class="search-bar-wrap">
+            <span class="search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </span>
+            <input type="search" id="drawerSearchInput" class="search-input" placeholder="Search products..." autocomplete="off" aria-label="Search Ayurvedic Products">
+            <button type="button" id="drawerSearchClearBtn" class="search-clear-btn" title="Clear search" aria-label="Clear search">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+        </form>
         <a href="/index.html" class="mobile-drawer-link">
           <span class="mobile-drawer-link-left"><i class="fa-solid fa-house"></i> Home</span>
           <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
@@ -223,6 +234,40 @@
         closeDrawer();
       }
     });
+
+    const drawerSearchForm = document.getElementById('mobileDrawerSearchForm');
+    const drawerSearchInput = document.getElementById('drawerSearchInput');
+    const drawerSearchClearBtn = document.getElementById('drawerSearchClearBtn');
+    if (drawerSearchInput) {
+      drawerSearchInput.addEventListener('input', () => {
+        if (drawerSearchClearBtn) {
+          drawerSearchClearBtn.style.display = drawerSearchInput.value ? 'inline-flex' : 'none';
+        }
+      });
+    }
+    if (drawerSearchClearBtn && drawerSearchInput) {
+      drawerSearchClearBtn.addEventListener('click', () => {
+        drawerSearchInput.value = '';
+        drawerSearchClearBtn.style.display = 'none';
+        drawerSearchInput.focus();
+      });
+    }
+    if (drawerSearchForm && drawerSearchInput) {
+      drawerSearchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = drawerSearchInput.value.trim();
+        if (!q) return;
+        closeDrawer();
+        const liveHomeInput = document.getElementById('mobileSearchInput') || document.getElementById('globalSearchInput');
+        if (liveHomeInput && typeof window.loadProducts === 'function') {
+          liveHomeInput.value = q;
+          liveHomeInput.dispatchEvent(new Event('input', { bubbles: true }));
+          document.getElementById('productsSection')?.scrollIntoView({ behavior: 'smooth' });
+        } else {
+          window.location.href = `/index.html?search=${encodeURIComponent(q)}`;
+        }
+      });
+    }
   }
 
   function syncHeaderCartAndUser() {

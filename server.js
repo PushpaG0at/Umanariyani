@@ -558,11 +558,13 @@ app.get(['/api/config', '/api/checkout/config'], (req, res) => {
   const shippingConfig = getShippingConfig();
   const upiVpa = (process.env.UPI_VPA || '').trim();
   const upiPayeeName = (process.env.UPI_PAYEE_NAME || '').trim();
+  const shareEnabled = ['true', '1', 'yes'].includes(String(process.env.SHARE_ENABLED || '').trim().toLowerCase());
   const payload = {
     success: true,
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '1x00000000000000000000AA',
     env: process.env.NODE_ENV || 'development',
     phonepeEnabled: paymentGateway.isEnabled(),
+    shareEnabled,
     freeShippingThreshold: shippingConfig.freeShippingThreshold,
     shippingFee: shippingConfig.shippingFee
   };

@@ -1226,8 +1226,8 @@ body.keyboard-open .mobile-sticky-action-bar {
   .main-image-stage {
     height: auto;
     aspect-ratio: 1 / 1;
-    max-width: 248px;
-    max-height: 248px;
+    max-width: 184px;
+    max-height: 184px;
     margin: 0 auto;
     padding: 0;
     cursor: default;
@@ -1276,15 +1276,15 @@ body.keyboard-open .mobile-sticky-action-bar {
   }
   .gallery-dots {
     display: flex;
-    margin-top: 4px;
+    margin-top: 0;
     min-height: 44px;
   }
   .gallery-guarantee-badges {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
-    margin-top: 8px;
-    padding: 8px 6px;
+    margin-top: 2px;
+    padding: 6px;
   }
   .guarantee-badge-item span {
     font-size: 0.68rem;
@@ -1301,7 +1301,7 @@ body.keyboard-open .mobile-sticky-action-bar {
   .deal-price {
     font-size: 1.5rem;
   }
-  .mobile-sticky-action-bar {
+  body.scroll-past-hero .mobile-sticky-action-bar {
     display: flex;
   }
   .mobile-sticky-action-bar .btn-amazon-whatsapp,

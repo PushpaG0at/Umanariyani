@@ -64,6 +64,7 @@ jobs:
           ADMIN_ALERT_EMAIL=test_alert@umanarayni.com
           ADMIN_EMAIL=admin@umanarayni.com,ci-admin-2@umanarayni-test.com
           PHONEPE_ENABLED=false
+          SHARE_ENABLED=false
           FREE_SHIPPING_THRESHOLD=999
           STANDARD_SHIPPING_FEE=100
           ENABLE_SENTRY=false
@@ -72,6 +73,9 @@ jobs:
 
       - name: Step 1 - Content Security Policy (CSP) & Lint Audit
         run: npm run lint
+
+      - name: Step 1b - Product-to-Stage Contrast Audit
+        run: npm run check:product-contrast
 
       - name: Step 2 - Database Idempotent Migrations
         run: npm run migrate
@@ -127,6 +131,12 @@ jobs:
           # Execute full integration API tests against live server
           npm run test:api
 
+          # Execute UI geometry checks across mobile, tablet and desktop viewports
+          npm run check:ui-geometry -- --url=http://127.0.0.1:3000
+
           # Gracefully terminate background server
           kill $SERVER_PID || true
           echo "Background Express server stopped."
+
+      - name: Step 10 - Share Feature Flag Dual-State E2E Tests
+        run: npm run test:share-flag

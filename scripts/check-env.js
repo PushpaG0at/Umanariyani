@@ -240,6 +240,12 @@ function runEnvCheck() {
   }
   console.log(`   ${upiPayeeName ? '✅' : 'ℹ️ '} UPI_PAYEE_NAME: ${upiPayeeName ? 'CONFIGURED' : 'NOT SET (optional)'}`);
 
+  // 8. Optional Product Share Feature Flag (default false until SSR share previews deploy)
+  console.log('\n8. Storefront Share Feature Flag (Optional):');
+  const rawShareEnabled = (process.env.SHARE_ENABLED || '').trim().toLowerCase();
+  const isShareOn = ['true', '1', 'yes'].includes(rawShareEnabled);
+  console.log(`   ℹ️  SHARE_ENABLED: ${isShareOn ? 'true (product & quick-view share controls visible)' : 'false (default; share controls hidden)'}`);
+
   console.log('\n================================================================');
   if (hasErrors) {
     console.error('❌ ENVIRONMENT AUDIT FAILED');
