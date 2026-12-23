@@ -140,3 +140,6 @@ jobs:
 
       - name: Step 10 - Share Feature Flag Dual-State E2E Tests
         run: npm run test:share-flag
+
+      - name: Step 11 - Fresh-Clone Home Page & Zero-404 Integrity Test
+        run: npm run test:fresh-clone

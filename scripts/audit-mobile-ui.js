@@ -372,7 +372,7 @@ async function collectPageMetrics(cdp, slug, width) {
 
     // (b) Decorative / child containment inside card, tile and slide stage containers
     const stageContainers = Array.from(
-      document.querySelectorAll('.dp-cat-card, .dp-cat-stage, .product-card.dp-card, .dp-card-media, .dp-scene-stage, .dp-qv-media, .dp-reel-card, .dp-reel-poster, .dp-hero-slide.is-active')
+      document.querySelectorAll('.dp-cat-card, .dp-cat-stage, .product-card.dp-card, .dp-card-media, .dp-qv-media, .dp-reel-card, .dp-reel-poster, .dp-banner-frame')
     ).filter(isVisible);
     let stageContainersChecked = 0;
     let decorElementsChecked = 0;
@@ -380,9 +380,9 @@ async function collectPageMetrics(cdp, slug, width) {
     for (const box of stageContainers) {
       stageContainersChecked += 1;
       const cr = box.getBoundingClientRect();
-      const children = box.matches('.dp-hero-slide.is-active')
-        ? Array.from(box.querySelectorAll('.dp-scene-orb, .dp-gold-draw-line, .dp-motif, .dp-banner-frame img'))
-        : Array.from(box.querySelectorAll(':scope > *, :scope > .dp-cat-stage > *, :scope > .dp-card-media > *, .dp-cat-disc, .dp-card-arch, .dp-card-sprig, .dp-corner-foil, .dp-scene-disc, .dp-bottle-shadow, img'));
+      const children = box.matches('.dp-banner-frame')
+        ? Array.from(box.querySelectorAll('img'))
+        : Array.from(box.querySelectorAll(':scope > *, :scope > .dp-cat-stage > *, :scope > .dp-card-media > *, .dp-cat-disc, .dp-card-arch, .dp-card-sprig, .dp-corner-foil, img'));
       const seen = new Set();
       for (const el of children) {
         if (seen.has(el) || el === box || !isVisible(el)) continue;
@@ -501,36 +501,69 @@ async function collectPageMetrics(cdp, slug, width) {
       }
     });
 
-    // (e) Slide 1 hero full-bleed & aspect-ratio check on home page
+    // (e) Static hero banner framing, width cap (<= 1.25x native), ambient wings & CTA bar check
     let heroChecked = 0;
     const heroFails = [];
     if (${JSON.stringify(slug)} === 'home') {
       const heroBox = document.getElementById('heroSlider');
-      const heroImg = document.querySelector('.dp-slide--brand-banner .dp-banner-img');
-      if (!heroBox || !heroImg) {
+      const heroStage = document.getElementById('dpHeroStage');
+      const heroFrame = document.getElementById('heroBannerFrame');
+      const heroImg = document.getElementById('heroBannerImg');
+      const heroAmb = document.getElementById('heroAmbientImg');
+      const heroCta = document.getElementById('heroCtaLink');
+      if (!heroBox || !heroStage || !heroFrame || !heroImg || !heroCta) {
         heroChecked += 1;
-        heroFails.push({ reason: 'missing Slide 1 hero element' });
+        heroFails.push({ reason: 'missing static hero banner or CTA element' });
       } else {
         heroChecked += 1;
-        const hr = heroBox.getBoundingClientRect();
+        const sr = heroStage.getBoundingClientRect();
+        const fr = heroFrame.getBoundingClientRect();
         const ir = heroImg.getBoundingClientRect();
+        const cr = heroCta.getBoundingClientRect();
         const stImg = getComputedStyle(heroImg);
+        const capW = parseFloat(getComputedStyle(heroBox).getPropertyValue('--hero-cap-w')) || 1280;
         const naturalRatio = heroImg.naturalHeight > 0 ? heroImg.naturalWidth / heroImg.naturalHeight : 0;
         const renderedRatio = ir.height > 0 ? ir.width / ir.height : 0;
-        const widthGap = Math.abs(ir.width - hr.width);
-        const heightGap = Math.abs(ir.height - hr.height);
         const ratioDiff = Math.abs(renderedRatio - naturalRatio);
+        if (!heroImg.complete || heroImg.naturalWidth === 0 || ir.height < 120) {
+          heroFails.push({ reason: 'Hero banner failed to load or collapsed height', imgH: Math.round(ir.height), natW: heroImg.naturalWidth });
+        }
         if (stImg.objectFit !== 'cover') {
-          heroFails.push({ reason: 'Slide 1 object-fit must be cover', objectFit: stImg.objectFit });
+          heroFails.push({ reason: 'Hero banner object-fit must be cover', objectFit: stImg.objectFit });
         }
-        if (widthGap > 2 || ir.left > hr.left + 1.5 || ir.right < hr.right - 1.5) {
-          heroFails.push({ reason: 'Slide 1 does not fill 100% of hero width', imgW: Math.round(ir.width), heroW: Math.round(hr.width) });
+        if (!naturalRatio || ratioDiff > 0.025) {
+          heroFails.push({ reason: 'Hero banner rendered ratio differs from natural ratio', renderedRatio: Number(renderedRatio.toFixed(4)), naturalRatio: Number(naturalRatio.toFixed(4)) });
         }
-        if (vw > 768 && heightGap > 2) {
-          heroFails.push({ reason: 'Slide 1 desktop height leaves bottom/top strip', imgH: Math.round(ir.height), heroH: Math.round(hr.height) });
+        if (sr.width <= capW + 2) {
+          if (Math.abs(ir.width - sr.width) > 2 || ir.left > sr.left + 1.5 || ir.right < sr.right - 1.5) {
+            heroFails.push({ reason: 'Hero banner must fill 100% width when viewport <= cap', imgW: Math.round(ir.width), heroW: Math.round(sr.width), capW });
+          }
+        } else {
+          if (ir.width > capW + 2) {
+            heroFails.push({ reason: 'Hero banner exceeds 1.25x native width cap', imgW: Math.round(ir.width), capW });
+          }
+          const leftMargin = ir.left - sr.left;
+          const rightMargin = sr.right - ir.right;
+          if (Math.abs(leftMargin - rightMargin) > 3) {
+            heroFails.push({ reason: 'Hero banner not centered above width cap', left: Math.round(leftMargin), right: Math.round(rightMargin) });
+          }
+          if (!heroAmb || !heroAmb.complete || heroAmb.naturalWidth === 0) {
+            heroFails.push({ reason: 'Blurred ambient wing image failed to load on wide screen' });
+          } else {
+            const ar = heroAmb.getBoundingClientRect();
+            if (ar.width < sr.width - 2 || ar.height < sr.height - 2) {
+              heroFails.push({ reason: 'Blurred ambient backdrop does not fill hero stage', imgW: Math.round(ar.width), heroW: Math.round(sr.width), imgH: Math.round(ar.height), heroH: Math.round(sr.height) });
+            }
+          }
         }
-        if (vw <= 1440 && (!naturalRatio || ratioDiff > 0.02)) {
-          heroFails.push({ reason: 'Slide 1 rendered ratio differs from natural ratio', renderedRatio: Number(renderedRatio.toFixed(4)), naturalRatio: Number(naturalRatio.toFixed(4)) });
+        if (cr.height < 43.5) {
+          heroFails.push({ reason: 'Hero CTA height < 44px', imgH: Math.round(cr.height), heroH: 44 });
+        }
+        if (cr.top < fr.bottom - 1.5) {
+          heroFails.push({ reason: 'Hero CTA overlaps banner image instead of sitting cleanly beneath it', top: Math.round(cr.top), bannerBottom: Math.round(fr.bottom) });
+        }
+        if (vw <= 768 && cr.width < sr.width - 36) {
+          heroFails.push({ reason: 'Mobile hero CTA should span full width under banner', imgW: Math.round(cr.width), heroW: Math.round(sr.width) });
         }
       }
     }
