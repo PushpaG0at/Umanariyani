@@ -1,7 +1,7 @@
 /**
- * UMANARAYNI AYURVEDA — CREATIVE BOTANICAL HOME INTERACTIONS
+ * UMANARAYNI AYURVEDA — HOME BANNER, SCROLL MOTION & QUICK VIEW INTERACTIONS
  * Strict CSP-compliant external module. Manages:
- * - Hero Slider (Slide 1 v2 image-only + Slides 2-4 scene placeholders/real overrides)
+ * - Single static hero banner sizing (capped at 1.25x nativeWidth with blurred wide wings)
  * - Auto Lite Mode detection (prefers-reduced-motion, Save-Data, slow connections)
  * - Watch & Shop slot visibility & editorial photo slot hydration from hero-slides.json
  * - Bidirectional scroll parallax, Eight Sacred Herbs directional marquee
@@ -11,11 +11,11 @@
   'use strict';
 
   const hero = document.getElementById('heroSlider');
-  const slides = Array.from(document.querySelectorAll('.dp-hero-slide'));
-  const dots = Array.from(document.querySelectorAll('.dp-dot'));
-  const prevBtn = document.getElementById('heroPrev');
-  const nextBtn = document.getElementById('heroNext');
-  const toggleBtn = document.getElementById('heroToggle');
+  const heroStage = document.getElementById('dpHeroStage');
+  const heroFrame = document.getElementById('heroBannerFrame');
+  const heroImg = document.getElementById('heroBannerImg');
+  const heroAmbient = document.getElementById('heroAmbientImg');
+  const heroCta = document.getElementById('heroCtaLink');
   const marqueeTrack = document.getElementById('dpHerbMarqueeTrack');
   const herbsBand = document.getElementById('herbsPhilosophy');
   const reelsSection = document.getElementById('watchAndShopSection');
@@ -37,123 +37,87 @@
     document.body.classList.add('dp-lite-mode');
   }
 
-  let currentSlide = 0;
-  let autoplayId = null;
-  let isPaused = false;
+  let configuredCapWidth = 1280;
   let lastQvTrigger = null;
   let activeQvProductId = null;
 
-  function hydrateSlideImages(slideEl) {
-    if (!slideEl) return;
-    slideEl.querySelectorAll('img[data-lazy-src]').forEach((img) => {
-      if (!img.getAttribute('src')) {
-        img.setAttribute('src', img.getAttribute('data-lazy-src'));
-        const ss = img.getAttribute('data-lazy-srcset');
-        if (ss) img.setAttribute('srcset', ss);
+  function syncHeroCap() {
+    if (!hero || !heroStage || !heroFrame) return;
+    hero.style.setProperty('--hero-cap-w', `${configuredCapWidth}px`);
+    const stageW = heroStage.clientWidth || 0;
+    const frameW = heroFrame.clientWidth || 0;
+    const isDesktop = window.innerWidth > 768;
+    hero.classList.toggle('is-capped', isDesktop && stageW > frameW + 2);
+  }
+
+  function applyHeroConfigData(data) {
+    if (!data || typeof data !== 'object') return;
+
+    const activeReels = Array.isArray(data.reels)
+      ? data.reels.filter((r) => r && r.active !== false)
+      : [];
+    if (reelsSection) reelsSection.hidden = activeReels.length === 0;
+    if (reelsWaveAfter) reelsWaveAfter.hidden = activeReels.length === 0;
+    if (heroWaveAfter) heroWaveAfter.hidden = activeReels.length > 0;
+
+    if (data.hero && typeof data.hero === 'object') {
+      const h = data.hero;
+      const d = h.desktopImage || {};
+      const m = h.mobileImage || {};
+      const nativeW = Number(d.nativeWidth) || 0;
+      const capW = Number(d.maxDisplayWidth) || (nativeW > 0 ? Math.round(nativeW * 1.25) : 1280);
+      if (capW > 0) {
+        configuredCapWidth = capW;
       }
-    });
-  }
 
-  function goToSlide(index) {
-    if (slides.length === 0) return;
-    const targetIdx = (index + slides.length) % slides.length;
-    if (targetIdx === currentSlide && slides[currentSlide].classList.contains('is-active')) return;
-    currentSlide = targetIdx;
-    hydrateSlideImages(slides[currentSlide]);
-    slides.forEach((s, i) => {
-      const active = i === currentSlide;
-      s.classList.toggle('is-active', active);
-      s.setAttribute('aria-hidden', String(!active));
-    });
-    dots.forEach((d, i) => {
-      const active = i === currentSlide;
-      d.classList.remove('is-active');
-      void d.offsetWidth;
-      d.classList.toggle('is-active', active);
-      d.setAttribute('aria-selected', String(active));
-    });
-  }
+      const dWidths = Array.isArray(d.widths) && d.widths.length ? d.widths : [];
+      const mWidths = Array.isArray(m.widths) && m.widths.length ? m.widths : [];
+      const desktopSrcEl = heroFrame?.querySelector('source');
 
-  function stopAutoplay() {
-    isPaused = true;
-    if (hero) hero.classList.add('is-paused');
-    if (autoplayId) {
-      clearInterval(autoplayId);
-      autoplayId = null;
-    }
-    if (toggleBtn) {
-      toggleBtn.textContent = 'Play';
-      toggleBtn.setAttribute('aria-pressed', 'true');
-    }
-  }
-
-  function startAutoplay() {
-    if (isLiteMode || document.hidden || autoplayId || slides.length <= 1) return;
-    isPaused = false;
-    if (hero) hero.classList.remove('is-paused');
-    autoplayId = setInterval(() => goToSlide(currentSlide + 1), 7000);
-    if (toggleBtn) {
-      toggleBtn.textContent = 'Pause';
-      toggleBtn.setAttribute('aria-pressed', 'false');
-    }
-  }
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopAutoplay();
-    else if (!isLiteMode && toggleBtn?.getAttribute('aria-pressed') !== 'true') startAutoplay();
-  });
-
-  if (prevBtn) prevBtn.addEventListener('click', () => { stopAutoplay(); goToSlide(currentSlide - 1); });
-  if (nextBtn) nextBtn.addEventListener('click', () => { stopAutoplay(); goToSlide(currentSlide + 1); });
-  dots.forEach((d) => {
-    d.addEventListener('click', () => {
-      stopAutoplay();
-      goToSlide(Number(d.getAttribute('data-goto')) || 0);
-    });
-  });
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      if (isPaused || !autoplayId) startAutoplay();
-      else stopAutoplay();
-    });
-  }
-
-  if (hero) {
-    hero.addEventListener('mouseenter', () => { if (autoplayId) stopAutoplay(); });
-    hero.addEventListener('mouseleave', () => {
-      if (!isLiteMode && toggleBtn?.getAttribute('aria-pressed') !== 'true') startAutoplay();
-    });
-    hero.addEventListener('focusin', () => { if (autoplayId) stopAutoplay(); });
-    hero.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') { stopAutoplay(); goToSlide(currentSlide - 1); }
-      if (e.key === 'ArrowRight') { stopAutoplay(); goToSlide(currentSlide + 1); }
-    });
-    let swipeStartX = 0;
-    let swipeStartY = 0;
-    hero.addEventListener('touchstart', (e) => {
-      stopAutoplay();
-      if (e.touches?.[0]) {
-        swipeStartX = e.touches[0].clientX;
-        swipeStartY = e.touches[0].clientY;
+      if (desktopSrcEl && d.base && dWidths.length > 0) {
+        const ext = d.format || 'webp';
+        desktopSrcEl.srcset = dWidths.map((w) => `${d.base}-${w}w.${ext} ${w}w`).join(', ');
+        desktopSrcEl.sizes = `(min-width: ${configuredCapWidth + 1}px) ${configuredCapWidth}px, 100vw`;
+        if (nativeW > 0) desktopSrcEl.setAttribute('width', String(nativeW));
+        if (Number(d.nativeHeight) > 0) desktopSrcEl.setAttribute('height', String(d.nativeHeight));
       }
-    }, { passive: true });
-    hero.addEventListener('touchend', (e) => {
-      if (!e.changedTouches?.[0]) return;
-      const dx = e.changedTouches[0].clientX - swipeStartX;
-      const dy = e.changedTouches[0].clientY - swipeStartY;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.15) {
-        goToSlide(dx < 0 ? currentSlide + 1 : currentSlide - 1);
+
+      if (heroImg && m.base && mWidths.length > 0) {
+        const mExt = m.format || 'webp';
+        heroImg.srcset = mWidths.map((w) => `${m.base}-${w}w.${mExt} ${w}w`).join(', ');
+        heroImg.src = `${m.base}-${mWidths[mWidths.length - 1]}w.${mExt}`;
+        if (Number(m.nativeWidth) > 0) heroImg.setAttribute('width', String(m.nativeWidth));
+        if (Number(m.nativeHeight) > 0) heroImg.setAttribute('height', String(m.nativeHeight));
       }
-    }, { passive: true });
+
+      if (heroImg && h.alt) heroImg.alt = String(h.alt);
+      if (heroAmbient && d.ambient) heroAmbient.src = String(d.ambient);
+      if (heroCta && h.button) {
+        if (h.button.label) heroCta.textContent = String(h.button.label);
+        if (h.button.href) heroCta.href = String(h.button.href);
+      }
+
+      syncHeroCap();
+    }
+
+    if (Array.isArray(data.editorialSlots)) {
+      const rootedSlot = data.editorialSlots.find((s) => s && s.id === 'rooted-ayurveda');
+      const rootedWrap = document.getElementById('rootedSlotsWrap');
+      const rootedGrid = document.getElementById('rootedGrid');
+      const rootedImg = document.getElementById('rootedSlotMainImg');
+      if (rootedSlot && rootedSlot.imageSrc && rootedWrap && rootedImg) {
+        rootedImg.src = rootedSlot.imageSrc;
+        rootedWrap.hidden = false;
+        rootedGrid?.classList.remove('dp-rooted-grid--textonly');
+      } else if (rootedWrap) {
+        rootedWrap.hidden = true;
+        rootedGrid?.classList.add('dp-rooted-grid--textonly');
+      }
+    }
   }
 
   let herbsInView = false;
   if ('IntersectionObserver' in window) {
-    if (hero) {
-      new IntersectionObserver((entries) => {
-        hero.classList.toggle('is-offscreen', !entries[0].isIntersecting);
-      }, { threshold: 0.05 }).observe(hero);
-    }
     if (herbsBand) {
       new IntersectionObserver((entries) => {
         herbsInView = entries[0].isIntersecting;
@@ -187,10 +151,6 @@
     else if (nowY > lastScrollY + 1) marqueeDir = -1;
     lastScrollY = nowY;
     const vh = window.innerHeight || 800;
-    if (hero) {
-      const hr = hero.getBoundingClientRect();
-      hero.style.setProperty('--sp', Math.max(-1, Math.min(1, (-hr.top) / Math.max(1, hr.height * 0.65))).toFixed(3));
-    }
     scrollEls.forEach((el) => {
       const r = el.getBoundingClientRect();
       el.style.setProperty('--p', Math.max(0, Math.min(1, (vh - r.top) / (vh + r.height))).toFixed(3));
@@ -203,6 +163,8 @@
       requestAnimationFrame(updateParallax);
     }
   }, { passive: true });
+
+  window.addEventListener('resize', syncHeroCap, { passive: true });
 
   function tickMarquee() {
     if (marqueeTrack && herbsInView && !isLiteMode) {
@@ -217,26 +179,6 @@
     requestAnimationFrame(tickMarquee);
   }
   if (marqueeTrack && !isLiteMode) requestAnimationFrame(tickMarquee);
-
-  if (hero && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
-    let ptrPending = false;
-    let mx = 0;
-    let my = 0;
-    hero.addEventListener('pointermove', (e) => {
-      if (isLiteMode) return;
-      const rect = hero.getBoundingClientRect();
-      mx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-      my = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-      if (!ptrPending) {
-        ptrPending = true;
-        requestAnimationFrame(() => {
-          ptrPending = false;
-          hero.style.setProperty('--mx', mx.toFixed(3));
-          hero.style.setProperty('--my', my.toFixed(3));
-        });
-      }
-    }, { passive: true });
-  }
 
   function flyLeafToCart(sourceEl) {
     const cartLink = document.querySelector('a[href="cart.html"], .btn-icon');
@@ -401,16 +343,6 @@
       return;
     }
 
-    const heroAddBtn = e.target.closest('[data-hero-add-id]');
-    if (heroAddBtn) {
-      e.preventDefault();
-      const pid = heroAddBtn.getAttribute('data-hero-add-id');
-      if (pid && window.UM_HOME_CATALOG?.adjustCartQty) {
-        window.UM_HOME_CATALOG.adjustCartQty(pid, 1, heroAddBtn);
-      }
-      return;
-    }
-
     const catJumpEl = e.target.closest('[data-cat-jump]');
     if (catJumpEl) {
       const cat = catJumpEl.getAttribute('data-cat-jump') || 'all';
@@ -436,107 +368,15 @@
     }
   });
 
-  function syncProductPrices(products) {
-    if (!Array.isArray(products)) return;
-    products.forEach((p) => {
-      const slideEl = document.querySelector(`.dp-hero-slide[data-slide-id="${CSS.escape(String(p.id))}"]`);
-      if (!slideEl) return;
-      const priceEl = slideEl.querySelector('.dp-slide-price');
-      const mrpEl = slideEl.querySelector('.dp-slide-mrp');
-      const saveEl = slideEl.querySelector('.dp-slide-save');
-      const addBtn = slideEl.querySelector('[data-hero-add-id]');
-      const priceNum = Number(p.price);
-      const mrpNum = Number(p.mrp);
-      const hasDiscount = Number.isFinite(mrpNum) && mrpNum > priceNum;
-      const pct = Number(p.discountPercent) || (hasDiscount ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0);
-      if (priceEl && Number.isFinite(priceNum)) priceEl.textContent = `\u20B9${priceNum}`;
-      if (mrpEl) {
-        mrpEl.textContent = hasDiscount ? `\u20B9${mrpNum}` : '';
-        mrpEl.hidden = !hasDiscount;
-      }
-      if (saveEl) {
-        saveEl.textContent = pct > 0 ? `-${pct}%` : '';
-        saveEl.hidden = !(hasDiscount && pct > 0);
-      }
-      if (addBtn) {
-        const inStock = p.inStock !== false && p.inStock !== 0;
-        addBtn.disabled = !inStock;
-        addBtn.textContent = inStock ? 'Add to cart' : 'Out of stock';
-      }
-    });
-    refreshQuickViewCta();
-  }
-
-  function applyHeroConfigData(data) {
-    if (!data || typeof data !== 'object') return;
-
-    const activeReels = Array.isArray(data.reels)
-      ? data.reels.filter((r) => r && r.active !== false)
-      : [];
-    if (reelsSection) reelsSection.hidden = activeReels.length === 0;
-    if (reelsWaveAfter) reelsWaveAfter.hidden = activeReels.length === 0;
-    if (heroWaveAfter) heroWaveAfter.hidden = activeReels.length > 0;
-
-    if (Array.isArray(data.slides)) {
-      data.slides.forEach((cfg) => {
-        if (!cfg || !cfg.sceneImage || !cfg.sceneImage.desktop) return;
-        const slideEl = document.querySelector(`.dp-hero-slide[data-slide-id="${CSS.escape(String(cfg.id))}"]`);
-        if (!slideEl) return;
-        const realSlot = slideEl.querySelector('.dp-scene-real');
-        if (!realSlot) return;
-        const pic = document.createElement('picture');
-        if (cfg.sceneImage.mobile) {
-          const src = document.createElement('source');
-          src.media = '(max-width: 768px)';
-          src.srcset = cfg.sceneImage.mobile;
-          pic.appendChild(src);
-        }
-        const img = document.createElement('img');
-        img.src = cfg.sceneImage.desktop;
-        img.alt = cfg.alt || '';
-        img.loading = 'lazy';
-        pic.appendChild(img);
-        realSlot.textContent = '';
-        realSlot.appendChild(pic);
-        realSlot.hidden = false;
-        slideEl.querySelectorAll('.dp-scene-placeholder, .dp-scene-placeholder-bottle').forEach((el) => {
-          el.hidden = true;
-        });
-      });
-    }
-
-    if (Array.isArray(data.editorialSlots)) {
-      const rootedSlot = data.editorialSlots.find((s) => s && s.id === 'rooted-ayurveda');
-      const rootedWrap = document.getElementById('rootedSlotsWrap');
-      const rootedGrid = document.getElementById('rootedGrid');
-      const rootedImg = document.getElementById('rootedSlotMainImg');
-      if (rootedSlot && rootedSlot.imageSrc && rootedWrap && rootedImg) {
-        rootedImg.src = rootedSlot.imageSrc;
-        rootedWrap.hidden = false;
-        rootedGrid?.classList.remove('dp-rooted-grid--textonly');
-      } else if (rootedWrap) {
-        rootedWrap.hidden = true;
-        rootedGrid?.classList.add('dp-rooted-grid--textonly');
-      }
-    }
-  }
-
-  fetch('/data/hero-slides.json?v=1.2')
+  syncHeroCap();
+  fetch('/data/hero-slides.json?v=2.0')
     .then((r) => (r.ok ? r.json() : null))
     .then(applyHeroConfigData)
     .catch(() => {});
 
-  if (hero && !isLiteMode) {
-    startAutoplay();
-  } else if (isLiteMode) {
-    stopAutoplay();
-  }
-
   window.UM_HOME_HERO = {
-    goToSlide,
     openQuickView,
     refreshQuickViewCta,
-    syncProductPrices,
     flyLeafToCart
   };
 })();

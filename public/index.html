@@ -11,8 +11,10 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-400-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-600-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/playfair-display-600-latin.woff2" crossorigin>
-  <link rel="preload" as="image" href="/images/hero/hero-1-v4-desktop-1024w.webp" imagesrcset="/images/hero/hero-1-v4-desktop-640w.webp 640w, /images/hero/hero-1-v4-desktop-960w.webp 960w, /images/hero/hero-1-v4-desktop-1024w.webp 1024w" imagesizes="100vw" media="(min-width: 540px)">
+  <!-- HERO_PRELOAD_START -->
+  <link rel="preload" as="image" href="/images/hero/hero-1-v4-desktop-1024w.webp" imagesrcset="/images/hero/hero-1-v4-desktop-640w.webp 640w, /images/hero/hero-1-v4-desktop-960w.webp 960w, /images/hero/hero-1-v4-desktop-1024w.webp 1024w" imagesizes="(min-width: 1281px) 1280px, 100vw" media="(min-width: 540px)">
   <link rel="preload" as="image" href="/images/hero/hero-1-v4-mobile-656w.webp" imagesrcset="/images/hero/hero-1-v4-mobile-480w.webp 480w, /images/hero/hero-1-v4-mobile-656w.webp 656w" imagesizes="100vw" media="(max-width: 539px)">
+  <!-- HERO_PRELOAD_END -->
 
   <!-- Self-Hosted Typography & Icons -->
   <link rel="stylesheet" href="/css/fonts.css?v=1.3">
@@ -22,7 +24,7 @@
   <link rel="stylesheet" href="/css/style.css?v=3.4">
   <link rel="stylesheet" href="/css/ai-consultant.css?v=3.3">
   <link rel="stylesheet" href="/css/mobile-system.css?v=4.8">
-  <link rel="stylesheet" href="/css/home-creative.css?v=2.3">
+  <link rel="stylesheet" href="/css/home-creative.css?v=2.4">
 
   <script src="/js/mobile-nav.js?v=4.0" defer></script>
 </head>
@@ -92,168 +94,21 @@
   </div>
 
   <main>
-    <!-- ==================== 1. HERO STORY SLIDER ==================== -->
-    <section class="dp-hero" id="heroSlider" tabindex="0" aria-roledescription="carousel" aria-label="Featured Botanical Formulations">
-      <div class="dp-hero-stage" id="dpHeroTrack">
-
-        <!-- SLIDE 1: Brand Trio Banner (image-only mode with un-stretched v4 WebPs) -->
-        <article class="dp-hero-slide dp-slide--brand-banner is-active" data-slide="0" data-slide-id="brand-hero-trio" data-mode="image-only" aria-hidden="false">
-          <div class="dp-banner-frame">
-            <picture class="dp-banner-picture">
-              <source media="(min-width: 540px)" srcset="/images/hero/hero-1-v4-desktop-640w.webp 640w, /images/hero/hero-1-v4-desktop-960w.webp 960w, /images/hero/hero-1-v4-desktop-1024w.webp 1024w" sizes="100vw" width="1024" height="576">
-              <img src="/images/hero/hero-1-v4-mobile-656w.webp" srcset="/images/hero/hero-1-v4-mobile-480w.webp 480w, /images/hero/hero-1-v4-mobile-656w.webp 656w" sizes="100vw" alt="Umanarayni herbal: Ayurvedic shampoo, orange face wash and hair oil on a stone podium with aloe leaves and green hills" class="dp-banner-img" width="656" height="576" fetchpriority="high" decoding="sync">
-            </picture>
-          </div>
-          <div class="dp-banner-dock">
-            <a href="#productsSection" class="dp-pill-primary">Shop formulations</a>
-            <a href="#herbsPhilosophy" class="dp-pill-secondary">Meet the herbs</a>
-          </div>
-        </article>
-
-        <!-- SLIDE 2: Ayurvedic Hair Oil -->
-        <article class="dp-hero-slide dp-slide--product dp-slide--hairoil" data-slide="1" data-slide-id="ayurvedic-hair-oil" data-mode="headline" aria-hidden="true">
-          <div class="dp-scene-real" hidden></div>
-          <div class="dp-scene-placeholder" aria-hidden="true">
-            <div class="dp-scene-orb dp-orb-a"></div>
-            <div class="dp-scene-orb dp-orb-b"></div>
-            <div class="dp-motif-layer">
-              <div class="dp-gold-draw-line"></div>
-              <div class="dp-motif dp-depth-back dp-m1"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-amla"></use></svg></div></div>
-              <div class="dp-motif dp-depth-mid dp-m2"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-hibiscus"></use></svg></div></div>
-              <div class="dp-motif dp-depth-mid dp-m3"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-curry-leaf"></use></svg></div></div>
-              <div class="dp-motif dp-depth-front dp-m4"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-hibiscus"></use></svg></div></div>
-              <div class="dp-motif dp-depth-back dp-m5 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-brahmi"></use></svg></div></div>
-              <div class="dp-motif dp-depth-front dp-m6 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-curry-leaf"></use></svg></div></div>
-            </div>
-          </div>
-
-          <div class="hc-container dp-product-slide-grid">
-            <div class="dp-product-slide-copy">
-              <span class="dp-slide-eyebrow">Hair Care &bull; 200 ml</span>
-              <h2 class="dp-slide-h" aria-label="Ayurvedic Hair Oil">
-                <span class="dp-word"><span class="dp-char" aria-hidden="true">A</span><span class="dp-char" aria-hidden="true">y</span><span class="dp-char" aria-hidden="true">u</span><span class="dp-char" aria-hidden="true">r</span><span class="dp-char" aria-hidden="true">v</span><span class="dp-char" aria-hidden="true">e</span><span class="dp-char" aria-hidden="true">d</span><span class="dp-char" aria-hidden="true">i</span><span class="dp-char" aria-hidden="true">c</span></span>
-                <span class="dp-word"><span class="dp-char" aria-hidden="true">H</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">i</span><span class="dp-char" aria-hidden="true">r</span></span>
-                <span class="dp-word"><span class="dp-char" aria-hidden="true">O</span><span class="dp-char" aria-hidden="true">i</span><span class="dp-char" aria-hidden="true">l</span></span>
-              </h2>
-              <p class="dp-slide-ingredients">Brahmi &bull; Nagarmotha &bull; Curry Leaves &bull; Hibiscus &bull; Bhringraj &bull; Shikakai &bull; Amla &bull; Amarbel &bull; Methi Dana</p>
-              <div class="dp-slide-price-row">
-                <strong class="dp-slide-price">&#8377;649</strong>
-                <span class="dp-slide-mrp">&#8377;849</span>
-                <span class="dp-slide-save">-24%</span>
-              </div>
-              <div class="dp-hero-actions">
-                <a href="/product.html?id=ayurvedic-hair-oil" class="dp-pill-primary">Shop now</a>
-                <button type="button" class="dp-pill-secondary dp-pill-cream" data-hero-add-id="ayurvedic-hair-oil">Add to cart</button>
-              </div>
-            </div>
-            <div class="dp-scene-stage dp-scene-placeholder-bottle">
-              <div class="dp-scene-disc" aria-hidden="true"></div>
-              <div class="dp-bottle-shadow" aria-hidden="true"></div>
-              <img data-lazy-src="/images/hair-oil-bottle-400w.webp" data-lazy-srcset="/images/hair-oil-bottle-400w.webp 400w, /images/hair-oil-bottle-800w.webp 800w" sizes="(max-width: 768px) 170px, 290px" alt="Umanarayni Ayurvedic Hair Oil 200 ml bottle" class="dp-scene-bottle-img dp-blend-multiply" width="400" height="400">
-            </div>
-          </div>
-        </article>
-
-        <!-- SLIDE 3: Herbal Shampoo (sage disc + light bottle multiply) -->
-        <article class="dp-hero-slide dp-slide--product dp-slide--shampoo" data-slide="2" data-slide-id="herbal-shampoo" data-mode="headline" aria-hidden="true">
-          <div class="dp-scene-real" hidden></div>
-          <div class="dp-scene-placeholder" aria-hidden="true">
-            <div class="dp-scene-orb dp-orb-a"></div>
-            <div class="dp-scene-orb dp-orb-b"></div>
-            <div class="dp-motif-layer">
-              <div class="dp-motif dp-depth-back dp-m1"><div class="dp-motif-bubble"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-bubble"></use></svg></div></div>
-              <div class="dp-motif dp-depth-mid dp-m2"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-reetha"></use></svg></div></div>
-              <div class="dp-motif dp-depth-mid dp-m3"><div class="dp-motif-bubble"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-bubble"></use></svg></div></div>
-              <div class="dp-motif dp-depth-front dp-m4"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-shikakai"></use></svg></div></div>
-              <div class="dp-motif dp-depth-back dp-m5 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-amla"></use></svg></div></div>
-              <div class="dp-motif dp-depth-front dp-m6 dp-motif-hide-sm"><div class="dp-motif-bubble"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-bubble"></use></svg></div></div>
-            </div>
-          </div>
-
-          <div class="hc-container dp-product-slide-grid">
-            <div class="dp-product-slide-copy">
-              <span class="dp-slide-eyebrow">Hair Care &bull; 500 ml</span>
-              <h2 class="dp-slide-h" aria-label="Herbal Shampoo">
-                <span class="dp-word"><span class="dp-char" aria-hidden="true">H</span><span class="dp-char" aria-hidden="true">e</span><span class="dp-char" aria-hidden="true">r</span><span class="dp-char" aria-hidden="true">b</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">l</span></span>
-                <span class="dp-word"><span class="dp-char" aria-hidden="true">S</span><span class="dp-char" aria-hidden="true">h</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">m</span><span class="dp-char" aria-hidden="true">p</span><span class="dp-char" aria-hidden="true">o</span><span class="dp-char" aria-hidden="true">o</span></span>
-              </h2>
-              <p class="dp-slide-ingredients">Shikakai &bull; Reetha &bull; Amla &bull; Hibiscus &bull; Aloe Vera &bull; Brahmi</p>
-              <div class="dp-slide-price-row">
-                <strong class="dp-slide-price">&#8377;749</strong>
-                <span class="dp-slide-mrp">&#8377;999</span>
-                <span class="dp-slide-save">-25%</span>
-              </div>
-              <div class="dp-hero-actions">
-                <a href="/product.html?id=herbal-shampoo" class="dp-pill-primary dp-pill-cream">Shop now</a>
-                <button type="button" class="dp-pill-secondary" data-hero-add-id="herbal-shampoo">Add to cart</button>
-              </div>
-            </div>
-            <div class="dp-scene-stage dp-scene-placeholder-bottle">
-              <div class="dp-scene-disc dp-scene-disc--sage" aria-hidden="true"></div>
-              <div class="dp-bottle-shadow" aria-hidden="true"></div>
-              <img data-lazy-src="/images/shampoo-bottle-400w.webp" data-lazy-srcset="/images/shampoo-bottle-400w.webp 400w, /images/shampoo-bottle-800w.webp 800w" sizes="(max-width: 768px) 160px, 270px" alt="Umanarayni Herbal Shampoo 500 ml bottle" class="dp-scene-bottle-img dp-blend-multiply dp-blend-multiply--light" width="400" height="400">
-            </div>
-          </div>
-        </article>
-
-        <!-- SLIDE 4: Orange Face Wash -->
-        <article class="dp-hero-slide dp-slide--product dp-slide--facewash" data-slide="3" data-slide-id="orange-face-wash" data-mode="headline" aria-hidden="true">
-          <div class="dp-scene-real" hidden></div>
-          <div class="dp-scene-placeholder" aria-hidden="true">
-            <div class="dp-scene-orb dp-orb-a"></div>
-            <div class="dp-scene-orb dp-orb-b"></div>
-            <div class="dp-motif-layer">
-              <div class="dp-motif dp-depth-back dp-m1"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-orange-slice"></use></svg></div></div>
-              <div class="dp-motif dp-depth-mid dp-m2"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-neem"></use></svg></div></div>
-              <div class="dp-motif dp-depth-mid dp-m3"><div class="dp-motif-drift"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-droplet"></use></svg></div></div>
-              <div class="dp-motif dp-depth-front dp-m4"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#hero-orange-slice"></use></svg></div></div>
-              <div class="dp-motif dp-depth-back dp-m5 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 120 120"><use href="/images/herbs-sprite.svg#herb-haldi"></use></svg></div></div>
-              <div class="dp-motif dp-depth-front dp-m6 dp-motif-hide-sm"><div class="dp-motif-drift"><svg viewBox="0 0 80 80"><use href="/images/herbs-sprite.svg#hero-droplet"></use></svg></div></div>
-            </div>
-          </div>
-
-          <div class="hc-container dp-product-slide-grid">
-            <div class="dp-product-slide-copy">
-              <span class="dp-slide-eyebrow">Skin Care &bull; 200 ml</span>
-              <h2 class="dp-slide-h" aria-label="Orange Face Wash">
-                <span class="dp-word"><span class="dp-char" aria-hidden="true">O</span><span class="dp-char" aria-hidden="true">r</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">n</span><span class="dp-char" aria-hidden="true">g</span><span class="dp-char" aria-hidden="true">e</span></span>
-                <span class="dp-word"><span class="dp-char" aria-hidden="true">F</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">c</span><span class="dp-char" aria-hidden="true">e</span></span>
-                <span class="dp-word"><span class="dp-char" aria-hidden="true">W</span><span class="dp-char" aria-hidden="true">a</span><span class="dp-char" aria-hidden="true">s</span><span class="dp-char" aria-hidden="true">h</span></span>
-              </h2>
-              <p class="dp-slide-ingredients">Orange Peel Extract &bull; Neem Leaf Extract &bull; Aloe Vera &bull; Citrus Essential Oil &bull; Haldi &bull; Tulsi</p>
-              <div class="dp-slide-price-row">
-                <strong class="dp-slide-price">&#8377;599</strong>
-                <span class="dp-slide-mrp">&#8377;799</span>
-                <span class="dp-slide-save">-25%</span>
-              </div>
-              <div class="dp-hero-actions">
-                <a href="/product.html?id=orange-face-wash" class="dp-pill-primary dp-pill-cream">Shop now</a>
-                <button type="button" class="dp-pill-secondary" data-hero-add-id="orange-face-wash">Add to cart</button>
-              </div>
-            </div>
-            <div class="dp-scene-stage dp-scene-placeholder-bottle">
-              <div class="dp-scene-disc" aria-hidden="true"></div>
-              <div class="dp-bottle-shadow" aria-hidden="true"></div>
-              <img data-lazy-src="/images/face-wash-bottle-400w.webp" data-lazy-srcset="/images/face-wash-bottle-400w.webp 400w, /images/face-wash-bottle-800w.webp 800w" sizes="(max-width: 768px) 170px, 285px" alt="Umanarayni Orange Face Wash 200 ml bottle" class="dp-scene-bottle-img dp-blend-multiply" width="400" height="400">
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <div class="dp-hero-controls">
-        <button type="button" class="dp-circle-btn" id="heroPrev" aria-label="Previous slide">
-          <svg class="dp-svg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <div class="dp-hero-dots" id="heroDots" role="tablist" aria-label="Choose hero slide">
-          <button type="button" class="dp-dot is-active" data-goto="0" role="tab" aria-selected="true" aria-label="Slide 1: Umanarayni Formulations"></button>
-          <button type="button" class="dp-dot" data-goto="1" role="tab" aria-selected="false" aria-label="Slide 2: Ayurvedic Hair Oil"></button>
-          <button type="button" class="dp-dot" data-goto="2" role="tab" aria-selected="false" aria-label="Slide 3: Herbal Shampoo"></button>
-          <button type="button" class="dp-dot" data-goto="3" role="tab" aria-selected="false" aria-label="Slide 4: Orange Face Wash"></button>
+    <!-- ==================== 1. STATIC HERO BANNER ==================== -->
+    <section class="dp-hero" id="heroSlider" aria-label="Umanarayni Herbal Featured Formulations">
+      <div class="dp-hero-stage" id="dpHeroStage">
+        <!-- HERO_PICTURE_START -->
+        <img src="/images/hero/hero-1-v4-ambient.webp" alt="" class="dp-banner-ambient" id="heroAmbientImg" width="240" height="135" aria-hidden="true" decoding="async">
+        <div class="dp-banner-frame" id="heroBannerFrame">
+          <picture class="dp-banner-picture" id="heroBannerPicture">
+            <source media="(min-width: 540px)" srcset="/images/hero/hero-1-v4-desktop-640w.webp 640w, /images/hero/hero-1-v4-desktop-960w.webp 960w, /images/hero/hero-1-v4-desktop-1024w.webp 1024w" sizes="(min-width: 1281px) 1280px, 100vw" width="1024" height="576">
+            <img src="/images/hero/hero-1-v4-mobile-656w.webp" srcset="/images/hero/hero-1-v4-mobile-480w.webp 480w, /images/hero/hero-1-v4-mobile-656w.webp 656w" sizes="100vw" alt="Umanarayni herbal: Ayurvedic shampoo, orange face wash and hair oil on a stone podium with aloe leaves and green hills" class="dp-banner-img" id="heroBannerImg" width="656" height="576" fetchpriority="high" decoding="sync">
+          </picture>
         </div>
-        <button type="button" class="dp-circle-btn" id="heroNext" aria-label="Next slide">
-          <svg class="dp-svg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button type="button" class="dp-pause-btn" id="heroToggle" aria-pressed="false">Pause</button>
+        <!-- HERO_PICTURE_END -->
+      </div>
+      <div class="dp-banner-dock">
+        <a href="#productsSection" class="dp-pill-primary" id="heroCtaLink">Shop formulations</a>
       </div>
     </section>
 
@@ -1067,7 +922,7 @@
 
   <!-- Scripts (deferred, strict execution order) -->
   <script src="/js/share.js?v=1.2" defer></script>
-  <script src="/js/home-creative.js?v=1.3" defer></script>
+  <script src="/js/home-creative.js?v=1.4" defer></script>
   <script src="/js/main.js?v=3.9" defer></script>
   <script src="/js/ai-consultant.js?v=3.0" defer></script>
 </body>
