@@ -1,8 +1,8 @@
 /* ==========================================================================
    UMANARAYNI AYURVEDA — CREATIVE BOTANICAL HOME STYLESHEET (PART 1A)
-   Applies editorial parchment/sage/forest rhythm, Hero v2 slider,
-   Daily Personal Care category tiles, contrast-locked product stages,
-   Quick View modal, Eight Sacred Herbs band & botanical footer.
+   Applies editorial parchment/sage/forest rhythm, static hero banner,
+   Daily Personal Care category tiles, plain white product cards,
+   Quick View modal, Rooted in Ayurveda & botanical footer.
    ========================================================================== */
 
 :root {
@@ -289,11 +289,6 @@ body.home-creative-body .mobile-search-strip {
   background: linear-gradient(180deg, #e1ecd8 0%, #d4e3c9 100%);
 }
 
-.dp-bg-forest {
-  background: radial-gradient(ellipse at 50% 18%, #15451b 0%, #0c310f 58%, #072009 100%);
-  color: var(--hc-cream);
-}
-
 .dp-bg-moss-dark {
   background: linear-gradient(180deg, #0f2c13 0%, #081e0b 100%);
   color: var(--hc-cream);
@@ -330,8 +325,6 @@ body.home-creative-body .mobile-search-strip {
 .dp-wave-from-dark-to-parchment { background: #081e0b; color: #fbf6e8; }
 .dp-wave-parchment { background: #f3ebd5; color: #e1ecd8; }
 .dp-wave-sage { background: #d4e3c9; color: var(--hc-parchment); }
-.dp-wave-to-forest { background: var(--hc-parchment); color: #123c17; }
-.dp-wave-from-forest { background: #072009; color: #fcf8ec; }
 
 .dp-heading-wrap {
   position: relative;
@@ -1046,11 +1039,12 @@ body.home-creative-body .product-rating-row[hidden] {
 }
 
 /* ==========================================================================
-   TRUST STRIP, EIGHT SACRED HERBS, ROOTED IN AYURVEDA, AI & FOOTER
+   TRUST STRIP, ROOTED IN AYURVEDA, AI & FOOTER
    ========================================================================== */
 .dp-trust-band {
   padding: 28px 0;
   background: var(--hc-parchment);
+  border-bottom: 1px solid var(--hc-border);
 }
 
 .dp-trust-grid {
@@ -1080,138 +1074,6 @@ body.home-creative-body .product-rating-row[hidden] {
 
 .dp-trust-card strong { display: block; font-size: 0.92rem; color: var(--hc-deep); }
 .dp-trust-card span { font-size: 0.8rem; color: var(--hc-text-muted); }
-
-.dp-herbs-band { padding-top: 26px; contain-intrinsic-size: 1px 1280px; }
-
-.dp-marquee-viewport {
-  width: 100%;
-  overflow: hidden;
-  padding: 14px 0 28px;
-  border-bottom: 1px solid rgba(230, 209, 136, 0.16);
-  margin-bottom: 34px;
-}
-
-.dp-marquee-track {
-  display: flex;
-  width: max-content;
-  will-change: transform;
-  transform: translate3d(var(--mx-scroll, 0px), 0, 0);
-}
-
-.dp-marquee-set {
-  font-family: var(--hc-font-serif);
-  font-size: clamp(2rem, 4.4vw, 3.5rem);
-  font-weight: 700;
-  white-space: nowrap;
-  letter-spacing: 0.05em;
-  color: transparent;
-  -webkit-text-stroke: 1.2px rgba(230, 209, 136, 0.55);
-  padding-right: 0.4em;
-}
-
-.dp-marquee-set em {
-  font-style: italic;
-  color: rgba(254, 251, 237, 0.22);
-  -webkit-text-stroke: 1.2px rgba(230, 209, 136, 0.72);
-}
-
-.dp-herbs-grid {
-  display: grid;
-  grid-template-columns: 0.8fr 1.2fr;
-  align-items: center;
-  gap: 36px;
-}
-
-.dp-herbs-grid > * { min-width: 0; }
-
-.dp-dial-stage {
-  position: relative;
-  width: 100%;
-  max-width: 350px;
-  aspect-ratio: 1 / 1;
-  margin: 0 auto;
-  border-radius: 50%;
-  border: 2px solid var(--hc-gold);
-  padding: 12px;
-  background: rgba(254, 251, 237, 0.08);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.36);
-}
-
-.dp-dial-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
-  transform: rotate(calc(var(--p, 0) * 60deg));
-}
-
-.dp-dial-core {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 84px;
-  height: 84px;
-  border-radius: 50%;
-  background: var(--hc-cream);
-  border: 2px solid var(--hc-gold);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-}
-
-.dp-herbs-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.dp-herb-card--dark {
-  background: rgba(254, 251, 237, 0.06);
-  border: 1px solid rgba(230, 209, 136, 0.28);
-  border-radius: 16px;
-  padding: 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.dp-herb-top { display: flex; align-items: center; gap: 10px; }
-
-.dp-herb-ico {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #072209;
-  border: 1px solid rgba(230, 209, 136, 0.44);
-  padding: 4px;
-  flex-shrink: 0;
-}
-
-.dp-herb-top strong { display: block; font-size: 0.92rem; color: var(--hc-cream); }
-.dp-herb-top small { font-size: 0.76rem; font-weight: 600; color: var(--hc-gold-lt); }
-.dp-herb-desc { font-size: 0.8rem; color: rgba(254, 251, 237, 0.88); line-height: 1.45; }
-
-.dp-found-in { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-
-.dp-found-chip {
-  min-height: 44px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  padding: 6px 14px;
-  border-radius: 9999px;
-  background: rgba(230, 209, 136, 0.14);
-  color: var(--hc-gold-lt);
-  border: 1px solid rgba(230, 209, 136, 0.36);
-  cursor: pointer;
-}
-
-.dp-found-chip:hover {
-  background: var(--hc-gold-lt);
-  color: var(--hc-deep-bg);
-}
 
 /* Rooted in Ayurveda (image slots stay hidden until supplied) */
 .dp-rooted-band { contain-intrinsic-size: 1px 1040px; }
@@ -1396,15 +1258,14 @@ body.home-creative-body .main-footer.dp-footer {
   transform: translate3d(0, 16px, 0);
 }
 
-body.dp-lite-mode [data-reveal],
-body.dp-lite-mode .dp-dial-img {
+body.dp-lite-mode [data-reveal] {
   transition: none !important;
   transform: none !important;
   opacity: 1 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-reveal], .dp-dial-img {
+  [data-reveal] {
     transition: none !important;
     animation: none !important;
     transform: none !important;
@@ -1495,18 +1356,6 @@ body.dp-lite-mode .dp-dial-img {
   }
 
   .dp-trust-grid { grid-template-columns: 1fr; }
-  .dp-herbs-grid { grid-template-columns: 1fr; }
-  .dp-dial-stage { max-width: 220px; margin-bottom: 12px; }
-  .dp-herbs-cards {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    gap: 12px;
-    scrollbar-width: none;
-  }
-  .dp-herbs-cards::-webkit-scrollbar { display: none; }
-  .dp-herb-card--dark { flex: 0 0 80%; scroll-snap-align: start; }
-  .dp-found-chip { min-height: 44px; padding: 0 14px; }
 
   .dp-rooted-points { grid-template-columns: 1fr; }
   .dp-qv-dialog { grid-template-columns: 1fr; padding: 16px; gap: 16px; }

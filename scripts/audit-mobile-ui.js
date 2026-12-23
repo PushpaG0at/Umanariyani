@@ -211,7 +211,7 @@ async function collectPageMetrics(cdp, slug, width) {
       if (!isVisible(el)) return;
       if (el.classList.contains('file-input-hidden')) return;
       const r = el.getBoundingClientRect();
-      const inHorizontalTrack = Boolean(el.closest('.category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-track, .dp-cat-grid, .dp-reels-rail, .dp-herbs-cards'));
+      const inHorizontalTrack = Boolean(el.closest('.category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-track, .dp-cat-grid, .dp-reels-rail'));
       if (!inHorizontalTrack && (r.right > vw + 1 || r.left < -1)) {
         clippedControls.push({
           tag: el.tagName.toLowerCase(),
@@ -415,7 +415,7 @@ async function collectPageMetrics(cdp, slug, width) {
     const textIconSelector = 'h1, h2, h3, h4, button, a, input:not([type="hidden"]), span, strong, small, p, label, svg, i[class*="fa-"]';
     document.querySelectorAll(textIconSelector).forEach((el) => {
       if (!isVisible(el)) return;
-      if (el.closest('.dp-hero-slide:not(.is-active), .dp-marquee-viewport, .dp-bleed-branch, .mobile-nav-drawer[aria-hidden="true"]')) return;
+      if (el.closest('.dp-bleed-branch, .mobile-nav-drawer[aria-hidden="true"]')) return;
       if (el.classList.contains('dp-bleed-branch') || el.classList.contains('dp-heading-mandala') || el.classList.contains('quick-view-overlay')) return;
       const st = getComputedStyle(el);
       const webkitClamp = st.webkitLineClamp || st.getPropertyValue('-webkit-line-clamp');
@@ -444,7 +444,7 @@ async function collectPageMetrics(cdp, slug, width) {
       while (anc && anc !== document.body && depth < 5) {
         const ast = getComputedStyle(anc);
         const ar = anc.getBoundingClientRect();
-        const isScrollStrip = anc.matches('.dp-cat-grid, .dp-herbs-cards, .dp-reels-rail, .category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-slides');
+        const isScrollStrip = anc.matches('.dp-cat-grid, .dp-reels-rail, .category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-slides');
         if (isScrollStrip) crossedHorizontalScroller = true;
         const clipX = ast.overflowX === 'hidden' && !isScrollStrip && !crossedHorizontalScroller;
         const clipY = ast.overflowY === 'hidden';
@@ -482,7 +482,7 @@ async function collectPageMetrics(cdp, slug, width) {
     const horizontalFails = [];
     document.querySelectorAll('body *').forEach((el) => {
       if (!isVisible(el)) return;
-      if (el.closest('.category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-slides, .dp-cat-grid, .dp-herbs-cards, .dp-reels-rail, .dp-marquee-viewport, .dp-hero-slide:not(.is-active), .mobile-nav-drawer[aria-hidden="true"]')) return;
+      if (el.closest('.category-filter-tabs, .related-scroller, .table-scroll-wrap, .gallery-swipe-slides, .dp-cat-grid, .dp-reels-rail, .mobile-nav-drawer[aria-hidden="true"]')) return;
       if (el.closest('.dp-bleed-branch, .dp-heading-mandala, .leaves-container')) return;
       boundsChecked += 1;
       const r = el.getBoundingClientRect();

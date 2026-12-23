@@ -2,12 +2,6 @@
   "version": "2.0",
   "editorialSlots": [
     {
-      "id": "herbs-band-bg",
-      "label": "Eight Sacred Herbs Atmospheric Backdrop",
-      "dimensions": "1920x1080 (16:9)",
-      "imageSrc": null
-    },
-    {
       "id": "rooted-ayurveda",
       "label": "Rooted in Ayurveda Editorial Portrait",
       "dimensions": "1200x1500 (4:5)",

@@ -4,7 +4,7 @@
  * - Single static hero banner sizing (capped at 1.25x nativeWidth with blurred wide wings)
  * - Auto Lite Mode detection (prefers-reduced-motion, Save-Data, slow connections)
  * - Watch & Shop slot visibility & editorial photo slot hydration from hero-slides.json
- * - Bidirectional scroll parallax, Eight Sacred Herbs directional marquee
+ * - Section reveal transitions & flying-leaf feedback
  * - Quick View modal with live stock, Add-to-Cart & Share integration
  */
 (function () {
@@ -16,8 +16,6 @@
   const heroImg = document.getElementById('heroBannerImg');
   const heroAmbient = document.getElementById('heroAmbientImg');
   const heroCta = document.getElementById('heroCtaLink');
-  const marqueeTrack = document.getElementById('dpHerbMarqueeTrack');
-  const herbsBand = document.getElementById('herbsPhilosophy');
   const reelsSection = document.getElementById('watchAndShopSection');
   const reelsWaveAfter = document.getElementById('reelsWaveAfter');
   const heroWaveAfter = document.getElementById('heroWaveAfter');
@@ -116,69 +114,20 @@
     }
   }
 
-  let herbsInView = false;
-  if ('IntersectionObserver' in window) {
-    if (herbsBand) {
-      new IntersectionObserver((entries) => {
-        herbsInView = entries[0].isIntersecting;
-      }, { threshold: 0.02 }).observe(herbsBand);
-    }
-    if (!isLiteMode) {
-      document.documentElement.classList.add('dp-anim-ready');
-      const revealObs = new IntersectionObserver((entries, obs) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add('is-visible');
-            obs.unobserve(e.target);
-          }
-        });
-      }, { threshold: 0.05, rootMargin: '0px 0px -10px 0px' });
-      document.querySelectorAll('[data-reveal]').forEach((el) => revealObs.observe(el));
-    }
+  if ('IntersectionObserver' in window && !isLiteMode) {
+    document.documentElement.classList.add('dp-anim-ready');
+    const revealObs = new IntersectionObserver((entries, obs) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add('is-visible');
+          obs.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.05, rootMargin: '0px 0px -10px 0px' });
+    document.querySelectorAll('[data-reveal]').forEach((el) => revealObs.observe(el));
   }
-
-  const scrollEls = Array.from(document.querySelectorAll('[data-scroll-progress], [data-scroll-rotate]'));
-  let lastScrollY = window.scrollY || 0;
-  let marqueeDir = -1;
-  let marqueeOffset = 0;
-  let rafPending = false;
-
-  function updateParallax() {
-    rafPending = false;
-    if (isLiteMode) return;
-    const nowY = window.scrollY || 0;
-    if (nowY < lastScrollY - 1) marqueeDir = 1;
-    else if (nowY > lastScrollY + 1) marqueeDir = -1;
-    lastScrollY = nowY;
-    const vh = window.innerHeight || 800;
-    scrollEls.forEach((el) => {
-      const r = el.getBoundingClientRect();
-      el.style.setProperty('--p', Math.max(0, Math.min(1, (vh - r.top) / (vh + r.height))).toFixed(3));
-    });
-  }
-
-  window.addEventListener('scroll', () => {
-    if (!rafPending && !isLiteMode) {
-      rafPending = true;
-      requestAnimationFrame(updateParallax);
-    }
-  }, { passive: true });
 
   window.addEventListener('resize', syncHeroCap, { passive: true });
-
-  function tickMarquee() {
-    if (marqueeTrack && herbsInView && !isLiteMode) {
-      const halfWidth = marqueeTrack.firstElementChild ? marqueeTrack.firstElementChild.offsetWidth : 900;
-      if (halfWidth > 0) {
-        marqueeOffset += marqueeDir * 0.65;
-        if (marqueeOffset <= -halfWidth) marqueeOffset += halfWidth;
-        if (marqueeOffset > 0) marqueeOffset -= halfWidth;
-        marqueeTrack.style.setProperty('--mx-scroll', `${marqueeOffset.toFixed(1)}px`);
-      }
-    }
-    requestAnimationFrame(tickMarquee);
-  }
-  if (marqueeTrack && !isLiteMode) requestAnimationFrame(tickMarquee);
 
   function flyLeafToCart(sourceEl) {
     const cartLink = document.querySelector('a[href="cart.html"], .btn-icon');
@@ -369,7 +318,7 @@
   });
 
   syncHeroCap();
-  fetch('/data/hero-slides.json?v=2.0')
+  fetch('/data/hero-slides.json?v=2.1')
     .then((r) => (r.ok ? r.json() : null))
     .then(applyHeroConfigData)
     .catch(() => {});
