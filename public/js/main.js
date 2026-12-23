@@ -62,13 +62,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 let allProducts = [];
 const visualMetaMap = new Map([
-  ['ayurvedic-hair-oil', { cardTheme: 'dp-card--oil', archTheme: 'dp-card-arch', mediaMode: 'bottle', blend: 'multiply', multiplyLight: false, stageTone: 'light', sprigLight: false, displayImg: '/images/hair-oil-bottle.jpg', legacySrc: '/images/hair-oil.jpg' }],
-  ['herbal-shampoo', { cardTheme: 'dp-card--shampoo', archTheme: 'dp-card-arch', mediaMode: 'bottle', blend: 'multiply', multiplyLight: true, stageTone: 'light', sprigLight: false, displayImg: '/images/shampoo-bottle.jpg', legacySrc: '/images/shampoo.jpg' }],
-  ['orange-face-wash', { cardTheme: 'dp-card--facewash', archTheme: 'dp-card-arch', mediaMode: 'bottle', blend: 'multiply', multiplyLight: false, stageTone: 'light', sprigLight: false, displayImg: '/images/face-wash-bottle.jpg', legacySrc: '/images/face-wash.jpg' }],
-  ['pure-aloe-vera-gel', { cardTheme: 'dp-card--aloe', archTheme: 'dp-card-arch dp-card-arch--emerald', mediaMode: 'cover', blend: 'normal', multiplyLight: false, stageTone: 'deep', sprigLight: true }],
-  ['ayurvedic-ubtan', { cardTheme: 'dp-card--ubtan', archTheme: 'dp-card-arch dp-card-arch--olive', mediaMode: 'cover', blend: 'normal', multiplyLight: false, stageTone: 'deep', sprigLight: true }],
-  ['ayurvedic-mehndi-kit', { cardTheme: 'dp-card--kit', archTheme: 'dp-card-arch', mediaMode: 'cover', blend: 'normal', multiplyLight: false, stageTone: 'light', sprigLight: false }],
-  ['ayurvedic-mehndi', { cardTheme: 'dp-card--mehndi', archTheme: 'dp-card-arch', mediaMode: 'cover', blend: 'normal', multiplyLight: false, stageTone: 'light', sprigLight: false }]
+  ['ayurvedic-hair-oil', { displayImg: '/images/hair-oil-bottle.jpg', legacySrc: '/images/hair-oil.jpg' }],
+  ['herbal-shampoo', { displayImg: '/images/shampoo-bottle.jpg', legacySrc: '/images/shampoo.jpg' }],
+  ['orange-face-wash', { displayImg: '/images/face-wash-bottle.jpg', legacySrc: '/images/face-wash.jpg' }]
 ]);
 
 function resolveVisualMeta(product) {
@@ -80,43 +76,10 @@ function resolveVisualMeta(product) {
   const displaySource = (preset.displayImg && (!rawImg || isLegacyBottlePhoto)) ? preset.displayImg : (rawImg || '/images/hair-oil-bottle.jpg');
   const displayImg400 = preset.displayImg ? preset.displayImg.replace(/\.jpe?g$/i, '-400w.webp') : normImg.replace(/\.(jpe?g|png)$/i, '-400w.webp');
   return {
-    cardTheme: preset.cardTheme || 'dp-card--default',
-    archTheme: preset.archTheme || 'dp-card-arch',
-    mediaMode: preset.mediaMode || 'cover',
-    blend: preset.blend || 'normal',
-    multiplyLight: Boolean(preset.multiplyLight),
-    stageTone: preset.stageTone || 'light',
-    sprigLight: Boolean(preset.sprigLight),
     displaySource,
     displayImg: displayImg400
   };
 }
-
-fetch('/data/catalog-meta.json?v=1.0')
-  .then((r) => (r.ok ? r.json() : null))
-  .then((data) => {
-    if (data && Array.isArray(data.products)) {
-      data.products.forEach((m) => {
-        if (!m || !m.id) return;
-        const prev = visualMetaMap.get(m.id) || {};
-        visualMetaMap.set(m.id, {
-          ...prev,
-          cardTheme: m.cardTheme || prev.cardTheme,
-          archTheme: m.archTheme || prev.archTheme,
-          mediaMode: m.mediaMode || prev.mediaMode,
-          blend: m.blend || prev.blend,
-          multiplyLight: Boolean(m.multiplyLight),
-          stageTone: m.stageTone || prev.stageTone,
-          sprigLight: Boolean(m.sprigLight),
-          displayImg: m.displayImgBase ? `${m.displayImgBase}.jpg` : prev.displayImg
-        });
-      });
-      if (allProducts.length > 0 && window.UM_HOME_HERO?.syncProductPrices) {
-        window.UM_HOME_HERO.syncProductPrices(allProducts);
-      }
-    }
-  })
-  .catch(() => {});
 
 /* ==========================================================================
    PRODUCT CATALOG LOADER & SMOOTH POP INTERACTION
@@ -325,9 +288,7 @@ function renderProductsGrid(products) {
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappQuery)}`;
     const showDiscount = Number(product.mrp) > Number(product.price) && Number(product.discountPercent) > 0;
     const visual = resolveVisualMeta(product);
-    const imgCls = visual.mediaMode === 'bottle'
-      ? `product-card-img dp-card-bottle-img dp-blend-${visual.blend}${visual.multiplyLight ? ' dp-blend-multiply--light' : ''}`
-      : `product-card-img dp-card-cover-img dp-blend-${visual.blend}`;
+    const imgCls = 'product-card-img';
 
     const imgAttrs = {
       className: imgCls,
@@ -342,7 +303,7 @@ function renderProductsGrid(products) {
       : `<img src="${escapeHtml(visual.displaySource)}" alt="${escapeHtml(product.name)}" class="${imgCls}" width="320" height="320"${index >= 2 ? ' loading="lazy"' : ''}>`;
 
     return `
-      <article class="product-card dp-card ${visual.cardTheme}" data-product-id="${escapeHtml(product.id)}" data-cat="${escapeHtml(product.category || '')}" data-product-url="${productDetailUrl}">
+      <article class="product-card dp-card" data-product-id="${escapeHtml(product.id)}" data-cat="${escapeHtml(product.category || '')}" data-product-url="${productDetailUrl}">
         ${safeBadge ? `<span class="product-badge-flag">${escapeHtml(safeBadge)}</span>` : ''}
 
         <button type="button" class="product-wishlist-btn" title="Add to Wishlist" aria-label="Save ${escapeHtml(product.name)} to Wishlist" data-product-id="${escapeHtml(product.id)}">
@@ -350,12 +311,10 @@ function renderProductsGrid(products) {
         </button>
 
         <div class="dp-card-media">
-          <div class="${visual.archTheme}" aria-hidden="true"></div>
           <a href="${productDetailUrl}" class="product-card-img-wrap" aria-label="View ${escapeHtml(product.name)} details">
             ${pictureMarkup}
             <span class="quick-view-overlay" aria-hidden="true">View Full Details &amp; Specs</span>
           </a>
-          <svg class="dp-card-sprig${visual.sprigLight ? ' dp-card-sprig--light' : ''}" viewBox="0 0 80 80" aria-hidden="true"><use href="/images/herbs-sprite.svg#herb-corner-sprig"></use></svg>
           <button type="button" class="dp-quick-view-btn" data-qv-id="${escapeHtml(product.id)}" aria-label="Quick view ${escapeHtml(product.name)}">Quick view</button>
         </div>
 

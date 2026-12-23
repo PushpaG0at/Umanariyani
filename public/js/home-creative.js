@@ -231,17 +231,17 @@
 
     const visual = window.UM_HOME_CATALOG.resolveVisualMeta
       ? window.UM_HOME_CATALOG.resolveVisualMeta(product)
-      : { displayImg: product.image, blend: 'normal', multiplyLight: false, stageTone: 'light' };
+      : { displayImg: product.image };
 
     const imgEl = document.getElementById('dpQvImg');
     const wrapEl = document.getElementById('dpQvMediaWrap');
     if (imgEl) {
       imgEl.src = visual.displayImg || product.image || '/images/hair-oil-bottle-400w.webp';
       imgEl.alt = product.name;
-      imgEl.className = `dp-blend-${visual.blend || 'normal'}${visual.multiplyLight ? ' dp-blend-multiply--light' : ''}`;
+      imgEl.className = '';
     }
     if (wrapEl) {
-      wrapEl.className = visual.stageTone === 'deep' ? 'dp-qv-media dp-qv-media--deep' : 'dp-qv-media';
+      wrapEl.className = 'dp-qv-media';
     }
 
     const eyebrowEl = document.getElementById('dpQvEyebrow');

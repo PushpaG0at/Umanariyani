@@ -382,7 +382,7 @@ async function collectPageMetrics(cdp, slug, width) {
       const cr = box.getBoundingClientRect();
       const children = box.matches('.dp-banner-frame')
         ? Array.from(box.querySelectorAll('img'))
-        : Array.from(box.querySelectorAll(':scope > *, :scope > .dp-cat-stage > *, :scope > .dp-card-media > *, .dp-cat-disc, .dp-card-arch, .dp-card-sprig, .dp-corner-foil, img'));
+        : Array.from(box.querySelectorAll(':scope > *, :scope > .dp-cat-stage > *, :scope > .dp-card-media > *, img'));
       const seen = new Set();
       for (const el of children) {
         if (seen.has(el) || el === box || !isVisible(el)) continue;
