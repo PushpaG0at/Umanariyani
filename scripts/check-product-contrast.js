@@ -1,8 +1,8 @@
 /**
- * Product-to-Stage Contrast Auditor (`npm run check:product-contrast`)
- * Samples each product image's real vessel body pixels via headless Chrome Canvas,
- * reads its rendered card/tile/slide stage background colors from the live preview page,
- * verifies light products never use mix-blend-mode: multiply, and fails if any contrast drops < 2.0:1.
+ * Product Stage & White-Square Contrast Auditor (`npm run check:product-contrast`)
+ * Samples each product image's vessel pixels via headless Chrome Canvas,
+ * verifies all product cards and category tiles use plain white (#ffffff) square stages
+ * with mix-blend-mode: normal, and checks contrast >= 2.0:1 against #ffffff.
  */
 const { spawn, execFileSync } = require('node:child_process');
 const http = require('node:http');
@@ -236,24 +236,27 @@ async function main() {
           labelRgb = [Math.round(lr/ln), Math.round(lg/ln), Math.round(lb/ln)];
         }
 
+        const cardMedia = document.querySelector(\`.dp-card[data-product-id="\${p.id}"] .product-card-img-wrap\`) || document.querySelector(\`.dp-card[data-product-id="\${p.id}"] .dp-card-media\`);
         const cardImg = document.querySelector(\`.dp-card[data-product-id="\${p.id}"] img\`);
+        const tileStage = document.querySelector(\`.dp-cat-card[data-product-tile="\${p.id}"] .dp-cat-stage\`);
         const tileImg = document.querySelector(\`.dp-cat-card[data-product-tile="\${p.id}"] img\`);
-        const slideImg = document.querySelector(\`.dp-hero-slide[data-slide-id="\${p.id}"] .dp-scene-bottle-img\`);
 
         results.push({
           id: p.id,
           name: p.name,
           bodyTone: p.bodyTone,
-          configuredBlend: p.blend,
-          blendOverride: p.blendOverride || null,
           bodyRgb,
           labelRgb,
-          domBlend: {
-            card: cardImg ? getComputedStyle(cardImg).mixBlendMode : null,
-            tile: tileImg ? getComputedStyle(tileImg).mixBlendMode : null,
-            slide: slideImg ? getComputedStyle(slideImg).mixBlendMode : null
-          },
-          stageColors: p.stageColors
+          contexts: {
+            card: cardImg ? {
+              bg: cardMedia ? getComputedStyle(cardMedia).backgroundColor : null,
+              blend: getComputedStyle(cardImg).mixBlendMode
+            } : null,
+            tile: tileImg ? {
+              bg: tileStage ? getComputedStyle(tileStage).backgroundColor : null,
+              blend: getComputedStyle(tileImg).mixBlendMode
+            } : null
+          }
         });
       }
       return results;
@@ -261,8 +264,14 @@ async function main() {
 
     cdp.close();
 
-    console.log('\nUMANARAYNI PRODUCT-TO-STAGE CONTRAST AUDIT (WCAG Relative Luminance)');
-    console.log('Target: >= 3.00:1 | Fail below: 2.00:1 | Rule: light products MUST use blend=normal');
+    function parseCssRgb(val) {
+      const m = String(val || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+      if (!m) return null;
+      return [Number(m[1]), Number(m[2]), Number(m[3])];
+    }
+
+    console.log('\nUMANARAYNI PLAIN WHITE SQUARE STAGE & CONTRAST AUDIT');
+    console.log('Target: >= 3.00:1 | Fail below: 2.00:1 (light bottle checks label) | Stage: #ffffff, blend: normal');
     console.log('='.repeat(98));
     console.log(
       'Context'.padEnd(10) +
@@ -275,38 +284,39 @@ async function main() {
     );
     console.log('-'.repeat(98));
 
+    const expectedWhite = [255, 255, 255];
     for (const row of sampled) {
       const bodyHex = rgbToHex(row.bodyRgb);
-      const isUserBlendedOverride = row.blendOverride === 'user-blended-light-multiply';
-      if (row.bodyTone === 'light' && row.configuredBlend === 'multiply' && !isUserBlendedOverride) {
-        console.log(`FAIL   ${row.name} is light-colored but configured blend='multiply'!`);
-        failures++;
-      }
-      for (const ctx of ['card', 'tile', 'slide']) {
-        const stageHex = row.stageColors[ctx];
-        if (!stageHex) continue;
-        const domBlend = row.domBlend[ctx] || row.configuredBlend;
-        if (row.bodyTone === 'light' && domBlend === 'multiply' && !isUserBlendedOverride) {
-          failures++;
-        }
-        const stageRgb = parseHexRgb(stageHex);
+      for (const ctx of ['card', 'tile']) {
+        const info = row.contexts[ctx];
+        if (!info) continue;
+        const stageRgb = parseCssRgb(info.bg) || expectedWhite;
+        const stageHex = rgbToHex(stageRgb);
+        const domBlend = info.blend || 'normal';
+        const isWhiteBg = stageRgb[0] >= 250 && stageRgb[1] >= 250 && stageRgb[2] >= 250;
         const bodyRatio = contrastRatio(row.bodyRgb, stageRgb);
         const labelRatio = row.labelRgb ? contrastRatio(row.labelRgb, stageRgb) : bodyRatio;
         let status = 'PASS (>=3:1)';
-        let ratio = bodyRatio;
-        if (isUserBlendedOverride) {
-          ratio = labelRatio;
+        let ratio = row.bodyTone === 'light' && row.labelRgb ? labelRatio : bodyRatio;
+
+        if (!isWhiteBg) {
+          status = `FAIL (stage ${stageHex} != #ffffff)`;
+          failures++;
+        } else if (domBlend !== 'normal') {
+          status = `FAIL (blend ${domBlend} != normal)`;
+          failures++;
+        } else if (row.bodyTone === 'light' && row.labelRgb) {
           if (labelRatio < 2.0) {
             status = `FAIL (label ${labelRatio.toFixed(2)}:1 <2:1)`;
             failures++;
           } else if (labelRatio < 3.0) {
-            status = `WARN (blended bottle ${bodyRatio.toFixed(2)}:1; label ${labelRatio.toFixed(2)}:1)`;
+            status = `WARN (bottle ${bodyRatio.toFixed(2)}:1; label ${labelRatio.toFixed(2)}:1)`;
             subTargetWarnings++;
           } else {
-            status = `PASS (blended bottle ${bodyRatio.toFixed(2)}:1; label ${labelRatio.toFixed(2)}:1)`;
+            status = `PASS (bottle ${bodyRatio.toFixed(2)}:1; label ${labelRatio.toFixed(2)}:1)`;
           }
-        } else if (bodyRatio < 2.0 || (row.bodyTone === 'light' && domBlend === 'multiply')) {
-          status = 'FAIL (<2:1 / blend)';
+        } else if (bodyRatio < 2.0) {
+          status = 'FAIL (<2:1)';
           failures++;
         } else if (bodyRatio < 3.0) {
           status = 'WARN (2-3:1)';

@@ -51,7 +51,7 @@ for (const file of htmlFiles) {
   // Check images
   const imgRegex = /(?:src|href)=["'](?:\/)?(images\/[^"']+)["']/g;
   while ((match = imgRegex.exec(content)) !== null) {
-    let raw = match[1].split('?')[0];
+    let raw = match[1].split('?')[0].split('#')[0];
     if (raw.startsWith('/')) raw = raw.slice(1);
     const fullPath = path.join(__dirname, '..', 'public', raw);
     if (!fs.existsSync(fullPath)) {

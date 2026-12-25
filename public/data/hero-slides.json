@@ -1,12 +1,6 @@
 {
-  "version": "1.0",
+  "version": "2.0",
   "editorialSlots": [
-    {
-      "id": "herbs-band-bg",
-      "label": "Eight Sacred Herbs Atmospheric Backdrop",
-      "dimensions": "1920x1080 (16:9)",
-      "imageSrc": null
-    },
     {
       "id": "rooted-ayurveda",
       "label": "Rooted in Ayurveda Editorial Portrait",
@@ -21,102 +15,36 @@
     }
   ],
   "reels": [],
-  "slides": [
-    {
-      "id": "brand-hero-trio",
-      "order": 1,
-      "active": true,
-      "mode": "image-only",
-      "theme": "light",
-      "palette": "brand-stone-forest",
-      "desktopImage": {
-        "base": "/images/hero/hero-1-v4-desktop",
-        "widths": [640, 960, 1024],
-        "format": "webp"
-      },
-      "mobileImage": {
-        "base": "/images/hero/hero-1-v4-mobile",
-        "widths": [480, 656],
-        "format": "webp"
-      },
-      "alt": "Umanarayni herbal: Ayurvedic shampoo, orange face wash and hair oil on a stone podium with aloe leaves and green hills",
-      "eyebrow": "",
-      "headline": "Umanarayni",
-      "subline": "Pure Nature, Pure Care.",
-      "buttons": [
-        { "label": "Shop formulations", "href": "#productsSection", "variant": "primary" },
-        { "label": "Meet the herbs", "href": "#herbsPhilosophy", "variant": "secondary" }
-      ]
+  "hero": {
+    "id": "brand-hero-trio",
+    "versionTag": "v4",
+    "alt": "Umanarayni herbal: Ayurvedic shampoo, orange face wash and hair oil on a stone podium with aloe leaves and green hills",
+    "desktopImage": {
+      "base": "/images/hero/hero-1-v4-desktop",
+      "nativeWidth": 1024,
+      "nativeHeight": 576,
+      "maxDisplayWidth": 1280,
+      "widths": [
+        640,
+        960,
+        1024
+      ],
+      "format": "webp",
+      "ambient": "/images/hero/hero-1-v4-ambient.webp"
     },
-    {
-      "id": "ayurvedic-hair-oil",
-      "order": 2,
-      "active": true,
-      "mode": "headline",
-      "sceneImage": null,
-      "placeholderBottle": "/images/hair-oil-bottle-400w.webp",
-      "placeholderBottle800": "/images/hair-oil-bottle-800w.webp",
-      "blend": "multiply",
-      "stageTone": "light",
-      "palette": "amber-gold-forest",
-      "alt": "Umanarayni Ayurvedic Hair Oil 200 ml bottle with warm amber glow, hibiscus blossom, amla, and curry leaves",
-      "eyebrow": "Hair Care • 200 ml",
-      "headline": "Ayurvedic Hair Oil",
-      "subline": "Brahmi • Nagarmotha • Curry Leaves • Hibiscus • Bhringraj • Shikakai • Amla • Amarbel • Methi Dana",
-      "price": 649,
-      "mrp": 849,
-      "discountPercent": 24,
-      "buttons": [
-        { "label": "Shop now", "href": "/product.html?id=ayurvedic-hair-oil", "variant": "primary" },
-        { "label": "Add to cart", "action": "add-to-cart", "productId": "ayurvedic-hair-oil", "variant": "secondary" }
-      ]
+    "mobileImage": {
+      "base": "/images/hero/hero-1-v4-mobile",
+      "nativeWidth": 656,
+      "nativeHeight": 576,
+      "widths": [
+        480,
+        656
+      ],
+      "format": "webp"
     },
-    {
-      "id": "herbal-shampoo",
-      "order": 3,
-      "active": true,
-      "mode": "headline",
-      "sceneImage": null,
-      "placeholderBottle": "/images/shampoo-bottle-400w.webp",
-      "placeholderBottle800": "/images/shampoo-bottle-800w.webp",
-      "blend": "multiply",
-      "multiplyLight": true,
-      "stageTone": "light",
-      "palette": "botanical-leaf-sage",
-      "alt": "Umanarayni Herbal Shampoo 500 ml bottle blended naturally over botanical leaf-green stage with reetha, shikakai, and amla",
-      "eyebrow": "Hair Care • 500 ml",
-      "headline": "Herbal Shampoo",
-      "subline": "Shikakai • Reetha • Amla • Hibiscus • Aloe Vera • Brahmi",
-      "price": 749,
-      "mrp": 999,
-      "discountPercent": 25,
-      "buttons": [
-        { "label": "Shop now", "href": "/product.html?id=herbal-shampoo", "variant": "primary" },
-        { "label": "Add to cart", "action": "add-to-cart", "productId": "herbal-shampoo", "variant": "secondary" }
-      ]
-    },
-    {
-      "id": "orange-face-wash",
-      "order": 4,
-      "active": true,
-      "mode": "headline",
-      "sceneImage": null,
-      "placeholderBottle": "/images/face-wash-bottle-400w.webp",
-      "placeholderBottle800": "/images/face-wash-bottle-800w.webp",
-      "blend": "multiply",
-      "stageTone": "light",
-      "palette": "citrus-orange-leaf",
-      "alt": "Umanarayni Ayurvedic Orange Face Wash 200 ml bottle with citrus slices, neem leaves, haldi, and water droplets",
-      "eyebrow": "Skin Care • 200 ml",
-      "headline": "Orange Face Wash",
-      "subline": "Orange Peel Extract • Neem Leaf Extract • Aloe Vera • Citrus Essential Oil • Haldi • Tulsi",
-      "price": 599,
-      "mrp": 799,
-      "discountPercent": 25,
-      "buttons": [
-        { "label": "Shop now", "href": "/product.html?id=orange-face-wash", "variant": "primary" },
-        { "label": "Add to cart", "action": "add-to-cart", "productId": "orange-face-wash", "variant": "secondary" }
-      ]
+    "button": {
+      "label": "Shop formulations",
+      "href": "#productsSection"
     }
-  ]
+  }
 }
