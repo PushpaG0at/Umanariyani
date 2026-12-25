@@ -37,22 +37,79 @@ function findChrome() {
   throw new Error('No Chrome/Chromium executable found for test-fresh-clone-home.');
 }
 
-function waitHttp(url, timeoutMs = 20000) {
+function waitHttp(url, timeoutMs = 30000, getEarlyExit = null) {
   const started = Date.now();
+  let lastStatus = null;
+  let lastError = null;
   return new Promise((resolve, reject) => {
+    const formatLast = () => {
+      const parts = [];
+      if (lastStatus !== null) parts.push(`last HTTP status=${lastStatus}`);
+      if (lastError) parts.push(`last error=${lastError}`);
+      return parts.length ? ` (${parts.join(', ')})` : '';
+    };
     const step = () => {
-      http.get(url, (res) => {
+      const exitInfo = typeof getEarlyExit === 'function' ? getEarlyExit() : null;
+      if (exitInfo) {
+        return reject(new Error(`Server exited early before ${url} was ready (${exitInfo})${formatLast()}`));
+      }
+      const req = http.get(url, (res) => {
+        lastStatus = res.statusCode;
+        lastError = null;
         res.resume();
         if (res.statusCode === 200) return resolve();
-        if (Date.now() - started > timeoutMs) return reject(new Error(`HTTP ${res.statusCode} on ${url}`));
+        if (Date.now() - started > timeoutMs) {
+          return reject(new Error(`Timeout waiting for ${url} after ${timeoutMs}ms${formatLast()}`));
+        }
         setTimeout(step, 300);
-      }).on('error', () => {
-        if (Date.now() - started > timeoutMs) return reject(new Error(`Timeout waiting for ${url}`));
+      });
+      req.on('error', (err) => {
+        lastError = err.code || err.message || String(err);
+        if (Date.now() - started > timeoutMs) {
+          return reject(new Error(`Timeout waiting for ${url} after ${timeoutMs}ms${formatLast()}`));
+        }
         setTimeout(step, 300);
+      });
+      req.setTimeout(3000, () => {
+        req.destroy(new Error('request timeout'));
       });
     };
     step();
   });
+}
+
+function writeIsolatedTestEnv(srcPath, dstPath, port) {
+  let content = fs.existsSync(srcPath) ? fs.readFileSync(srcPath, 'utf8') : '';
+  const lines = content.split(/\r?\n/);
+  const filtered = [];
+  let updatedAllowedOrigins = false;
+  const originToAdd = `http://127.0.0.1:${port}`;
+
+  for (const line of lines) {
+    // Strip PORT and PHONEPE_ENABLED so server.js dotenv({ override: true }) cannot clobber test port/flag
+    if (/^\s*(?:export\s+)?PORT\s*=/.test(line)) continue;
+    if (/^\s*(?:export\s+)?PHONEPE_ENABLED\s*=/.test(line)) continue;
+    if (/^\s*(?:export\s+)?ALLOWED_ORIGINS\s*=/.test(line)) {
+      updatedAllowedOrigins = true;
+      const eqIdx = line.indexOf('=');
+      const val = line.slice(eqIdx + 1).trim();
+      const parts = val ? val.split(',').map((s) => s.trim()).filter(Boolean) : [];
+      if (!parts.includes(originToAdd)) parts.push(originToAdd);
+      filtered.push(`ALLOWED_ORIGINS=${parts.join(',')}`);
+      continue;
+    }
+    filtered.push(line);
+  }
+
+  while (filtered.length > 0 && filtered[filtered.length - 1] === '') {
+    filtered.pop();
+  }
+  filtered.push(`PORT=${port}`);
+  filtered.push('PHONEPE_ENABLED=false');
+  if (!updatedAllowedOrigins) {
+    filtered.push(`ALLOWED_ORIGINS=http://localhost:${port},${originToAdd}`);
+  }
+  fs.writeFileSync(dstPath, filtered.join('\n') + '\n', 'utf8');
 }
 
 function httpGetJson(url) {
@@ -100,23 +157,30 @@ async function main() {
     const nmSrc = path.join(ROOT_DIR, 'node_modules');
     const nmDst = path.join(cloneDir, 'node_modules');
     fs.symlinkSync(nmSrc, nmDst, process.platform === 'win32' ? 'junction' : 'dir');
-    const envSrc = path.join(ROOT_DIR, '.env');
-    if (fs.existsSync(envSrc)) {
-      fs.copyFileSync(envSrc, path.join(cloneDir, '.env'));
-    }
-
     const port = 3297;
     const baseUrl = `http://127.0.0.1:${port}`;
+    const envSrc = path.join(ROOT_DIR, '.env');
+    writeIsolatedTestEnv(envSrc, path.join(cloneDir, '.env'), port);
+
     serverProc = cp.spawn(process.execPath, ['server.js'], {
       cwd: cloneDir,
       env: { ...process.env, PORT: String(port), PHONEPE_ENABLED: 'false' },
       stdio: ['ignore', 'pipe', 'pipe']
     });
+    let serverOut = '';
     let serverErr = '';
-    serverProc.stdout.resume();
+    let earlyExit = null;
+    serverProc.stdout.on('data', (d) => { serverOut += d.toString(); });
     serverProc.stderr.on('data', (d) => { serverErr += d.toString(); });
-    await waitHttp(`${baseUrl}/api/health`, 20000).catch((e) => {
-      throw new Error(`Fresh clone server failed to start: ${e.message}\n${serverErr}`);
+    serverProc.on('exit', (code, signal) => {
+      earlyExit = `code=${code}, signal=${signal || 'none'}`;
+    });
+    await waitHttp(`${baseUrl}/health`, 30000, () => earlyExit).catch((e) => {
+      throw new Error(
+        `Fresh clone server failed to start: ${e.message}\n` +
+        `--- server stdout ---\n${serverOut.trim() || '(empty)'}\n` +
+        `--- server stderr ---\n${serverErr.trim() || '(empty)'}`
+      );
     });
     console.log(`✓ Fresh-clone Express server healthy at ${baseUrl}`);
 
